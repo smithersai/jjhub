@@ -10,8 +10,9 @@
     "check": "tsc --noEmit"
   },
   "dependencies": {
-    "@jjhub/sdk": "workspace:*",
     "@jjhub-ai/workflow": "workspace:*",
+    "@jjhub/sdk": "workspace:*",
+    "better-result": "^2.8.2",
     "hono": "latest",
     "ssh2": "latest"
   },
