@@ -1978,3 +1978,37 @@ CREATE TABLE IF NOT EXISTS _id_remap (
 
 CREATE INDEX idx_id_remap_resource_type ON _id_remap (resource_type);
 CREATE INDEX idx_id_remap_remote_id ON _id_remap (remote_id) WHERE remote_id IS NOT NULL;
+
+-- Ticket 0107: generic devtools snapshot surface.
+--
+-- Agent runtime emits the current "what I'm looking at" snapshot via the
+-- guest-agent MethodWriteDevtoolsSnapshot (gated by
+-- CapabilityDevtoolsSnapshotsWrite, ticket 0131). Plue persists one row
+-- per (session_id, kind) using UPSERT; the Electric shape
+-- `devtools_snapshots` (see internal/electric/shapes.go -> ShapeDevtoolsSnapshots)
+-- delivers the latest row to connected clients.
+--
+-- Retention: latest-per-kind, NOT a history log. Old snapshots for the
+-- same (session_id, kind) are clobbered on every write via the composite
+-- PRIMARY KEY + ON CONFLICT DO UPDATE path in
+-- internal/services/devtools.go. Deleted sessions cascade.
+--
+-- Large payloads: app-layer capped at 256 KiB. Bigger payloads must be
+-- uploaded to blob storage and referenced from the JSON; blob integration
+-- is out of scope for ticket 0107.
+--
+-- See .smithers/tickets/0107-plue-devtools-snapshot-surface.md.
+CREATE TABLE IF NOT EXISTS devtools_snapshots (
+    session_id     UUID NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+    repository_id  BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    kind           TEXT NOT NULL CHECK (kind IN ('file_tree', 'screenshot', 'command_output', 'tool_state')),
+    payload        JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+    timestamp      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (session_id, kind)
+);
+
+-- Backs the production Electric shape (ShapeDevtoolsSnapshots). Leading
+-- repository_id supports the proxy's repo-scope predicate; trailing
+-- session_id supports the per-tab filter clients apply.
+CREATE INDEX IF NOT EXISTS idx_devtools_snapshots_repo_session
+    ON devtools_snapshots (repository_id, session_id);
