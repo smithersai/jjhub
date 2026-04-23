@@ -2012,3 +2012,54 @@ CREATE TABLE IF NOT EXISTS devtools_snapshots (
 -- session_id supports the per-tab filter clients apply.
 CREATE INDEX IF NOT EXISTS idx_devtools_snapshots_repo_session
     ON devtools_snapshots (repository_id, session_id);
+
+-- Ticket 0110: human-in-the-loop approvals.
+--
+-- Agent runtime emits a pending-approval request via the guest-agent
+-- MethodEmitApprovalRequest (gated by CapabilityApprovalsEmit, ticket 0131);
+-- plue persists a row; Electric shape `approvals` (see
+-- internal/electric/shapes.go -> ShapeApprovals) delivers it to connected
+-- clients; clients POST /api/repos/{owner}/{repo}/approvals/{id}/decide.
+--
+-- Expiry policy: CLIENT-SIDE FILTER. Rows with expires_at < now() may still
+-- have state='pending' in the DB. The Electric shape delivers them; the
+-- client renders them as "expired" locally. This avoids racing a background
+-- sweeper against the decide endpoint and keeps the v1 surface minimal.
+-- See .smithers/tickets/0110-plue-approvals-implementation.md.
+--
+-- session_id NOT NULL (approvals anchor to agent sessions in v1; run-anchored
+-- approvals can come later by relaxing NOT NULL and adding a run_id column).
+-- repository_id NOT NULL is required for Electric shape auth scoping (see
+-- internal/electric/auth.go).
+CREATE TABLE IF NOT EXISTS approvals (
+    id             UUID PRIMARY KEY,
+    session_id     UUID NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+    repository_id  BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    state          TEXT NOT NULL CHECK (state IN ('pending', 'approved', 'rejected', 'expired')),
+    kind           TEXT NOT NULL,
+    title          TEXT NOT NULL,
+    description    TEXT,
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    decided_at     TIMESTAMPTZ,
+    decided_by     BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    expires_at     TIMESTAMPTZ,
+    -- payload caps at ~256KB via application-level check in
+    -- internal/services/approvals.go; no DB-level length limit because
+    -- JSONB has no built-in cap and a CHECK (octet_length(payload::text))
+    -- would be evaluated on every read.
+    payload        JSONB NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+    -- Consistency: terminal states must have decided_at populated.
+    CHECK (
+        (state = 'pending'  AND decided_at IS NULL AND decided_by IS NULL)
+        OR (state IN ('approved', 'rejected') AND decided_at IS NOT NULL)
+        -- 'expired' is reserved for future server-side sweeper use; not
+        -- written by v1 code paths (client-side filter only).
+        OR state = 'expired'
+    )
+);
+
+-- Backs the production Electric shape (ShapeApprovals) and the list-pending
+-- query in internal/services/approvals.go. Ordering DESC on created_at so
+-- the newest pending approvals surface first.
+CREATE INDEX IF NOT EXISTS idx_approvals_repo_session_state_created
+    ON approvals (repository_id, session_id, state, created_at DESC);
