@@ -195,3 +195,53 @@ export async function deleteAuditLogsOlderThan(sql: Sql, args: DeleteAuditLogsOl
     await sql.unsafe(deleteAuditLogsOlderThanQuery, [args.createdAt]);
 }
 
+export const listAuditLogsFilteredQuery = `-- name: ListAuditLogsFiltered :many
+SELECT id, event_type, actor_id, actor_name, target_type, target_id, target_name, action, metadata, ip_address, created_at FROM audit_log
+WHERE created_at >= $1
+  AND ($2::text = '' OR event_type = $2)
+  AND ($3::text = '' OR target_type = $3)
+  AND ($4::text = '' OR target_name = $4)
+  AND ($5::bigint = 0 OR actor_id = $5)
+ORDER BY created_at DESC
+LIMIT $7 OFFSET $6`;
+
+export interface ListAuditLogsFilteredArgs {
+    since: Date;
+    eventType: string;
+    targetType: string;
+    targetName: string;
+    actorId: string;
+    pageOffset: string;
+    pageLimit: string;
+}
+
+export interface ListAuditLogsFilteredRow {
+    id: string;
+    eventType: string;
+    actorId: string | null;
+    actorName: string;
+    targetType: string;
+    targetId: string | null;
+    targetName: string;
+    action: string;
+    metadata: any;
+    ipAddress: string;
+    createdAt: Date;
+}
+
+export async function listAuditLogsFiltered(sql: Sql, args: ListAuditLogsFilteredArgs): Promise<ListAuditLogsFilteredRow[]> {
+    return (await sql.unsafe(listAuditLogsFilteredQuery, [args.since, args.eventType, args.targetType, args.targetName, args.actorId, args.pageOffset, args.pageLimit]).values()).map(row => ({
+        id: row[0],
+        eventType: row[1],
+        actorId: row[2],
+        actorName: row[3],
+        targetType: row[4],
+        targetId: row[5],
+        targetName: row[6],
+        action: row[7],
+        metadata: row[8],
+        ipAddress: row[9],
+        createdAt: row[10]
+    }));
+}
+
