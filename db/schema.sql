@@ -915,6 +915,11 @@ CREATE INDEX IF NOT EXISTS idx_agent_sessions_live_by_repo
 CREATE TABLE IF NOT EXISTS agent_messages (
     id          BIGSERIAL PRIMARY KEY,
     session_id  UUID NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
+    -- Ticket 0115: denormalized repository_id. Populated from the parent
+    -- agent_session on every insert so Electric shape subscriptions can
+    -- filter `repository_id IN (...) AND session_id IN (...)` without a
+    -- join. See internal/electric/shapes.go -> ShapeAgentMessages.
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
     role        VARCHAR(16) NOT NULL CHECK (role IN ('user', 'assistant', 'system', 'tool')),
     sequence    BIGINT NOT NULL,
     created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -922,11 +927,22 @@ CREATE TABLE IF NOT EXISTS agent_messages (
 );
 
 CREATE INDEX idx_agent_messages_session_id ON agent_messages (session_id, sequence);
+-- Ticket 0115: backs the production shape filter
+-- `repository_id IN (...) AND session_id IN (...)` ordered by sequence.
+CREATE INDEX IF NOT EXISTS idx_agent_messages_repo_session_sequence
+    ON agent_messages (repository_id, session_id, sequence);
 
 -- part content schema (object root)
 CREATE TABLE IF NOT EXISTS agent_parts (
     id          BIGSERIAL PRIMARY KEY,
     message_id  BIGINT NOT NULL REFERENCES agent_messages(id) ON DELETE CASCADE,
+    -- Ticket 0118: denormalized repository_id + session_id. Populated from
+    -- the parent message's session on every insert so Electric shape
+    -- subscriptions can filter on `repository_id IN (...) AND session_id
+    -- IN (...)` without joining through agent_messages. See
+    -- internal/electric/shapes.go -> ShapeAgentParts.
+    repository_id BIGINT NOT NULL REFERENCES repositories(id) ON DELETE CASCADE,
+    session_id  UUID NOT NULL REFERENCES agent_sessions(id) ON DELETE CASCADE,
     part_index  BIGINT NOT NULL,
     part_type   VARCHAR(32) NOT NULL,
     content     JSONB NOT NULL CHECK (jsonb_typeof(content) = 'object'),
@@ -936,6 +952,11 @@ CREATE TABLE IF NOT EXISTS agent_parts (
 
 CREATE INDEX idx_agent_parts_message_id ON agent_parts (message_id, part_index);
 CREATE INDEX idx_agent_parts_content_gin ON agent_parts USING GIN (content);
+-- Ticket 0118: backs the production shape filter
+-- `repository_id IN (...) AND session_id IN (...)` ordered by
+-- (message_id, part_index) for transcript replay.
+CREATE INDEX IF NOT EXISTS idx_agent_parts_repo_session_message_partindex
+    ON agent_parts (repository_id, session_id, message_id, part_index);
 
 -- Notifications
 CREATE TABLE IF NOT EXISTS notifications (

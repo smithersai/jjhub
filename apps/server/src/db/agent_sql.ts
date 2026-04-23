@@ -389,7 +389,7 @@ export async function updateAgentSessionTimedOut(sql: Sql, args: UpdateAgentSess
 }
 
 export const lockAgentSessionForAppendQuery = `-- name: LockAgentSessionForAppend :one
-SELECT id FROM agent_sessions
+SELECT id, repository_id FROM agent_sessions
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE`;
 
@@ -399,6 +399,7 @@ export interface LockAgentSessionForAppendArgs {
 
 export interface LockAgentSessionForAppendRow {
     id: string;
+    repositoryId: string;
 }
 
 export async function lockAgentSessionForAppend(sql: Sql, args: LockAgentSessionForAppendArgs): Promise<LockAgentSessionForAppendRow | null> {
@@ -408,7 +409,8 @@ export async function lockAgentSessionForAppend(sql: Sql, args: LockAgentSession
     }
     const row = rows[0];
     return {
-        id: row[0]
+        id: row[0],
+        repositoryId: row[1]
     };
 }
 
@@ -473,12 +475,13 @@ export async function deleteAgentSession(sql: Sql, args: DeleteAgentSessionArgs)
 }
 
 export const createAgentMessageQuery = `-- name: CreateAgentMessage :one
-INSERT INTO agent_messages (session_id, role, sequence)
-VALUES ($1, $2, $3)
-RETURNING id, session_id, role, sequence, created_at`;
+INSERT INTO agent_messages (session_id, repository_id, role, sequence)
+VALUES ($1, $2, $3, $4)
+RETURNING id, session_id, repository_id, role, sequence, created_at`;
 
 export interface CreateAgentMessageArgs {
     sessionId: string;
+    repositoryId: string;
     role: string;
     sequence: string;
 }
@@ -486,13 +489,14 @@ export interface CreateAgentMessageArgs {
 export interface CreateAgentMessageRow {
     id: string;
     sessionId: string;
+    repositoryId: string;
     role: string;
     sequence: string;
     createdAt: Date;
 }
 
 export async function createAgentMessage(sql: Sql, args: CreateAgentMessageArgs): Promise<CreateAgentMessageRow | null> {
-    const rows = await sql.unsafe(createAgentMessageQuery, [args.sessionId, args.role, args.sequence]).values();
+    const rows = await sql.unsafe(createAgentMessageQuery, [args.sessionId, args.repositoryId, args.role, args.sequence]).values();
     if (rows.length !== 1) {
         return null;
     }
@@ -500,9 +504,10 @@ export async function createAgentMessage(sql: Sql, args: CreateAgentMessageArgs)
     return {
         id: row[0],
         sessionId: row[1],
-        role: row[2],
-        sequence: row[3],
-        createdAt: row[4]
+        repositoryId: row[2],
+        role: row[3],
+        sequence: row[4],
+        createdAt: row[5]
     };
 }
 
@@ -532,18 +537,20 @@ export async function getNextAgentMessageSequence(sql: Sql, args: GetNextAgentMe
 
 export const createAgentMessageWithNextSequenceQuery = `-- name: CreateAgentMessageWithNextSequence :one
 WITH locked_session AS (
-    SELECT agent_sessions.id
+    SELECT agent_sessions.id, agent_sessions.repository_id
     FROM agent_sessions
     WHERE agent_sessions.id = $2
+      AND agent_sessions.deleted_at IS NULL
     FOR UPDATE
 )
-INSERT INTO agent_messages (session_id, role, sequence)
+INSERT INTO agent_messages (session_id, repository_id, role, sequence)
 SELECT
     ls.id,
+    ls.repository_id,
     $1,
     COALESCE((SELECT MAX(sequence) FROM agent_messages WHERE session_id = ls.id), -1) + 1
 FROM locked_session ls
-RETURNING id, session_id, role, sequence, created_at`;
+RETURNING id, session_id, repository_id, role, sequence, created_at`;
 
 export interface CreateAgentMessageWithNextSequenceArgs {
     role: string;
@@ -553,6 +560,7 @@ export interface CreateAgentMessageWithNextSequenceArgs {
 export interface CreateAgentMessageWithNextSequenceRow {
     id: string;
     sessionId: string;
+    repositoryId: string;
     role: string;
     sequence: string;
     createdAt: Date;
@@ -567,19 +575,22 @@ export async function createAgentMessageWithNextSequence(sql: Sql, args: CreateA
     return {
         id: row[0],
         sessionId: row[1],
-        role: row[2],
-        sequence: row[3],
-        createdAt: row[4]
+        repositoryId: row[2],
+        role: row[3],
+        sequence: row[4],
+        createdAt: row[5]
     };
 }
 
 export const createAgentPartQuery = `-- name: CreateAgentPart :one
-INSERT INTO agent_parts (message_id, part_index, part_type, content)
-VALUES ($1, $2, $3, $4)
-RETURNING id, message_id, part_index, part_type, content, created_at`;
+INSERT INTO agent_parts (message_id, repository_id, session_id, part_index, part_type, content)
+VALUES ($1, $2, $3, $4, $5, $6)
+RETURNING id, message_id, repository_id, session_id, part_index, part_type, content, created_at`;
 
 export interface CreateAgentPartArgs {
     messageId: string;
+    repositoryId: string;
+    sessionId: string;
     partIndex: string;
     partType: string;
     content: any;
@@ -588,6 +599,8 @@ export interface CreateAgentPartArgs {
 export interface CreateAgentPartRow {
     id: string;
     messageId: string;
+    repositoryId: string;
+    sessionId: string;
     partIndex: string;
     partType: string;
     content: any;
@@ -595,7 +608,7 @@ export interface CreateAgentPartRow {
 }
 
 export async function createAgentPart(sql: Sql, args: CreateAgentPartArgs): Promise<CreateAgentPartRow | null> {
-    const rows = await sql.unsafe(createAgentPartQuery, [args.messageId, args.partIndex, args.partType, args.content]).values();
+    const rows = await sql.unsafe(createAgentPartQuery, [args.messageId, args.repositoryId, args.sessionId, args.partIndex, args.partType, args.content]).values();
     if (rows.length !== 1) {
         return null;
     }
@@ -603,15 +616,17 @@ export async function createAgentPart(sql: Sql, args: CreateAgentPartArgs): Prom
     return {
         id: row[0],
         messageId: row[1],
-        partIndex: row[2],
-        partType: row[3],
-        content: row[4],
-        createdAt: row[5]
+        repositoryId: row[2],
+        sessionId: row[3],
+        partIndex: row[4],
+        partType: row[5],
+        content: row[6],
+        createdAt: row[7]
     };
 }
 
 export const listAgentMessagePartsQuery = `-- name: ListAgentMessageParts :many
-SELECT id, message_id, part_index, part_type, content, created_at
+SELECT id, message_id, repository_id, session_id, part_index, part_type, content, created_at
 FROM agent_parts
 WHERE message_id = $1
 ORDER BY part_index ASC`;
@@ -623,6 +638,8 @@ export interface ListAgentMessagePartsArgs {
 export interface ListAgentMessagePartsRow {
     id: string;
     messageId: string;
+    repositoryId: string;
+    sessionId: string;
     partIndex: string;
     partType: string;
     content: any;
@@ -633,15 +650,17 @@ export async function listAgentMessageParts(sql: Sql, args: ListAgentMessagePart
     return (await sql.unsafe(listAgentMessagePartsQuery, [args.messageId]).values()).map(row => ({
         id: row[0],
         messageId: row[1],
-        partIndex: row[2],
-        partType: row[3],
-        content: row[4],
-        createdAt: row[5]
+        repositoryId: row[2],
+        sessionId: row[3],
+        partIndex: row[4],
+        partType: row[5],
+        content: row[6],
+        createdAt: row[7]
     }));
 }
 
 export const listAgentMessagesQuery = `-- name: ListAgentMessages :many
-SELECT id, session_id, role, sequence, created_at
+SELECT id, session_id, repository_id, role, sequence, created_at
 FROM agent_messages
 WHERE session_id = $1
 ORDER BY sequence ASC
@@ -657,6 +676,7 @@ export interface ListAgentMessagesArgs {
 export interface ListAgentMessagesRow {
     id: string;
     sessionId: string;
+    repositoryId: string;
     role: string;
     sequence: string;
     createdAt: Date;
@@ -666,9 +686,10 @@ export async function listAgentMessages(sql: Sql, args: ListAgentMessagesArgs): 
     return (await sql.unsafe(listAgentMessagesQuery, [args.sessionId, args.pageOffset, args.pageSize]).values()).map(row => ({
         id: row[0],
         sessionId: row[1],
-        role: row[2],
-        sequence: row[3],
-        createdAt: row[4]
+        repositoryId: row[2],
+        role: row[3],
+        sequence: row[4],
+        createdAt: row[5]
     }));
 }
 
@@ -919,7 +940,7 @@ export async function notifyAgentSession(sql: Sql, args: NotifyAgentSessionArgs)
 }
 
 export const listAgentMessagesAfterIDQuery = `-- name: ListAgentMessagesAfterID :many
-SELECT id, session_id, role, sequence, created_at
+SELECT id, session_id, repository_id, role, sequence, created_at
 FROM agent_messages
 WHERE session_id = $1 AND id > $2
 ORDER BY id ASC
@@ -934,6 +955,7 @@ export interface ListAgentMessagesAfterIDArgs {
 export interface ListAgentMessagesAfterIDRow {
     id: string;
     sessionId: string;
+    repositoryId: string;
     role: string;
     sequence: string;
     createdAt: Date;
@@ -943,9 +965,10 @@ export async function listAgentMessagesAfterID(sql: Sql, args: ListAgentMessages
     return (await sql.unsafe(listAgentMessagesAfterIDQuery, [args.sessionId, args.afterId, args.maxResults]).values()).map(row => ({
         id: row[0],
         sessionId: row[1],
-        role: row[2],
-        sequence: row[3],
-        createdAt: row[4]
+        repositoryId: row[2],
+        role: row[3],
+        sequence: row[4],
+        createdAt: row[5]
     }));
 }
 

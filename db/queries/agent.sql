@@ -56,7 +56,10 @@ RETURNING *;
 -- name: LockAgentSessionForAppend :one
 -- Locks a live agent session row for update to prevent race conditions.
 -- Tombstoned sessions are invisible here; message append will fail with ErrNoRows.
-SELECT id FROM agent_sessions
+-- Returns repository_id so the append path can populate the denormalized
+-- repository_id on agent_messages / agent_parts without a second round-trip
+-- (tickets 0115, 0118).
+SELECT id, repository_id FROM agent_sessions
 WHERE id = $1 AND deleted_at IS NULL
 FOR UPDATE;
 
@@ -77,8 +80,11 @@ SET deleted_at = COALESCE(deleted_at, NOW()), updated_at = NOW()
 WHERE id = $1 AND user_id = $2;
 
 -- name: CreateAgentMessage :one
-INSERT INTO agent_messages (session_id, role, sequence)
-VALUES ($1, $2, $3)
+-- Ticket 0115: callers must supply repository_id (from the parent session)
+-- so the Electric shape filter `repository_id IN (...) AND session_id IN
+-- (...)` lines up with a populated column on every insert.
+INSERT INTO agent_messages (session_id, repository_id, role, sequence)
+VALUES ($1, $2, $3, $4)
 RETURNING *;
 
 -- name: GetNextAgentMessageSequence :one
@@ -89,23 +95,32 @@ WHERE session_id = $1;
 -- name: CreateAgentMessageWithNextSequence :one
 -- Atomically locks the session row, computes the next sequence, and inserts the message.
 -- This prevents race conditions when concurrent appends target the same session.
+-- Ticket 0115: the denormalized repository_id is taken directly from the
+-- locked parent session row, so it cannot drift from the session.
 WITH locked_session AS (
-    SELECT agent_sessions.id
+    SELECT agent_sessions.id, agent_sessions.repository_id
     FROM agent_sessions
     WHERE agent_sessions.id = sqlc.arg(session_id)
+      AND agent_sessions.deleted_at IS NULL
     FOR UPDATE
 )
-INSERT INTO agent_messages (session_id, role, sequence)
+INSERT INTO agent_messages (session_id, repository_id, role, sequence)
 SELECT
     ls.id,
+    ls.repository_id,
     sqlc.arg(role),
     COALESCE((SELECT MAX(sequence) FROM agent_messages WHERE session_id = ls.id), -1) + 1
 FROM locked_session ls
 RETURNING *;
 
 -- name: CreateAgentPart :one
-INSERT INTO agent_parts (message_id, part_index, part_type, content)
-VALUES ($1, $2, $3, $4)
+-- Ticket 0118: callers must supply repository_id + session_id (from the
+-- parent message's session). The values are the same as the parent
+-- agent_messages row's; the Electric shape filter
+-- `repository_id IN (...) AND session_id IN (...)` is evaluated purely
+-- against agent_parts columns to avoid a join.
+INSERT INTO agent_parts (message_id, repository_id, session_id, part_index, part_type, content)
+VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
 -- name: ListAgentMessageParts :many
@@ -208,7 +223,7 @@ SELECT pg_notify(
 -- name: ListAgentMessagesAfterID :many
 -- Returns messages with id > after_id for a given session, ordered ascending.
 -- Used by the SSE handler to replay missed events on reconnection.
-SELECT id, session_id, role, sequence, created_at
+SELECT id, session_id, repository_id, role, sequence, created_at
 FROM agent_messages
 WHERE session_id = $1 AND id > @after_id
 ORDER BY id ASC
