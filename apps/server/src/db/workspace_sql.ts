@@ -12,7 +12,7 @@ INSERT INTO workspaces (
     status
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7::text)
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at`;
 
 export interface CreateWorkspaceArgs {
     repositoryId: string;
@@ -37,6 +37,7 @@ export interface CreateWorkspaceRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -61,14 +62,15 @@ export async function createWorkspace(sql: Sql, args: CreateWorkspaceArgs): Prom
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
 export const getWorkspaceQuery = `-- name: GetWorkspace :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE id = $1
   AND deleted_at IS NULL`;
@@ -90,6 +92,7 @@ export interface GetWorkspaceRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -114,14 +117,15 @@ export async function getWorkspace(sql: Sql, args: GetWorkspaceArgs): Promise<Ge
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
 export const getWorkspaceIncludingDeletedQuery = `-- name: GetWorkspaceIncludingDeleted :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE id = $1`;
 
@@ -142,6 +146,7 @@ export interface GetWorkspaceIncludingDeletedRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -166,14 +171,15 @@ export async function getWorkspaceIncludingDeleted(sql: Sql, args: GetWorkspaceI
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
 export const getWorkspaceForUserRepoQuery = `-- name: GetWorkspaceForUserRepo :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE id = $1
   AND repository_id = $2
@@ -199,6 +205,7 @@ export interface GetWorkspaceForUserRepoRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -223,14 +230,15 @@ export async function getWorkspaceForUserRepo(sql: Sql, args: GetWorkspaceForUse
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
 export const listWorkspacesByRepoQuery = `-- name: ListWorkspacesByRepo :many
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
@@ -258,6 +266,7 @@ export interface ListWorkspacesByRepoRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -277,9 +286,10 @@ export async function listWorkspacesByRepo(sql: Sql, args: ListWorkspacesByRepoA
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     }));
 }
 
@@ -336,7 +346,7 @@ export async function countActiveWorkspacesByUser(sql: Sql, args: CountActiveWor
 }
 
 export const getActiveWorkspaceForUserRepoQuery = `-- name: GetActiveWorkspaceForUserRepo :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
@@ -366,6 +376,7 @@ export interface GetActiveWorkspaceForUserRepoRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -390,9 +401,10 @@ export async function getActiveWorkspaceForUserRepo(sql: Sql, args: GetActiveWor
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
@@ -406,7 +418,7 @@ SET status = $2::text,
     END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at`;
 
 export interface UpdateWorkspaceStatusArgs {
     id: string;
@@ -426,6 +438,7 @@ export interface UpdateWorkspaceStatusRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -450,9 +463,10 @@ export async function updateWorkspaceStatus(sql: Sql, args: UpdateWorkspaceStatu
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
@@ -467,7 +481,7 @@ SET vm_id = $2,
     END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at`;
 
 export interface UpdateWorkspaceExecutionInfoArgs {
     id: string;
@@ -488,6 +502,7 @@ export interface UpdateWorkspaceExecutionInfoRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -512,9 +527,10 @@ export async function updateWorkspaceExecutionInfo(sql: Sql, args: UpdateWorkspa
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
@@ -524,7 +540,7 @@ SET deleted_at = COALESCE(deleted_at, NOW()),
     status = 'stopped',
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at`;
 
 export interface SoftDeleteWorkspaceArgs {
     id: string;
@@ -543,6 +559,7 @@ export interface SoftDeleteWorkspaceRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -567,9 +584,10 @@ export async function softDeleteWorkspace(sql: Sql, args: SoftDeleteWorkspaceArg
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     };
 }
 
@@ -1183,6 +1201,141 @@ export async function touchWorkspaceActivity(sql: Sql, args: TouchWorkspaceActiv
     await sql.unsafe(touchWorkspaceActivityQuery, [args.id]);
 }
 
+export const touchWorkspaceLastAccessedQuery = `-- name: TouchWorkspaceLastAccessed :exec
+UPDATE workspaces
+SET last_accessed_at = NOW(), updated_at = NOW()
+WHERE id = $1`;
+
+export interface TouchWorkspaceLastAccessedArgs {
+    id: string;
+}
+
+export async function touchWorkspaceLastAccessed(sql: Sql, args: TouchWorkspaceLastAccessedArgs): Promise<void> {
+    await sql.unsafe(touchWorkspaceLastAccessedQuery, [args.id]);
+}
+
+export const listUserWorkspacesAcrossReposQuery = `-- name: ListUserWorkspacesAcrossRepos :many
+SELECT
+    w.id                            AS workspace_id,
+    w.repository_id                 AS repository_id,
+    COALESCE(u.username, o.name, '')::text AS repository_owner,
+    r.name                          AS repository_name,
+    COALESCE(NULLIF(w.name, ''), r.name) AS workspace_title,
+    w.status                        AS status,
+    w.last_accessed_at              AS last_accessed_at,
+    w.created_at                    AS created_at,
+    COALESCE(w.last_accessed_at, w.last_activity_at, w.created_at) AS sort_timestamp
+FROM workspaces w
+JOIN repositories r ON r.id = w.repository_id
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE w.user_id = $1::bigint
+  AND w.deleted_at IS NULL
+  AND (
+        (r.user_id IS NOT NULL AND r.user_id = $1::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = $1::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = $1::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = $1::bigint
+        )
+     OR r.is_public
+      )
+ORDER BY COALESCE(w.last_accessed_at, w.last_activity_at, w.created_at) DESC, w.id DESC
+LIMIT $3 OFFSET $2`;
+
+export interface ListUserWorkspacesAcrossReposArgs {
+    userId: string;
+    pageOffset: string;
+    pageSize: string;
+}
+
+export interface ListUserWorkspacesAcrossReposRow {
+    workspaceId: string;
+    repositoryId: string;
+    repositoryOwner: string;
+    repositoryName: string;
+    workspaceTitle: string;
+    status: string;
+    lastAccessedAt: Date | null;
+    createdAt: Date;
+    sortTimestamp: Date;
+}
+
+export async function listUserWorkspacesAcrossRepos(sql: Sql, args: ListUserWorkspacesAcrossReposArgs): Promise<ListUserWorkspacesAcrossReposRow[]> {
+    return (await sql.unsafe(listUserWorkspacesAcrossReposQuery, [args.userId, args.pageOffset, args.pageSize]).values()).map(row => ({
+        workspaceId: row[0],
+        repositoryId: row[1],
+        repositoryOwner: row[2],
+        repositoryName: row[3],
+        workspaceTitle: row[4],
+        status: row[5],
+        lastAccessedAt: row[6],
+        createdAt: row[7],
+        sortTimestamp: row[8]
+    }));
+}
+
+export const countUserWorkspacesAcrossReposQuery = `-- name: CountUserWorkspacesAcrossRepos :one
+SELECT COUNT(*)
+FROM workspaces w
+JOIN repositories r ON r.id = w.repository_id
+WHERE w.user_id = $1::bigint
+  AND w.deleted_at IS NULL
+  AND (
+        (r.user_id IS NOT NULL AND r.user_id = $1::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = $1::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = $1::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = $1::bigint
+        )
+     OR r.is_public
+      )`;
+
+export interface CountUserWorkspacesAcrossReposArgs {
+    userId: string;
+}
+
+export interface CountUserWorkspacesAcrossReposRow {
+    count: string;
+}
+
+export async function countUserWorkspacesAcrossRepos(sql: Sql, args: CountUserWorkspacesAcrossReposArgs): Promise<CountUserWorkspacesAcrossReposRow | null> {
+    const rows = await sql.unsafe(countUserWorkspacesAcrossReposQuery, [args.userId]).values();
+    if (rows.length !== 1) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        count: row[0]
+    };
+}
+
 export const listPendingSessionsForWorkspaceQuery = `-- name: ListPendingSessionsForWorkspace :many
 SELECT id, workspace_id, repository_id, user_id, ssh_connection_info, status, cols, rows, last_activity_at, idle_timeout_secs, created_at, updated_at
 FROM workspace_sessions
@@ -1277,7 +1430,7 @@ export async function countActiveSessionsForUser(sql: Sql, args: CountActiveSess
 }
 
 export const listIdleWorkspacesQuery = `-- name: ListIdleWorkspaces :many
-SELECT w.id, w.repository_id, w.user_id, w.name, w.is_fork, w.parent_workspace_id, w.source_snapshot_id, w.vm_id, w.status, w.last_activity_at, w.idle_timeout_secs, w.suspended_at, w.deleted_at, w.created_at, w.updated_at
+SELECT w.id, w.repository_id, w.user_id, w.name, w.is_fork, w.parent_workspace_id, w.source_snapshot_id, w.vm_id, w.status, w.last_activity_at, w.idle_timeout_secs, w.suspended_at, w.last_accessed_at, w.deleted_at, w.created_at, w.updated_at
 FROM workspaces w
 WHERE w.status = 'running'
   AND w.deleted_at IS NULL
@@ -1296,6 +1449,7 @@ export interface ListIdleWorkspacesRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -1315,14 +1469,15 @@ export async function listIdleWorkspaces(sql: Sql): Promise<ListIdleWorkspacesRo
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     }));
 }
 
 export const listStalePendingWorkspacesQuery = `-- name: ListStalePendingWorkspaces :many
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, deleted_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at
 FROM workspaces
 WHERE status IN ('pending', 'starting')
   AND vm_id = ''
@@ -1347,6 +1502,7 @@ export interface ListStalePendingWorkspacesRow {
     lastActivityAt: Date;
     idleTimeoutSecs: number;
     suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
     deletedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
@@ -1366,9 +1522,10 @@ export async function listStalePendingWorkspaces(sql: Sql, args: ListStalePendin
         lastActivityAt: row[9],
         idleTimeoutSecs: row[10],
         suspendedAt: row[11],
-        deletedAt: row[12],
-        createdAt: row[13],
-        updatedAt: row[14]
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
     }));
 }
 

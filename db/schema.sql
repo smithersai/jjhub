@@ -1347,6 +1347,12 @@ CREATE TABLE IF NOT EXISTS workspaces (
     last_activity_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     idle_timeout_secs INTEGER NOT NULL DEFAULT 1800,
     suspended_at      TIMESTAMPTZ,
+    -- Ticket 0136: server-observed recency for the cross-repo workspace
+    -- switcher. Nullable; the 0135 listing query falls through to
+    -- last_activity_at / created_at via COALESCE when unset. Explicitly
+    -- *not* driven by idle/suspend policy (which still uses
+    -- last_activity_at) — touched only from real attach-path flows.
+    last_accessed_at  TIMESTAMPTZ,
     -- Ticket 0105: soft-delete tombstone. NULL == live row; non-NULL == gone.
     deleted_at        TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
@@ -1370,6 +1376,11 @@ CREATE INDEX idx_workspaces_status ON workspaces (status)
 -- Ticket 0105: supports per-user active-workspace quota count.
 CREATE INDEX IF NOT EXISTS idx_workspaces_user_active
     ON workspaces (user_id)
+    WHERE deleted_at IS NULL;
+-- Ticket 0136: supports the per-user, recent-first switcher ordering
+-- COALESCE(last_accessed_at, last_activity_at, created_at) DESC.
+CREATE INDEX IF NOT EXISTS idx_workspaces_user_recency
+    ON workspaces (user_id, last_accessed_at DESC NULLS LAST, last_activity_at DESC)
     WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS workspace_snapshots (

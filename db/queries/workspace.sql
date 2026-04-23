@@ -230,6 +230,95 @@ UPDATE workspaces
 SET last_activity_at = NOW(), updated_at = NOW()
 WHERE id = $1;
 
+-- name: TouchWorkspaceLastAccessed :exec
+-- Ticket 0136: bumps the switcher-recency signal when the user enters the
+-- workspace via a real attach flow (CreateSession, session SSH info, or
+-- workspace SSH info). Distinct from last_activity_at, which continues to
+-- drive idle/suspend policy. MUST NOT be called from list/detail reads,
+-- shape polling, SSE reconnects, or generic prefetches.
+UPDATE workspaces
+SET last_accessed_at = NOW(), updated_at = NOW()
+WHERE id = $1;
+
+-- name: ListUserWorkspacesAcrossRepos :many
+-- Ticket 0135: cross-repo switcher listing for the current user.
+-- Only owner-scoped rows (workspaces.user_id = $1) are returned and repos
+-- the user can no longer read are excluded. Readability matches the
+-- canonical resolveRepoPermission semantics: owner repo, org-owner,
+-- team permission, direct collaborator, or public repo. Tombstoned
+-- workspaces (deleted_at IS NOT NULL) are invisible per ticket 0105.
+-- Ordering uses COALESCE so the endpoint behaves correctly before and
+-- during 0136 rollout.
+SELECT
+    w.id                            AS workspace_id,
+    w.repository_id                 AS repository_id,
+    COALESCE(u.username, o.name, '')::text AS repository_owner,
+    r.name                          AS repository_name,
+    COALESCE(NULLIF(w.name, ''), r.name) AS workspace_title,
+    w.status                        AS status,
+    w.last_accessed_at              AS last_accessed_at,
+    w.created_at                    AS created_at,
+    COALESCE(w.last_accessed_at, w.last_activity_at, w.created_at) AS sort_timestamp
+FROM workspaces w
+JOIN repositories r ON r.id = w.repository_id
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE w.user_id = sqlc.arg(user_id)::bigint
+  AND w.deleted_at IS NULL
+  AND (
+        (r.user_id IS NOT NULL AND r.user_id = sqlc.arg(user_id)::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = sqlc.arg(user_id)::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = sqlc.arg(user_id)::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = sqlc.arg(user_id)::bigint
+        )
+     OR r.is_public
+      )
+ORDER BY COALESCE(w.last_accessed_at, w.last_activity_at, w.created_at) DESC, w.id DESC
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: CountUserWorkspacesAcrossRepos :one
+SELECT COUNT(*)
+FROM workspaces w
+JOIN repositories r ON r.id = w.repository_id
+WHERE w.user_id = sqlc.arg(user_id)::bigint
+  AND w.deleted_at IS NULL
+  AND (
+        (r.user_id IS NOT NULL AND r.user_id = sqlc.arg(user_id)::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = sqlc.arg(user_id)::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = sqlc.arg(user_id)::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = sqlc.arg(user_id)::bigint
+        )
+     OR r.is_public
+      );
+
 -- name: ListPendingSessionsForWorkspace :many
 SELECT *
 FROM workspace_sessions

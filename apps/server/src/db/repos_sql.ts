@@ -2052,3 +2052,99 @@ export async function getCollaboratorPermissionForRepoUser(sql: Sql, args: GetCo
     };
 }
 
+export const listReadableReposForUserQuery = `-- name: ListReadableReposForUser :many
+SELECT DISTINCT ON (r.id)
+    r.id,
+    COALESCE(u.username, o.name, '')::text AS owner,
+    r.name
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE
+        (r.user_id IS NOT NULL AND r.user_id = $1::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = $1::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = $1::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = $1::bigint
+        )
+     OR r.is_public
+ORDER BY r.id DESC
+LIMIT $3 OFFSET $2`;
+
+export interface ListReadableReposForUserArgs {
+    userId: string;
+    pageOffset: string;
+    pageSize: string;
+}
+
+export interface ListReadableReposForUserRow {
+    id: string;
+    owner: string;
+    name: string;
+}
+
+export async function listReadableReposForUser(sql: Sql, args: ListReadableReposForUserArgs): Promise<ListReadableReposForUserRow[]> {
+    return (await sql.unsafe(listReadableReposForUserQuery, [args.userId, args.pageOffset, args.pageSize]).values()).map(row => ({
+        id: row[0],
+        owner: row[1],
+        name: row[2]
+    }));
+}
+
+export const countReadableReposForUserQuery = `-- name: CountReadableReposForUser :one
+SELECT COUNT(DISTINCT r.id)
+FROM repositories r
+WHERE
+        (r.user_id IS NOT NULL AND r.user_id = $1::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = $1::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = $1::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = $1::bigint
+        )
+     OR r.is_public`;
+
+export interface CountReadableReposForUserArgs {
+    userId: string;
+}
+
+export interface CountReadableReposForUserRow {
+    count: string;
+}
+
+export async function countReadableReposForUser(sql: Sql, args: CountReadableReposForUserArgs): Promise<CountReadableReposForUserRow | null> {
+    const rows = await sql.unsafe(countReadableReposForUserQuery, [args.userId]).values();
+    if (rows.length !== 1) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        count: row[0]
+    };
+}
+

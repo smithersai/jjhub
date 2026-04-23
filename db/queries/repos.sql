@@ -256,3 +256,65 @@ SELECT COALESCE(
     (SELECT permission FROM collaborators WHERE repository_id = $1 AND user_id = $2),
     ''
 )::text AS permission;
+
+-- name: ListReadableReposForUser :many
+-- Ticket 0135: returns every repository the given user can read (owner +
+-- org-owner + team permission + direct collaborator + public). Used by the
+-- /api/user/readable-repos endpoint to populate the workspaces Electric
+-- shape filter on the client. Must match the readability predicate used
+-- by resolveRepoPermission / electric.auth.userCanReadRepo.
+SELECT DISTINCT ON (r.id)
+    r.id,
+    COALESCE(u.username, o.name, '')::text AS owner,
+    r.name
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE
+        (r.user_id IS NOT NULL AND r.user_id = sqlc.arg(user_id)::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = sqlc.arg(user_id)::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = sqlc.arg(user_id)::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = sqlc.arg(user_id)::bigint
+        )
+     OR r.is_public
+ORDER BY r.id DESC
+LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
+
+-- name: CountReadableReposForUser :one
+SELECT COUNT(DISTINCT r.id)
+FROM repositories r
+WHERE
+        (r.user_id IS NOT NULL AND r.user_id = sqlc.arg(user_id)::bigint)
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM org_members om
+            WHERE om.organization_id = r.org_id
+              AND om.user_id = sqlc.arg(user_id)::bigint
+              AND om.role = 'owner'
+        ))
+     OR (r.org_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM team_repos tr
+            JOIN teams t ON t.id = tr.team_id
+            JOIN team_members tm ON tm.team_id = t.id
+            WHERE tr.repository_id = r.id
+              AND tm.user_id = sqlc.arg(user_id)::bigint
+        ))
+     OR EXISTS (
+            SELECT 1 FROM collaborators c
+            WHERE c.repository_id = r.id
+              AND c.user_id = sqlc.arg(user_id)::bigint
+        )
+     OR r.is_public;
