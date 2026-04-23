@@ -898,10 +898,19 @@ CREATE TABLE IF NOT EXISTS agent_sessions (
     started_at       TIMESTAMPTZ,
     finished_at      TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    updated_at       TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    -- Soft-delete tombstone for ticket 0114. NULL means "live row"; a non-NULL
+    -- value means the session was deleted and is hidden from the public API,
+    -- but the row remains so ElectricSQL subscribers can observe the
+    -- visible->hidden transition and locally purge their cached copy.
+    deleted_at       TIMESTAMPTZ
 );
 
 CREATE INDEX idx_agent_sessions_repo_id ON agent_sessions (repository_id, created_at DESC);
+-- Partial index on live rows for the common list-active-sessions-by-repo path.
+CREATE INDEX IF NOT EXISTS idx_agent_sessions_live_by_repo
+    ON agent_sessions (repository_id, created_at DESC)
+    WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS agent_messages (
     id          BIGSERIAL PRIMARY KEY,

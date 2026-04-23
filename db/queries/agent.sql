@@ -4,6 +4,15 @@ VALUES ($1, $2, $3, $4, $5)
 RETURNING *;
 
 -- name: GetAgentSession :one
+-- Returns a non-tombstoned session. Callers that need to inspect tombstoned
+-- rows for admin/debug should use GetAgentSessionAnyState instead (ticket 0114).
+SELECT *
+FROM agent_sessions
+WHERE id = $1 AND deleted_at IS NULL;
+
+-- name: GetAgentSessionAnyState :one
+-- Returns a session regardless of tombstone state. For admin/debug only; do
+-- NOT expose through the public repo-scoped API (ticket 0114).
 SELECT *
 FROM agent_sessions
 WHERE id = $1;
@@ -11,51 +20,61 @@ WHERE id = $1;
 -- name: ListAgentSessionsByRepo :many
 SELECT *
 FROM agent_sessions
-WHERE repository_id = $1
+WHERE repository_id = $1 AND deleted_at IS NULL
 ORDER BY created_at DESC
 LIMIT sqlc.arg(page_size)
 OFFSET sqlc.arg(page_offset);
 
 -- name: CountAgentSessionsByRepo :one
-SELECT COUNT(*) FROM agent_sessions WHERE repository_id = $1;
+SELECT COUNT(*) FROM agent_sessions
+WHERE repository_id = $1 AND deleted_at IS NULL;
 
 -- name: UpdateAgentSessionStatus :one
 UPDATE agent_sessions
 SET status = $2, updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
 
 -- name: UpdateAgentSessionStartedAt :one
 UPDATE agent_sessions
 SET started_at = COALESCE(started_at, $2), updated_at = NOW()
-WHERE id = $1
+WHERE id = $1 AND deleted_at IS NULL
 RETURNING *;
 
 -- name: UpdateAgentSessionTerminalStatus :one
 UPDATE agent_sessions
 SET status = $2, finished_at = $3, updated_at = NOW()
-WHERE id = $1 AND status = 'active'
+WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
 RETURNING *;
 
 -- name: UpdateAgentSessionTimedOut :one
 UPDATE agent_sessions
 SET status = 'timed_out', finished_at = $2, updated_at = NOW()
-WHERE id = $1 AND status = 'active'
+WHERE id = $1 AND status = 'active' AND deleted_at IS NULL
 RETURNING *;
 
 -- name: LockAgentSessionForAppend :one
--- Locks the agent session row for update to prevent race conditions.
-SELECT id FROM agent_sessions WHERE id = $1 FOR UPDATE;
+-- Locks a live agent session row for update to prevent race conditions.
+-- Tombstoned sessions are invisible here; message append will fail with ErrNoRows.
+SELECT id FROM agent_sessions
+WHERE id = $1 AND deleted_at IS NULL
+FOR UPDATE;
 
 -- name: UpdateAgentSessionWorkflowRun :one
 -- Updates the workflow_run_id on an agent session.
 UPDATE agent_sessions
 SET workflow_run_id = $1, updated_at = NOW()
-WHERE id = $2
+WHERE id = $2 AND deleted_at IS NULL
 RETURNING *;
 
 -- name: DeleteAgentSession :exec
-DELETE FROM agent_sessions WHERE id = $1 AND user_id = $2;
+-- Tombstone (soft-delete) an agent session. Idempotent: re-deleting an
+-- already-tombstoned row is a no-op. Ticket 0114 keeps the row so Electric
+-- subscribers observe a visible->hidden transition via where-clause filtering
+-- (deleted_at IS NULL) on the shape.
+UPDATE agent_sessions
+SET deleted_at = COALESCE(deleted_at, NOW()), updated_at = NOW()
+WHERE id = $1 AND user_id = $2;
 
 -- name: CreateAgentMessage :one
 INSERT INTO agent_messages (session_id, role, sequence)
@@ -104,12 +123,16 @@ LIMIT sqlc.arg(page_size)
 OFFSET sqlc.arg(page_offset);
 
 -- name: GetAgentSessionWorkflowRunID :one
-SELECT workflow_run_id FROM agent_sessions WHERE id = $1;
+SELECT workflow_run_id FROM agent_sessions
+WHERE id = $1 AND deleted_at IS NULL;
 
 -- name: ListStaleActiveSessions :many
+-- Reaper query: only scan live sessions. Tombstoned rows are by definition
+-- no longer running, so skip them.
 SELECT *
 FROM agent_sessions
 WHERE status = 'active'
+  AND deleted_at IS NULL
   AND started_at IS NOT NULL
   AND started_at < $1
 ORDER BY started_at ASC;
@@ -127,6 +150,7 @@ SELECT COUNT(*) FROM agent_messages WHERE session_id = $1;
 
 -- name: ListAgentSessionsByRepoWithMessageCount :many
 -- Lists sessions enriched with message_count for list/detail views.
+-- Excludes tombstoned rows (ticket 0114).
 SELECT
     s.id,
     s.repository_id,
@@ -145,13 +169,14 @@ LEFT JOIN (
     FROM agent_messages
     GROUP BY session_id
 ) mc ON mc.session_id = s.id
-WHERE s.repository_id = $1
+WHERE s.repository_id = $1 AND s.deleted_at IS NULL
 ORDER BY s.created_at DESC
 LIMIT sqlc.arg(page_size)
 OFFSET sqlc.arg(page_offset);
 
 -- name: GetAgentSessionWithMessageCount :one
 -- Returns a single session enriched with message_count.
+-- Excludes tombstoned rows (ticket 0114).
 SELECT
     s.id,
     s.repository_id,
@@ -170,7 +195,7 @@ LEFT JOIN (
     FROM agent_messages
     GROUP BY session_id
 ) mc ON mc.session_id = s.id
-WHERE s.id = $1;
+WHERE s.id = $1 AND s.deleted_at IS NULL;
 
 -- name: NotifyAgentSession :exec
 -- Sends a pg_notify on the agent_session_{session_id} channel for session-level events.
