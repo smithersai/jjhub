@@ -37,16 +37,33 @@ SELECT EXISTS (
 );
 
 -- name: UpsertWaitlistEntry :one
-INSERT INTO alpha_waitlist_entries (email, lower_email, note, source)
+INSERT INTO alpha_waitlist_entries (
+    email,
+    lower_email,
+    github_username,
+    github_avatar_url,
+    note,
+    source
+)
 VALUES (
     sqlc.arg(email),
     sqlc.arg(lower_email),
+    sqlc.arg(github_username),
+    sqlc.arg(github_avatar_url),
     sqlc.arg(note),
     sqlc.arg(source)
 )
 ON CONFLICT (lower_email)
 DO UPDATE SET
     email = EXCLUDED.email,
+    github_username = CASE
+        WHEN EXCLUDED.github_username = '' THEN alpha_waitlist_entries.github_username
+        ELSE EXCLUDED.github_username
+    END,
+    github_avatar_url = CASE
+        WHEN EXCLUDED.github_avatar_url = '' THEN alpha_waitlist_entries.github_avatar_url
+        ELSE EXCLUDED.github_avatar_url
+    END,
     note = CASE
         WHEN EXCLUDED.note = '' THEN alpha_waitlist_entries.note
         ELSE EXCLUDED.note

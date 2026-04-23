@@ -120,16 +120,33 @@ export async function isWhitelistedIdentity(sql: Sql, args: IsWhitelistedIdentit
 }
 
 export const upsertWaitlistEntryQuery = `-- name: UpsertWaitlistEntry :one
-INSERT INTO alpha_waitlist_entries (email, lower_email, note, source)
+INSERT INTO alpha_waitlist_entries (
+    email,
+    lower_email,
+    github_username,
+    github_avatar_url,
+    note,
+    source
+)
 VALUES (
     $1,
     $2,
     $3,
-    $4
+    $4,
+    $5,
+    $6
 )
 ON CONFLICT (lower_email)
 DO UPDATE SET
     email = EXCLUDED.email,
+    github_username = CASE
+        WHEN EXCLUDED.github_username = '' THEN alpha_waitlist_entries.github_username
+        ELSE EXCLUDED.github_username
+    END,
+    github_avatar_url = CASE
+        WHEN EXCLUDED.github_avatar_url = '' THEN alpha_waitlist_entries.github_avatar_url
+        ELSE EXCLUDED.github_avatar_url
+    END,
     note = CASE
         WHEN EXCLUDED.note = '' THEN alpha_waitlist_entries.note
         ELSE EXCLUDED.note
@@ -148,11 +165,13 @@ DO UPDATE SET
         ELSE NULL
     END,
     updated_at = NOW()
-RETURNING id, email, lower_email, note, status, source, approved_by, approved_at, created_at, updated_at`;
+RETURNING id, email, lower_email, github_username, github_avatar_url, note, status, source, approved_by, approved_at, created_at, updated_at`;
 
 export interface UpsertWaitlistEntryArgs {
     email: string;
     lowerEmail: string;
+    githubUsername: string;
+    githubAvatarUrl: string;
     note: string;
     source: string;
 }
@@ -161,6 +180,8 @@ export interface UpsertWaitlistEntryRow {
     id: string;
     email: string;
     lowerEmail: string;
+    githubUsername: string;
+    githubAvatarUrl: string;
     note: string;
     status: string;
     source: string;
@@ -171,7 +192,7 @@ export interface UpsertWaitlistEntryRow {
 }
 
 export async function upsertWaitlistEntry(sql: Sql, args: UpsertWaitlistEntryArgs): Promise<UpsertWaitlistEntryRow | null> {
-    const rows = await sql.unsafe(upsertWaitlistEntryQuery, [args.email, args.lowerEmail, args.note, args.source]).values();
+    const rows = await sql.unsafe(upsertWaitlistEntryQuery, [args.email, args.lowerEmail, args.githubUsername, args.githubAvatarUrl, args.note, args.source]).values();
     if (rows.length !== 1) {
         return null;
     }
@@ -180,18 +201,20 @@ export async function upsertWaitlistEntry(sql: Sql, args: UpsertWaitlistEntryArg
         id: row[0],
         email: row[1],
         lowerEmail: row[2],
-        note: row[3],
-        status: row[4],
-        source: row[5],
-        approvedBy: row[6],
-        approvedAt: row[7],
-        createdAt: row[8],
-        updatedAt: row[9]
+        githubUsername: row[3],
+        githubAvatarUrl: row[4],
+        note: row[5],
+        status: row[6],
+        source: row[7],
+        approvedBy: row[8],
+        approvedAt: row[9],
+        createdAt: row[10],
+        updatedAt: row[11]
     };
 }
 
 export const getWaitlistEntryByLowerEmailQuery = `-- name: GetWaitlistEntryByLowerEmail :one
-SELECT id, email, lower_email, note, status, source, approved_by, approved_at, created_at, updated_at
+SELECT id, email, lower_email, github_username, github_avatar_url, note, status, source, approved_by, approved_at, created_at, updated_at
 FROM alpha_waitlist_entries
 WHERE lower_email = $1`;
 
@@ -203,6 +226,8 @@ export interface GetWaitlistEntryByLowerEmailRow {
     id: string;
     email: string;
     lowerEmail: string;
+    githubUsername: string;
+    githubAvatarUrl: string;
     note: string;
     status: string;
     source: string;
@@ -222,18 +247,20 @@ export async function getWaitlistEntryByLowerEmail(sql: Sql, args: GetWaitlistEn
         id: row[0],
         email: row[1],
         lowerEmail: row[2],
-        note: row[3],
-        status: row[4],
-        source: row[5],
-        approvedBy: row[6],
-        approvedAt: row[7],
-        createdAt: row[8],
-        updatedAt: row[9]
+        githubUsername: row[3],
+        githubAvatarUrl: row[4],
+        note: row[5],
+        status: row[6],
+        source: row[7],
+        approvedBy: row[8],
+        approvedAt: row[9],
+        createdAt: row[10],
+        updatedAt: row[11]
     };
 }
 
 export const listWaitlistEntriesQuery = `-- name: ListWaitlistEntries :many
-SELECT id, email, lower_email, note, status, source, approved_by, approved_at, created_at, updated_at
+SELECT id, email, lower_email, github_username, github_avatar_url, note, status, source, approved_by, approved_at, created_at, updated_at
 FROM alpha_waitlist_entries
 WHERE (
     $1::text = ''
@@ -253,6 +280,8 @@ export interface ListWaitlistEntriesRow {
     id: string;
     email: string;
     lowerEmail: string;
+    githubUsername: string;
+    githubAvatarUrl: string;
     note: string;
     status: string;
     source: string;
@@ -267,13 +296,15 @@ export async function listWaitlistEntries(sql: Sql, args: ListWaitlistEntriesArg
         id: row[0],
         email: row[1],
         lowerEmail: row[2],
-        note: row[3],
-        status: row[4],
-        source: row[5],
-        approvedBy: row[6],
-        approvedAt: row[7],
-        createdAt: row[8],
-        updatedAt: row[9]
+        githubUsername: row[3],
+        githubAvatarUrl: row[4],
+        note: row[5],
+        status: row[6],
+        source: row[7],
+        approvedBy: row[8],
+        approvedAt: row[9],
+        createdAt: row[10],
+        updatedAt: row[11]
     }));
 }
 
@@ -311,7 +342,7 @@ SET status = 'approved',
     approved_at = NOW(),
     updated_at = NOW()
 WHERE lower_email = $2
-RETURNING id, email, lower_email, note, status, source, approved_by, approved_at, created_at, updated_at`;
+RETURNING id, email, lower_email, github_username, github_avatar_url, note, status, source, approved_by, approved_at, created_at, updated_at`;
 
 export interface ApproveWaitlistEntryByLowerEmailArgs {
     approvedBy: string | null;
@@ -322,6 +353,8 @@ export interface ApproveWaitlistEntryByLowerEmailRow {
     id: string;
     email: string;
     lowerEmail: string;
+    githubUsername: string;
+    githubAvatarUrl: string;
     note: string;
     status: string;
     source: string;
@@ -341,13 +374,15 @@ export async function approveWaitlistEntryByLowerEmail(sql: Sql, args: ApproveWa
         id: row[0],
         email: row[1],
         lowerEmail: row[2],
-        note: row[3],
-        status: row[4],
-        source: row[5],
-        approvedBy: row[6],
-        approvedAt: row[7],
-        createdAt: row[8],
-        updatedAt: row[9]
+        githubUsername: row[3],
+        githubAvatarUrl: row[4],
+        note: row[5],
+        status: row[6],
+        source: row[7],
+        approvedBy: row[8],
+        approvedAt: row[9],
+        createdAt: row[10],
+        updatedAt: row[11]
     };
 }
 

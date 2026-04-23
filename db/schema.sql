@@ -46,16 +46,23 @@ CREATE TABLE IF NOT EXISTS alpha_whitelist_entries (
 CREATE INDEX idx_alpha_whitelist_created_by ON alpha_whitelist_entries (created_by);
 
 CREATE TABLE IF NOT EXISTS alpha_waitlist_entries (
-    id          BIGSERIAL PRIMARY KEY,
-    email       VARCHAR(255) NOT NULL,
-    lower_email VARCHAR(255) NOT NULL UNIQUE,
-    note        TEXT NOT NULL DEFAULT '',
-    status      VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
-    source      VARCHAR(32) NOT NULL DEFAULT 'unknown',
-    approved_by BIGINT REFERENCES users(id) ON DELETE SET NULL,
-    approved_at TIMESTAMPTZ,
-    created_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
-    updated_at  TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    id                BIGSERIAL PRIMARY KEY,
+    email             VARCHAR(255) NOT NULL,
+    lower_email       VARCHAR(255) NOT NULL UNIQUE,
+    -- GitHub-backed signup metadata (added for GitHub OAuth waitlist capture).
+    -- Both default to '' so the upsert's CASE ... WHEN EXCLUDED.x = '' THEN
+    -- keep-existing ... END semantics are well-defined even when the caller
+    -- has no GitHub identity on hand. See queries/alpha_access.sql ->
+    -- UpsertWaitlistEntry.
+    github_username   VARCHAR(255) NOT NULL DEFAULT '',
+    github_avatar_url TEXT NOT NULL DEFAULT '',
+    note              TEXT NOT NULL DEFAULT '',
+    status            VARCHAR(16) NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'approved', 'rejected')),
+    source            VARCHAR(32) NOT NULL DEFAULT 'unknown',
+    approved_by       BIGINT REFERENCES users(id) ON DELETE SET NULL,
+    approved_at       TIMESTAMPTZ,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 CREATE INDEX idx_alpha_waitlist_status_created ON alpha_waitlist_entries (status, created_at DESC);
