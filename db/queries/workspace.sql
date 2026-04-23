@@ -14,6 +14,15 @@ VALUES ($1, $2, $3, $4, $5, $6, sqlc.arg(status)::text)
 RETURNING *;
 
 -- name: GetWorkspace :one
+-- Tombstoned workspaces (deleted_at IS NOT NULL) are invisible to passive
+-- reads per ticket 0105. Use GetWorkspaceIncludingDeleted for internal
+-- reconciliation paths that must see tombstones.
+SELECT *
+FROM workspaces
+WHERE id = $1
+  AND deleted_at IS NULL;
+
+-- name: GetWorkspaceIncludingDeleted :one
 SELECT *
 FROM workspaces
 WHERE id = $1;
@@ -23,13 +32,15 @@ SELECT *
 FROM workspaces
 WHERE id = sqlc.arg(id)
   AND repository_id = sqlc.arg(repository_id)
-  AND user_id = sqlc.arg(user_id);
+  AND user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL;
 
 -- name: ListWorkspacesByRepo :many
 SELECT *
 FROM workspaces
 WHERE repository_id = sqlc.arg(repository_id)
   AND user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL
 ORDER BY created_at DESC
 LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 
@@ -37,7 +48,16 @@ LIMIT sqlc.arg(page_size) OFFSET sqlc.arg(page_offset);
 SELECT COUNT(*)
 FROM workspaces
 WHERE repository_id = sqlc.arg(repository_id)
-  AND user_id = sqlc.arg(user_id);
+  AND user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL;
+
+-- name: CountActiveWorkspacesByUser :one
+-- Ticket 0105: per-user quota count. Uses idx_workspaces_user_active
+-- (partial WHERE deleted_at IS NULL).
+SELECT COUNT(*)
+FROM workspaces
+WHERE user_id = sqlc.arg(user_id)
+  AND deleted_at IS NULL;
 
 -- name: GetActiveWorkspaceForUserRepo :one
 -- Returns the active (reusable) workspace for a user+repo pair.
@@ -46,6 +66,7 @@ FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
   AND is_fork = FALSE
+  AND deleted_at IS NULL
   AND (
     status IN ('running', 'suspended')
     OR (status = 'starting' AND vm_id <> '')
@@ -73,6 +94,17 @@ SET vm_id = $2,
         WHEN sqlc.arg(status)::text = 'running' THEN NULL::timestamptz
         ELSE suspended_at
     END,
+    updated_at = NOW()
+WHERE id = $1
+RETURNING *;
+
+-- name: SoftDeleteWorkspace :one
+-- Ticket 0105: tombstones a workspace. Sets deleted_at = NOW() and forces
+-- status to 'stopped' so that any lingering readers see a terminal state.
+-- Returns the updated row. Idempotent — calling again is a no-op.
+UPDATE workspaces
+SET deleted_at = COALESCE(deleted_at, NOW()),
+    status = 'stopped',
     updated_at = NOW()
 WHERE id = $1
 RETURNING *;
@@ -223,6 +255,7 @@ WHERE user_id = $1
 SELECT w.*
 FROM workspaces w
 WHERE w.status = 'running'
+  AND w.deleted_at IS NULL
   AND NOW() > w.last_activity_at + make_interval(secs => w.idle_timeout_secs);
 
 -- name: ListStalePendingWorkspaces :many
@@ -231,6 +264,7 @@ SELECT *
 FROM workspaces
 WHERE status IN ('pending', 'starting')
   AND vm_id = ''
+  AND deleted_at IS NULL
   AND updated_at < NOW() - make_interval(secs => sqlc.arg(stale_after_secs)::int)
 ORDER BY updated_at ASC;
 

@@ -1317,19 +1317,30 @@ CREATE TABLE IF NOT EXISTS workspaces (
     last_activity_at  TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     idle_timeout_secs INTEGER NOT NULL DEFAULT 1800,
     suspended_at      TIMESTAMPTZ,
+    -- Ticket 0105: soft-delete tombstone. NULL == live row; non-NULL == gone.
+    deleted_at        TIMESTAMPTZ,
     created_at        TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at        TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- Only one active primary workspace per user+repo. Forks and snapshot-derived
--- workspaces are tracked as separate derived workspaces.
+-- workspaces are tracked as separate derived workspaces. Tombstoned rows
+-- are excluded per ticket 0105 so a soft-deleted primary doesn't block a
+-- re-create on the same repo.
 CREATE UNIQUE INDEX uq_workspaces_active ON workspaces (repository_id, user_id)
     WHERE is_fork = FALSE
+      AND deleted_at IS NULL
       AND (
           status IN ('running', 'suspended')
           OR (status = 'starting' AND vm_id <> '')
       );
-CREATE INDEX idx_workspaces_status ON workspaces (status) WHERE status IN ('pending', 'starting', 'running', 'suspended');
+CREATE INDEX idx_workspaces_status ON workspaces (status)
+    WHERE deleted_at IS NULL
+      AND status IN ('pending', 'starting', 'running', 'suspended');
+-- Ticket 0105: supports per-user active-workspace quota count.
+CREATE INDEX IF NOT EXISTS idx_workspaces_user_active
+    ON workspaces (user_id)
+    WHERE deleted_at IS NULL;
 
 CREATE TABLE IF NOT EXISTS workspace_snapshots (
     id                    UUID PRIMARY KEY DEFAULT gen_random_uuid(),
