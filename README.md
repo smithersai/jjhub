@@ -1,3 +1,5 @@
+IMPORTANT: This is not the actual jjhub code. This an experimental typescript rewrite of the code. We are considering offering a simple to deploy simple to contribute to typescript version called jjhub community but are not committed to this yet. The real jjhub code is written in golang and in a different repo.
+
 # JJHub
 
 The jj-native software forge. Repos, issues, landing requests, CI, workspaces, agents — in one binary.
