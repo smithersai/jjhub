@@ -6,7 +6,7 @@
  * Smithers produces — the workflow renderer traverses it the same way.
  */
 import React from "react";
-import { Workflow as SmithersWorkflow } from "smithers-orchestrator";
+import { Workflow as SmithersWorkflow } from "smthrs";
 import type { WorkflowCacheDescriptor } from "./cache";
 import type { TriggerDescriptor } from "./triggers";
 
