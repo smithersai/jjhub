@@ -1,5 +1,7 @@
 .forge-sidebar {
     width: 250px;
+    height: 100%;
+    overscroll-behavior: contain;
     background-color: var(--bg-sidebar);
     border-right: 1px solid var(--border-color);
     display: flex;
@@ -439,4 +441,22 @@
     margin-top: 4px;
     border-top: 1px solid var(--border-color);
     padding-top: 8px;
+}
+
+@media (max-width: 640px) {
+    .forge-sidebar {
+        position: fixed;
+        inset: 48px 0 0;
+        z-index: 100;
+        height: auto;
+        width: 100%;
+        border: 0;
+        transition: none;
+    }
+
+    .forge-sidebar.collapsed { display: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .forge-sidebar { transition: none; }
 }

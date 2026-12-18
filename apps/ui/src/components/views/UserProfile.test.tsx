@@ -25,8 +25,8 @@ vi.mock("lucide-solid", () => {
 });
 
 vi.mock("../../lib/repoContext", () => ({
-    apiFetch: vi.fn(() =>
-        Promise.resolve(new Response(JSON.stringify({
+    apiFetch: vi.fn((path: string) =>
+        Promise.resolve(new Response(JSON.stringify(path.endsWith("/repos") || path.endsWith("/activity") ? [] : {
             id: 1,
             username: "alice",
             display_name: "Alice",

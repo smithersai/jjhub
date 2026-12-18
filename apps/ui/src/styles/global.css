@@ -170,6 +170,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   line-height: 1.5;
   height: 100vh;
+  height: 100dvh;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -228,6 +229,7 @@ body {
 #app-window {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   background-color: var(--bg-app);
   display: flex;
   overflow: hidden;
@@ -237,6 +239,7 @@ body {
   display: flex;
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   overflow: hidden;
   background-color: var(--bg-root);
 }
@@ -249,6 +252,7 @@ body {
 .workbench-layout.is-login .workbench-main-stack,
 .workbench-layout.is-login .main-content {
   height: 100vh;
+  height: 100dvh;
   width: 100vw;
   display: block;
   background-color: var(--bg-root);
@@ -265,6 +269,7 @@ body {
   flex-direction: column;
   min-width: 0;
   height: 100vh;
+  height: 100dvh;
 }
 
 .workbench-main-stack {
@@ -354,7 +359,10 @@ ul {
   font-size: 0.9rem;
   font-weight: 500;
   border-radius: 6px;
-  transition: all 0.2s var(--ease-out);
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out),
+    box-shadow var(--duration-fast) var(--ease-out),
+    transform var(--duration-fast) var(--ease-out);
   cursor: pointer;
   border: 1px solid var(--border-color);
   background: transparent;
@@ -670,5 +678,27 @@ body[data-keyboard-nav="true"] {
   .keyboard-help-row {
     align-items: flex-start;
     flex-direction: column;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --duration-fast: 0s;
+    --duration-normal: 0s;
+    --duration-slow: 0s;
+  }
+
+  ::view-transition-old(root),
+  ::view-transition-new(root),
+  .animate-in {
+    animation: none;
+    opacity: 1;
+  }
+
+  .interactive-row,
+  .interactive-row:hover,
+  .btn:active:not(:disabled) {
+    transition: none;
+    transform: none;
   }
 }

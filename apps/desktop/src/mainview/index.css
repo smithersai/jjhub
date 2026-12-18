@@ -13,6 +13,7 @@ body {
   align-items: center;
   justify-content: center;
   height: 100vh;
+  height: 100dvh;
 }
 
 #loading {
@@ -27,4 +28,24 @@ body {
 #loading p {
   color: #8b949e;
   font-size: 1rem;
+}
+
+#loading::after {
+  content: "";
+  display: block;
+  width: 3rem;
+  height: 3px;
+  margin: 1.25rem auto 0;
+  border-radius: 2px;
+  background: #7b93d9;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #loading::after {
+    animation: startup 1.1s ease-in-out infinite alternate;
+  }
+
+  @keyframes startup {
+    from { transform: scaleX(0.3); opacity: 0.5; }
+  }
 }

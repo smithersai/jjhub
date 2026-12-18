@@ -129,6 +129,7 @@ export default function CommandPalette() {
     const isIssueDetailRoute = () => /\/issues\/[^/]+$/.test(location.pathname);
     const isLandingDetailRoute = () => /\/landings\/[^/]+$/.test(location.pathname);
 
+    let resultsRef: HTMLDivElement | undefined;
     let inputRef: HTMLInputElement | undefined;
     let debounceTimer: ReturnType<typeof setTimeout> | undefined;
     let abortController: AbortController | undefined;
@@ -508,13 +509,34 @@ export default function CommandPalette() {
         setActiveIndex(0);
         setApiResults([]);
         setLoading(false);
-        setTimeout(() => inputRef?.focus(), 50);
+        const trigger = document.activeElement;
+        const frame = requestAnimationFrame(() => inputRef?.focus());
+        onCleanup(() => {
+            cancelAnimationFrame(frame);
+            if (trigger instanceof HTMLElement && trigger.isConnected && !isCommandPaletteOpen.get()) {
+                trigger.focus({ preventScroll: true });
+            }
+        });
+    });
+
+    createEffect(() => {
+        if (!$isOpen()) return;
+        const index = activeIndex();
+        const frame = requestAnimationFrame(() => {
+            resultsRef?.querySelectorAll('.palette-item')[index]?.scrollIntoView({ block: 'nearest' });
+        });
+        onCleanup(() => cancelAnimationFrame(frame));
     });
 
     // Palette-local navigation while the overlay is open.
     onMount(() => {
         const handleKeyDown = (e: KeyboardEvent) => {
-            if (!isCommandPaletteOpen.get()) return;
+            if (!isCommandPaletteOpen.get() || e.isComposing) return;
+            if (e.key === 'Tab') {
+                e.preventDefault();
+                inputRef?.focus();
+                return;
+            }
 
             if (e.key === 'Escape') {
                 e.preventDefault();
@@ -549,8 +571,8 @@ export default function CommandPalette() {
     });
 
     return (
-        <div class={`palette-overlay ${$isOpen() ? 'open' : ''}`} onClick={toggleCommandPalette}>
-            <div class="palette-modal" onClick={(e) => e.stopPropagation()}>
+        <div class={`palette-overlay ${$isOpen() ? 'open' : ''}`} inert={!$isOpen()} onClick={toggleCommandPalette}>
+            <div class="palette-modal" role="dialog" aria-modal="true" aria-label="Command palette" onClick={(e) => e.stopPropagation()}>
                 <div class="palette-input-wrapper">
                     <Show when={loading()} fallback={<Search size={18} class="palette-icon" />}>
                         <Loader2 size={18} class="palette-icon palette-spinner" />
@@ -563,11 +585,15 @@ export default function CommandPalette() {
                         aria-label="Command palette"
                         value={query()}
                         onInput={(e) => setQuery(e.currentTarget.value)}
-                        autofocus
+                        role="combobox"
+                        aria-expanded={$isOpen()}
+                        aria-controls="palette-results"
+                        aria-autocomplete="list"
+                        aria-activedescendant={displayedResults()[activeIndex()] ? 'palette-item-' + activeIndex() : undefined}
                     />
                 </div>
 
-                <div class="palette-results">
+                <div class="palette-results" ref={resultsRef} id="palette-results" role="listbox" aria-label="Results" aria-busy={loading()}>
                     <Show when={loading() && displayedResults().length === 0}>
                         <div class="palette-loading text-muted">Searching...</div>
                     </Show>
@@ -580,8 +606,11 @@ export default function CommandPalette() {
                         {(item, i) => (
                             <div
                                 class="palette-item"
+                                role="option"
+                                id={'palette-item-' + i()}
+                                aria-selected={activeIndex() === i()}
                                 classList={{ active: activeIndex() === i() }}
-                                onMouseEnter={() => setActiveIndex(i())}
+                                onMouseMove={() => setActiveIndex(i())}
                                 onClick={() => {
                                     if (item.action) {
                                         recordRecent(item.id);

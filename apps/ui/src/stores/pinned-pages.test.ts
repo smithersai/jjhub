@@ -13,13 +13,6 @@ import {
 
 const PINNED_PAGES_STORAGE_KEY = "jjhub.sidebar.pinned-pages";
 
-vi.mock("lucide-solid", () => {
-    const Icon = () => null;
-    return new Proxy({}, {
-        get: () => Icon,
-    });
-});
-
 function installStorageMock() {
     const state = new Map<string, string>();
     const storage = {

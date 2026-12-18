@@ -3,7 +3,9 @@
     align-items: center;
     justify-content: space-between;
     height: 48px;
-    padding: 0 16px;
+    padding: 0 clamp(6px, 1.5vw, 16px);
+    gap: 8px;
+    container-type: inline-size;
     background-color: var(--bg-sidebar);
     /* Matches sidebar header color */
     border-bottom: 1px solid var(--border-color);
@@ -27,7 +29,7 @@
     justify-content: center;
     padding: 6px;
     border-radius: 6px;
-    transition: all 0.2s ease;
+    transition: background-color var(--duration-fast), color var(--duration-fast);
 }
 
 .strip-btn:hover {
@@ -67,6 +69,21 @@
 
 .strip-context:hover {
     background-color: var(--bg-panel-hover);
+}
+
+.strip-left, .strip-context, .strip-center, .search-bar {
+    min-width: 0;
+}
+
+.context-label,
+.search-bar > span:first-of-type {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.strip-left {
+    max-width: 28%;
 }
 
 .strip-center {
@@ -120,4 +137,24 @@
 
 .text-green {
     color: var(--accent-green);
+}
+
+@container (max-width: 680px) {
+    .strip-right, .strip-left { gap: 2px; }
+    .search-bar .shortcut-badge,
+    .strip-context { display: none; }
+    .strip-btn { width: 36px; height: 36px; }
+}
+
+@container (max-width: 460px) {
+    .search-bar, .strip-btn { height: 40px; justify-content: center; }
+    .search-bar { padding: 0 8px; }
+    .search-bar > span { display: none; }
+    .status-indicator span {
+        position: absolute;
+        clip-path: inset(50%);
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+    }
 }

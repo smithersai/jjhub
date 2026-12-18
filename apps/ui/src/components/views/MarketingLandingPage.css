@@ -325,7 +325,7 @@
 
 .features-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2rem;
     width: 100%;
 }
@@ -406,7 +406,7 @@
 
 .comparison-grid {
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 3rem;
 }
 
@@ -561,7 +561,7 @@
 
 /* Responsive adjustments */
 @media (max-width: 1024px) {
-    .features-grid, .comparison-grid { grid-template-columns: 1fr; }
+    .features-grid, .comparison-grid { grid-template-columns: minmax(0, 1fr); }
     .comparison-section { padding: 3rem 2rem; }
 }
 
@@ -570,10 +570,29 @@
     .hero-section { padding: 6rem 0 4rem; }
     .section-header { margin-bottom: 2.5rem; }
     .features-section { padding: 5rem 0; }
-    .feature-card { padding: 2rem; }
+    .hero-title { font-size: clamp(2rem, 10.5vw, 2.85rem); }
+    .feature-card { padding: clamp(1rem, 5vw, 2rem); }
+    .mockup-body { overflow-x: auto; }
+    .footer-links { flex-wrap: wrap; justify-content: center; }
     .comparison-section { padding: 2rem 1.25rem; margin: 2rem 0 5rem; }
     .hero-actions { flex-direction: column; width: 100%; }
     .btn-primary-large, .btn-secondary-large { width: 100%; justify-content: center; }
     .footer-content { flex-direction: column; gap: 2rem; }
     .cta-section { padding: 4rem 1.5rem; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .marketing-page-wrapper { scroll-behavior: auto; }
+    .marketing-page-wrapper .ambient-orb,
+    .marketing-page-wrapper .badge-dot,
+    .marketing-page-wrapper .animate-float,
+    .marketing-page-wrapper .animate-fade-in,
+    .marketing-page-wrapper .animate-slide-up {
+        animation: none;
+    }
+
+    .marketing-page-wrapper .animate-fade-in,
+    .marketing-page-wrapper .animate-slide-up {
+        opacity: 1;
+    }
 }

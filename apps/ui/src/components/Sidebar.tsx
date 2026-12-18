@@ -1,4 +1,4 @@
-import { createSignal, onMount, Show } from 'solid-js';
+import { createSignal, onMount, onCleanup, Show } from 'solid-js';
 import { useStore } from '@nanostores/solid';
 import { isSidebarCollapsed } from '../stores/workbench';
 import { featureFlags } from '../lib/featureFlags';
@@ -56,6 +56,21 @@ export default function Sidebar(props: SidebarProps) {
     return shortcut ? `${label} (${shortcut})` : label;
   };
 
+  onMount(() => {
+    if (!window.matchMedia) return;
+    const compact = window.matchMedia('(max-width: 640px)');
+    const fitSidebar = () => isSidebarCollapsed.set(compact.matches);
+    if (compact.matches) fitSidebar();
+    compact.addEventListener('change', fitSidebar);
+    onCleanup(() => compact.removeEventListener('change', fitSidebar));
+  });
+
+  const closeAfterNavigation = (event: MouseEvent) => {
+    if (event.target instanceof Element && event.target.closest('a') && window.matchMedia?.('(max-width: 640px)').matches) {
+      isSidebarCollapsed.set(true);
+    }
+  };
+
   onMount(async () => {
     try {
       const res = await fetch('/api/user', { headers: withAuthHeaders() });
@@ -77,7 +92,7 @@ export default function Sidebar(props: SidebarProps) {
   });
 
   return (
-    <aside class={`sidebar forge-sidebar ${$isCollapsed() ? 'collapsed' : ''}`}>
+    <aside onClick={closeAfterNavigation} class={`sidebar forge-sidebar ${$isCollapsed() ? 'collapsed' : ''}`}>
       <div class="workspace-switcher" title={`${username() || 'user'} / Personal`}>
         <div class="avatar">{(username() || '?').charAt(0).toUpperCase()}</div>
         <div class="workspace-info">

@@ -5,13 +5,6 @@ import { $pinnedPages, resetPinnedPages, setPinnedPagesScope } from "../../store
 let mockedPathname = "/inbox";
 let mockedSearch = "";
 
-vi.mock("lucide-solid", () => {
-    const Icon = () => null;
-    return new Proxy({}, {
-        get: () => Icon,
-    });
-});
-
 vi.mock("@solidjs/router", () => ({
     useLocation: () => ({
         pathname: mockedPathname,
@@ -37,6 +30,12 @@ describe("GlobalStrip", () => {
         window.localStorage.clear();
         vi.useRealTimers();
         vi.unstubAllGlobals();
+    });
+
+    it("labels the controls that become icon-only on compact screens", () => {
+        render(() => <GlobalStrip />);
+        expect(screen.getByRole("button", { name: "Toggle sidebar" })).toBeEnabled();
+        expect(screen.getByRole("button", { name: "Search or jump to" })).toHaveAttribute("aria-haspopup", "dialog");
     });
 
     it("pins and unpins the current page from the strip button", async () => {

@@ -93,7 +93,7 @@ export default function GlobalStrip() {
     return (
         <div class="global-strip">
             <div class="strip-left">
-                <button class="strip-btn" onClick={toggleSidebar}>
+                <button class="strip-btn" aria-label="Toggle sidebar" onClick={toggleSidebar}>
                     <Menu size={16} />
                 </button>
                 <div class="strip-context">
@@ -102,7 +102,7 @@ export default function GlobalStrip() {
             </div>
 
             <div class="strip-center">
-                <button class="search-bar" onClick={toggleCommandPalette}>
+                <button class="search-bar" aria-label="Search or jump to" aria-haspopup="dialog" onClick={toggleCommandPalette}>
                     <Search size={14} class="search-icon" />
                     <span>Search or jump to...</span>
                     <ShortcutBadge shortcutId="palette.open" />

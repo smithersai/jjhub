@@ -100,6 +100,8 @@ export default defineConfig(({ mode }) => {
         },
         build: {
             target: 'esnext',
+            // The in-process server is only available to the desktop IPC transport.
+            rollupOptions: { external: ['@jjhub/server'] },
             sourcemap: sentryBuildConfigured ? 'hidden' : false,
         },
     };

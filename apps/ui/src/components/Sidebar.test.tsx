@@ -3,13 +3,6 @@ import { createSignal } from "solid-js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { addPinnedPage, resetPinnedPages, setPinnedPagesScope, $pinnedPages } from "../stores/pinned-pages";
 
-vi.mock("lucide-solid", () => {
-    const Icon = () => null;
-    return new Proxy({}, {
-        get: () => Icon,
-    });
-});
-
 vi.mock("@solidjs/router", () => {
     const Anchor = (props: any) => <a {...props}>{props.children}</a>;
     return { A: Anchor };
