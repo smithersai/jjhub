@@ -8,7 +8,7 @@
   },
   "dependencies": {
     "@jjhub/sdk": "workspace:*",
-    "nanostores": "^1.1.1",
+    "nanostores": "^1.5.5",
     "solid-js": "^1.9.11"
   }
 }
