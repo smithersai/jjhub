@@ -1,6 +1,11 @@
 {
   "name": "@jjhub/sdk",
   "version": "0.0.1",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smithersai/jjhub.git",
+    "directory": "packages/sdk"
+  },
   "type": "module",
   "main": "src/index.ts",
   "scripts": {
