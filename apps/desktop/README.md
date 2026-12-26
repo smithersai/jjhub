@@ -22,7 +22,7 @@ No Chromium bundle -- uses the system webview for a ~14MB app size.
 
 ```bash
 # From the repo root, install dependencies
-pnpm install
+bun install --frozen-lockfile
 
 # Run in dev mode with hot reload
 cd apps/desktop
@@ -66,9 +66,21 @@ The main process (`src/bun/index.ts`) does three things on startup:
 2. Dynamically imports `@jjhub/server` to boot the Hono-based daemon
 3. Creates a `BrowserWindow` pointing at `http://localhost:4000`
 
-A `Tray` icon is created with a context menu showing sync status. The sync
-monitor polls the daemon's health endpoint every 10 seconds and updates the
-tray menu accordingly.
+## Check the sync menu
+
+From the repository root, run `bun test apps/desktop/test/sync-status.test.ts`.
+These loopback tests exercise the monitor without opening a window or
+connecting to a remote repository.
+
+Every ten seconds the monitor reads `sync_status` and `pending_count` from
+[`GET /api/daemon/status`](../server/src/routes/daemon.ts). A reachable daemon
+can still report an offline remote. If a daemon also supplies
+`unreadNotifications` or `recentRepos`, changes to either refresh the menu.
+The bundled status route omits those optional fields.
+
+Force Sync sends `POST /api/daemon/sync`, then checks the queue again on
+success. If the daemon rejects the request because no remote is configured,
+connect one before retrying.
 
 Closing the window hides to tray (the app keeps running). Selecting "Quit"
 from the tray menu triggers a graceful shutdown that stops the sync monitor,

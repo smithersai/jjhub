@@ -117,20 +117,25 @@ export function stopSyncMonitor(): void {
 
 /** Trigger an immediate sync attempt. */
 export function forceSyncNow(): void {
-  const prev = state.status;
+  const url = daemonBaseUrl;
   state.status = SyncStatus.Syncing;
+  state.lastError = null;
   notify();
 
-  // The actual sync is handled by the daemon — we just hit the endpoint.
-  // After a short delay, the next poll cycle will pick up the real status.
-  fetch(`${daemonBaseUrl}/api/v1/sync`, { method: "POST" })
-    .then(() => {
-      state.status = SyncStatus.Online;
-      notify();
+  fetch(`${url}/api/daemon/sync`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  })
+    .then((res) => {
+      if (!res.ok) {
+        updateState(SyncStatus.Error, state.pendingCount, `Sync returned ${res.status}`);
+        return;
+      }
+      return checkSync(url);
     })
-    .catch(() => {
-      state.status = prev;
-      notify();
+    .catch((err) => {
+      updateState(SyncStatus.Offline, state.pendingCount, String(err));
     });
 }
 
@@ -140,37 +145,45 @@ export function forceSyncNow(): void {
 
 async function checkSync(daemonUrl: string): Promise<void> {
   try {
-    // Health check against the local daemon
-    const res = await fetch(`${daemonUrl}/api/v1/health`, {
+    const res = await fetch(`${daemonUrl}/api/daemon/status`, {
       signal: AbortSignal.timeout(5_000),
     });
 
     if (!res.ok) {
-      updateState(SyncStatus.Error, 0, `Health check returned ${res.status}`);
+      updateState(SyncStatus.Error, 0, `Daemon status returned ${res.status}`);
       return;
     }
 
     const body = (await res.json()) as {
-      status?: string;
+      sync_status?: SyncStatus;
+      pending_count?: number;
+      error?: string | null;
       pendingSyncCount?: number;
       unreadNotifications?: number;
       recentRepos?: Array<{ fullName: string; lastAccessed: string }>;
     };
 
-    const pending = body.pendingSyncCount ?? 0;
+    const pending = body.pending_count ?? body.pendingSyncCount ?? 0;
+    const status = body.sync_status ?? (pending > 0 ? SyncStatus.Syncing : SyncStatus.Online);
     const unread = body.unreadNotifications ?? state.unreadNotifications;
-    const newStatus = pending > 0 ? SyncStatus.Syncing : SyncStatus.Online;
+    const repos = body.recentRepos?.map((r) => ({
+      fullName: r.fullName,
+      lastAccessed: new Date(r.lastAccessed),
+    })) ?? state.recentRepos;
 
-    // Update recent repos if provided by the health endpoint
-    if (body.recentRepos) {
-      state.recentRepos = body.recentRepos.map((r) => ({
-        fullName: r.fullName,
-        lastAccessed: new Date(r.lastAccessed),
-      }));
-    }
+    // Compare values, not freshly decoded objects or the poll timestamp.
+    const menuChanged =
+      unread !== state.unreadNotifications ||
+      repos.length !== state.recentRepos.length ||
+      repos.some((repo, index) => {
+        const previous = state.recentRepos[index];
+        return repo.fullName !== previous.fullName ||
+          !Object.is(repo.lastAccessed.getTime(), previous.lastAccessed.getTime());
+      });
 
     state.unreadNotifications = unread;
-    updateState(newStatus, pending, null);
+    state.recentRepos = repos;
+    updateState(status, pending, body.error ?? null, menuChanged);
   } catch (err) {
     updateState(SyncStatus.Offline, 0, String(err));
   }
@@ -180,8 +193,10 @@ function updateState(
   status: SyncStatus,
   pending: number,
   error: string | null,
+  menuChanged = false,
 ): void {
   const changed =
+    menuChanged ||
     state.status !== status ||
     state.pendingCount !== pending;
 
