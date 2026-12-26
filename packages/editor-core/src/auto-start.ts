@@ -5,6 +5,7 @@
  * platform-specific install instructions when it is missing.
  */
 
+import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { homedir, platform } from "node:os";
@@ -51,11 +52,14 @@ export function findJJHubBinary(): string | null {
   // 1. Check PATH via which/where
   try {
     const cmd = platform() === "win32" ? "where" : "which";
-    const result = Bun.spawnSync([cmd, "jjhub"], {
+    const result = spawnSync(cmd, ["jjhub"], {
+      // Bun otherwise inherits the PATH from when the process started.
+      env: process.env,
+      encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
-    const output = result.stdout.toString().trim();
-    if (result.exitCode === 0 && output) {
+    const output = result.stdout?.trim();
+    if (result.status === 0 && output) {
       // `which` may return multiple lines; take the first
       const firstLine = output.split("\n")[0]!.trim();
       if (firstLine && existsSync(firstLine)) {

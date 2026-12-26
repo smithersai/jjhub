@@ -14,7 +14,7 @@ export type DaemonHealthResponse = {
 };
 
 export type StartDaemonOptions = {
-  /** Port to listen on. Defaults to 4000. */
+  /** Port to listen on. If omitted, the CLI chooses its default (3000). */
   port?: number;
   /** Additional arguments to pass to `jjhub daemon start`. */
   extraArgs?: string[];

@@ -59,11 +59,18 @@ export class DaemonManager {
         return;
       }
 
-      const terminal = vscode.window.createTerminal({
+      // Pass the executable separately so paths with spaces work in any shell.
+      const url = new URL(config.get<string>("daemonUrl", "http://localhost:4000"));
+      const args = ["daemon", "start"];
+      if (url.port && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+        args.push("--port", url.port);
+      }
+      vscode.window.createTerminal({
         name: "JJHub Daemon",
         hideFromUser: true,
+        shellPath: binaryPath,
+        shellArgs: args,
       });
-      terminal.sendText(`${binaryPath} daemon start`, true);
 
       // Poll health endpoint for up to 15 seconds
       const started = await this.waitForHealth(15_000, 500);
@@ -73,13 +80,13 @@ export class DaemonManager {
         vscode.window.showInformationMessage("JJHub daemon started");
       } else {
         vscode.window.showWarningMessage(
-          "JJHub daemon did not start within 15 seconds. Run `jjhub daemon start` manually.",
+          "JJHub daemon did not start within 15 seconds. Start the daemon manually on the port in jjhub.daemonUrl.",
         );
       }
     } catch {
       this.setStatus("error");
       vscode.window.showWarningMessage(
-        "JJHub daemon failed to start. Run `jjhub daemon start` manually.",
+        "JJHub daemon failed to start. Start the daemon manually on the port in jjhub.daemonUrl.",
       );
     }
   }

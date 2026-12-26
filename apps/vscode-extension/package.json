@@ -215,7 +215,7 @@
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
     "lint": "eslint src --ext ts",
-    "package": "vsce package",
+    "package": "tsc -p ./ && vsce package --no-dependencies",
     "publish": "vsce publish"
   },
   "devDependencies": {

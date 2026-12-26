@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 
 export interface ApiError {
+  status?: number;
   message: string;
   errors: string[];
 }
@@ -52,11 +53,12 @@ export class JJHubApiClient {
       });
 
       if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
+        const body = (await res.json().catch(() => ({}))) as Partial<ApiError>;
         return {
           error: {
-            message: body.message ?? `HTTP ${res.status}`,
-            errors: body.errors ?? [],
+            status: res.status,
+            message: body?.message ?? `HTTP ${res.status}`,
+            errors: body?.errors ?? [],
           },
         };
       }
@@ -98,7 +100,11 @@ export class JJHubApiClient {
   // ── Convenience helpers ─────────────────────────────────────────
 
   async healthCheck(): Promise<boolean> {
-    const res = await this.get<{ status: string }>("/api/v1/health");
+    let res = await this.get<{ status: string }>("/api/health");
+    if (res.error?.status === 404) {
+      // Older servers may only expose the versioned endpoint.
+      res = await this.get<{ status: string }>("/api/v1/health");
+    }
     return res.data?.status === "ok";
   }
 }
