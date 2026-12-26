@@ -70,3 +70,31 @@ describe("prefetchCache", () => {
         expect(loader).toHaveBeenCalledTimes(2);
     });
 });
+
+describe("loadCachedValue", () => {
+    beforeEach(() => {
+        clearPrefetchCache();
+    });
+
+    afterEach(() => {
+        clearPrefetchCache();
+    });
+
+    it("shares an in-flight load and reuses its resolved value", async () => {
+        let calls = 0;
+        const loader = async () => {
+            calls += 1;
+            return "shared";
+        };
+
+        const first = loadCachedValue("issue:42", loader);
+        const second = loadCachedValue("issue:42", loader);
+
+        expect(second).toBe(first);
+        expect(calls).toBe(1);
+        await expect(first).resolves.toBe("shared");
+        expect(getCachedValue("issue:42")).toBe("shared");
+        await expect(loadCachedValue("issue:42", loader)).resolves.toBe("shared");
+        expect(calls).toBe(1);
+    });
+});
