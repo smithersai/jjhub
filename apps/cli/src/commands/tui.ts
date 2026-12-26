@@ -35,8 +35,10 @@ export const tui = Cli.create("tui", {
     });
 
     return new Promise<void>((resolve, reject) => {
-      child.on("close", (code) => {
-        if (code === 0 || code === null) {
+      child.on("close", (code, signal) => {
+        if (signal) {
+          reject(new Error(`TUI terminated by signal ${signal}`));
+        } else if (code === 0) {
           resolve();
         } else {
           reject(new Error(`TUI exited with code ${code}`));
