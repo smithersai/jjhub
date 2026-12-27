@@ -1,5 +1,6 @@
-import { createSignal, createResource } from "solid-js";
-import { apiFetch, repoApiFetch } from "../api/client";
+import { resourceValue } from "./resourceValue";
+import { createResource } from "solid-js";
+import { repoApiFetch } from "../api/client";
 import type { RepoContext, IssueSummary } from "../api/types";
 
 export type UseIssuesResult = {
@@ -22,7 +23,7 @@ export function useIssues(repo: () => RepoContext): UseIssuesResult {
     const [data, { refetch }] = createResource(repo, fetchIssues);
 
     return {
-        issues: () => data(),
+        issues: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

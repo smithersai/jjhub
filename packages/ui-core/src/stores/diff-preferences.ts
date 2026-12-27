@@ -3,8 +3,7 @@
  * Works in both browser and terminal environments via the storage abstraction.
  */
 
-import { atom } from "nanostores";
-import { readStoredString, writeStoredString, readStoredJSON, writeStoredJSON } from "./storage";
+import { createStoredAtom, readStoredString, writeStoredString, readStoredJSON, writeStoredJSON } from "./storage";
 
 export type DiffViewMode = "split" | "unified";
 export type DiffWhitespaceMode = "show" | "ignore";
@@ -26,13 +25,15 @@ function readCollapsedFiles(): Record<string, boolean> {
     return typeof parsed === "object" && parsed !== null ? parsed : {};
 }
 
-export const $diffViewMode = atom<DiffViewMode>(readViewMode());
-export const $diffWhitespaceMode = atom<DiffWhitespaceMode>(readWhitespaceMode());
-export const $collapsedDiffFiles = atom<Record<string, boolean>>(readCollapsedFiles());
-
-$diffViewMode.listen((value) => writeStoredString(VIEW_MODE_KEY, value));
-$diffWhitespaceMode.listen((value) => writeStoredString(WHITESPACE_KEY, value));
-$collapsedDiffFiles.listen((value) => writeStoredJSON(COLLAPSED_FILES_KEY, value));
+export const $diffViewMode = createStoredAtom(
+    readViewMode, (value) => writeStoredString(VIEW_MODE_KEY, value),
+);
+export const $diffWhitespaceMode = createStoredAtom(
+    readWhitespaceMode, (value) => writeStoredString(WHITESPACE_KEY, value),
+);
+export const $collapsedDiffFiles = createStoredAtom(
+    readCollapsedFiles, (value) => writeStoredJSON(COLLAPSED_FILES_KEY, value),
+);
 
 export function setDiffViewMode(mode: DiffViewMode): void {
     $diffViewMode.set(mode);

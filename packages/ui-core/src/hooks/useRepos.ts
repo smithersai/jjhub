@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { apiFetch } from "../api/client";
 import type { UserRepoSummary, UserRepoListPage } from "../api/types";
@@ -27,7 +28,7 @@ export function useRepos(): UseReposResult {
     const [data, { refetch }] = createResource(fetchRepos);
 
     return {
-        repos: () => data(),
+        repos: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

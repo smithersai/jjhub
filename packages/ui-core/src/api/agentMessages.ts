@@ -15,7 +15,11 @@ function renderJSONContent(raw: string): string {
     }
 
     try {
-        return renderPartContent(JSON.parse(raw));
+        const parsed: unknown = JSON.parse(raw);
+        // Only structured tool payloads need unpacking. Parsing a string
+        // of digits as a number can lose precision or its original spelling.
+        if (typeof parsed === "string") return parsed;
+        return parsed !== null && typeof parsed === "object" ? renderPartContent(parsed) : raw;
     } catch {
         return raw;
     }
@@ -84,7 +88,7 @@ function normalizeToolPart(part: AgentMessagePart): NormalizedAgentMessage {
         content.arguments ??
         content.output ??
         nestedFunction?.arguments ??
-        content;
+        part.content;
 
     return {
         type: part.type === "tool_result" ? "tool_result" : "tool_call",
@@ -110,10 +114,13 @@ export function normalizePersistedAgentMessage(message: PersistedAgentMessage): 
 
     const text = message.parts && message.parts.length > 0
         ? message.parts
-            .map((part) => renderPartContent(part.content).trim())
+            // Bare text is already display content, even when it looks like JSON.
+            .map((part) => part.type === "text" && typeof part.content === "string"
+                ? part.content
+                : renderPartContent(part.content))
             .filter((value) => value !== "")
             .join("\n")
-        : renderPartContent(message.content).trim();
+        : message.content ?? "";
 
     return {
         type: "text",

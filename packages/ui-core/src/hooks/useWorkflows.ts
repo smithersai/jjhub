@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { repoApiFetch } from "../api/client";
 import type {
@@ -61,8 +62,8 @@ export function useWorkflows(repo: () => RepoContext): UseWorkflowsResult {
     const [data, { refetch }] = createResource(repo, fetchWorkflows);
 
     return {
-        workflows: () => data()?.workflows,
-        runs: () => data()?.runs,
+        workflows: () => resourceValue(data)?.workflows,
+        runs: () => resourceValue(data)?.runs,
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { repoApiFetch } from "../api/client";
 import type { RepoContext, RepoChange } from "../api/types";
@@ -22,7 +23,7 @@ export function useChanges(repo: () => RepoContext): UseChangesResult {
     const [data, { refetch }] = createResource(repo, fetchChanges);
 
     return {
-        changes: () => data(),
+        changes: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

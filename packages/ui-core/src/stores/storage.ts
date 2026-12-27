@@ -16,13 +16,24 @@ export type StorageBackend = {
 
 let storageBackend: StorageBackend | null = null;
 
+// An atom keeps its binding alive through its listener. The registry must
+// not keep discarded atoms (including caller-created ones) alive.
+type Binding = { reload(): void };
+const bindings = new Set<WeakRef<Binding>>();
+
 /**
- * Configure the storage backend used by stores.
+ * Configure the storage backend and reload existing persistent atoms.
+ * Missing keys use their defaults so values do not leak between backends.
  * If not called, stores will attempt to use window.localStorage
  * and fall back to no-op in non-browser environments.
  */
 export function configureStorage(backend: StorageBackend): void {
     storageBackend = backend;
+    for (const ref of bindings) {
+        const binding = ref.deref();
+        if (binding) binding.reload();
+        else bindings.delete(ref);
+    }
 }
 
 function getStorage(): StorageBackend | null {
@@ -75,14 +86,31 @@ export function writeStoredJSON(key: string, value: unknown): void {
     writeStoredString(key, JSON.stringify(value));
 }
 
-/**
- * Create a nanostore atom that persists its value to storage.
- */
-export function createPersistentAtom<T>(key: string, fallback: T) {
-    const stored = readStoredJSON<T>(key);
-    const store = atom<T>(stored ?? fallback);
+/** Bind an atom to a storage format without persisting hydration as an edit. */
+export function createStoredAtom<T>(read: () => T, write: (value: T) => void) {
+    const store = atom<T>(read());
+    const binding = {
+        loading: false,
+        reload() {
+            this.loading = true;
+            try {
+                store.set(read());
+            } finally {
+                this.loading = false;
+            }
+        },
+    };
     store.listen((value) => {
-        writeStoredJSON(key, value);
+        if (!binding.loading) write(value);
     });
+    bindings.add(new WeakRef(binding));
     return store;
+}
+
+/** Create an atom that persists its value as JSON. */
+export function createPersistentAtom<T>(key: string, fallback: T) {
+    return createStoredAtom<T>(
+        () => readStoredJSON<T>(key) ?? fallback,
+        (value) => writeStoredJSON(key, value),
+    );
 }

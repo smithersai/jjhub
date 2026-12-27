@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { apiFetch } from "../api/client";
 import type { CurrentUser } from "../api/types";
@@ -21,7 +22,7 @@ export function useUser(): UseUserResult {
     const [data, { refetch }] = createResource(fetchUser);
 
     return {
-        user: () => data(),
+        user: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

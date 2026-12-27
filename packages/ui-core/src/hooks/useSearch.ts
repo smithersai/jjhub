@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { apiFetch } from "../api/client";
 import type { SearchRepoResult } from "../api/types";
@@ -33,7 +34,7 @@ export function useSearch(query: () => string): UseSearchResult {
     const [data, { refetch }] = createResource(query, fetchSearch);
 
     return {
-        results: () => data(),
+        results: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,

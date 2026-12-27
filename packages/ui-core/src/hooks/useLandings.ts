@@ -1,3 +1,4 @@
+import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { repoApiFetch } from "../api/client";
 import type { RepoContext, LandingSummary } from "../api/types";
@@ -22,7 +23,7 @@ export function useLandings(repo: () => RepoContext): UseLandingsResult {
     const [data, { refetch }] = createResource(repo, fetchLandings);
 
     return {
-        landings: () => data(),
+        landings: () => resourceValue(data),
         loading: () => data.loading,
         error: () => data.error as Error | undefined,
         refetch,
