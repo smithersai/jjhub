@@ -15,7 +15,7 @@ Thanks for your interest in contributing to JJHub. This guide covers everything 
 
 ```bash
 # Clone the repo
-git clone https://github.com/jjhub-ai/jjhub.git
+git clone https://github.com/smithersai/jjhub.git
 cd jjhub
 
 # Install dependencies

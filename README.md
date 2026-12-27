@@ -1,22 +1,22 @@
-IMPORTANT: This is not the actual jjhub code. This an experimental typescript rewrite of the code. We are considering offering a simple to deploy simple to contribute to typescript version called jjhub community but are not committed to this yet. The real jjhub code is written in golang and in a different repo.
+# JJHub Community Edition
 
-# JJHub
-
-The jj-native software forge. Repos, issues, landing requests, CI, workspaces, agents — in one binary.
+This repository contains the experimental TypeScript implementation of JJHub.
+The Go implementation is maintained separately.
 
 ## Quick Start
 
+With Bun installed, start the development server from a fresh checkout.
+
 ```bash
-# Download the binary
-curl -fsSL https://jjhub.tech/install | sh
-
-# Or run with Docker
-docker run -p 3000:3000 -v jjhub-data:/data ghcr.io/jjhub-ai/jjhub:latest
-
-# Or run from source
+git clone https://github.com/smithersai/jjhub.git
+cd jjhub
 bun install
 bun run dev
 ```
+
+See [contributor setup](CONTRIBUTING.md#setup) for prerequisites and a server check.
+To build the container locally, run `docker build -t jjhub-local .` from the
+repository root using the included [Dockerfile](Dockerfile).
 
 ## What is JJHub?
 

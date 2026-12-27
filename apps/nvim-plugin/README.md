@@ -12,33 +12,17 @@ Neovim plugin for [JJHub](https://jjhub.tech) -- browse issues, landing requests
 
 ## Installation
 
-### lazy.nvim
+The plugin lives in `apps/nvim-plugin` inside the JJHub repository.
+Clone [JJHub](https://github.com/smithersai/jjhub) and point Neovim at
+the plugin directory. For example, with the checkout in `~/jjhub`, add
+the following to `init.lua`.
 
 ```lua
-{
-  "jjhub-ai/jjhub",
-  config = function()
-    require("jjhub").setup()
-  end,
-  dependencies = {
-    "nvim-telescope/telescope.nvim", -- optional
-  },
-}
+vim.opt.runtimepath:prepend(vim.fn.expand("~/jjhub/apps/nvim-plugin"))
+require("jjhub").setup()
 ```
 
-### packer.nvim
-
-```lua
-use {
-  "jjhub-ai/jjhub",
-  config = function()
-    require("jjhub").setup()
-  end,
-  requires = {
-    "nvim-telescope/telescope.nvim", -- optional
-  },
-}
-```
+To customize the plugin, use the setup call below in place of the empty one.
 
 ## Configuration
 
