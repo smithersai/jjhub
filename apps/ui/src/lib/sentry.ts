@@ -6,6 +6,7 @@ import { isFeatureEnabled } from './featureFlags';
 declare const __APP_VERSION__: string;
 declare const __SENTRY_APPLICATION_KEY_ENABLED__: boolean;
 
+const SEND_DEFAULT_PII = parseBooleanFlag(import.meta.env.VITE_SENTRY_SEND_DEFAULT_PII, false);
 const DEFAULT_TRACES_SAMPLE_RATE = 0.2;
 const DEFAULT_REPLAYS_SESSION_SAMPLE_RATE = 0.05;
 const DEFAULT_REPLAYS_ON_ERROR_SAMPLE_RATE = 1.0;
@@ -406,7 +407,7 @@ export function initSentry(): void {
         tunnel: import.meta.env.VITE_SENTRY_TUNNEL || undefined,
         enabled: true,
         debug: parseBooleanFlag(import.meta.env.VITE_SENTRY_DEBUG, false),
-        sendDefaultPii: parseBooleanFlag(import.meta.env.VITE_SENTRY_SEND_DEFAULT_PII, false),
+        sendDefaultPii: SEND_DEFAULT_PII,
         integrations: buildSentryIntegrations(),
         tracesSampleRate: parseSampleRate(
             import.meta.env.VITE_SENTRY_TRACES_SAMPLE_RATE,
@@ -477,8 +478,10 @@ export function syncSentryUser(user: AuthUserContext): void {
         return;
     }
 
-    if (!user) {
+    // Explicit SDK scope fields must honor the same opt-in as automatic collection.
+    if (!user || !SEND_DEFAULT_PII) {
         Sentry.setUser(null);
+        Sentry.setContext('viewer', null);
         return;
     }
 
