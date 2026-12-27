@@ -156,6 +156,9 @@ jobs:
           retention-days: 1
 
   publish-npm:
+    permissions:
+      contents: read
+      id-token: write
     name: Publish to npm
     runs-on: ubuntu-latest
     needs: [build-binaries]
@@ -172,23 +175,24 @@ jobs:
       - name: Setup Node.js (for npm publish)
         uses: actions/setup-node@v4
         with:
-          node-version: "22"
-          registry-url: "https://registry.npmjs.org"
+          node-version: "26.15.1"
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Publish @jjhub/sdk
+      # The CLI is a private workspace package distributed as a release binary.
+      - name: Verify and publish the SDK with npm trusted publishing
         working-directory: packages/sdk
-        run: npm publish --access public || true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish @jjhub/cli
-        working-directory: apps/cli
-        run: npm publish --access public || true
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$ACTIONS_ID_TOKEN_REQUEST_URL"
+          test "$(node -p 'require("./package.json").name')" = "@jjhub/sdk"
+          version="$(node -p 'require("./package.json").version')"
+          test "v$version" = "$GITHUB_REF_NAME"
+          bun run check
+          archive="$(npm pack --silent --ignore-scripts)"
+          env -u NODE_AUTH_TOKEN -u NPM_TOKEN NPM_CONFIG_USERCONFIG=/dev/null \
+            npm publish "./$archive" --registry=https://registry.npmjs.org --access public --provenance --ignore-scripts
 
   create-release:
     name: Create GitHub Release
