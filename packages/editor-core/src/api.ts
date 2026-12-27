@@ -143,7 +143,7 @@ export class EditorAPIClient {
   private fetchFn: typeof globalThis.fetch;
 
   constructor(options: EditorAPIClientOptions = {}) {
-    this.baseUrl = options.baseUrl ?? getDaemonUrl();
+    this.baseUrl = (options.baseUrl ?? getDaemonUrl()).replace(/\/+$/, "");
     this.token = options.token ?? getToken();
     this.repo = options.repoContext ?? detectRepoContext();
     this.fetchFn = options.fetch ?? globalThis.fetch;

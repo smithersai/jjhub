@@ -49,11 +49,58 @@ async function waitFor(ready: () => boolean) {
 // Start the real monitor for one poll without waiting for another interval.
 async function poll(url: string, body: Record<string, unknown>) {
   stopSyncMonitor();
-  const before = currentState().lastChecked;
+  const before = currentState().lastChecked?.getTime();
+  await waitFor(() => Date.now() !== before);
   response = body;
-  startSyncMonitor(url, () => changes.push(currentState()));
-  await waitFor(() => currentState().lastChecked !== before);
+  startSyncMonitor(url, (state) => changes.push(state));
+  await waitFor(() => currentState().lastChecked?.getTime() !== before);
 }
+
+test("tray snapshots and callback values cannot change the monitor's state", async () => {
+  const server = daemon();
+  try {
+    const repo = { fullName: "owner/repo", lastAccessed: "2026-01-04T00:00:00Z" };
+    await poll(server.url.origin, { recentRepos: [repo], pending_count: 7 });
+    const checked = currentState().lastChecked!.getTime();
+    for (const snapshot of [currentState(), changes.at(-1)!]) {
+      snapshot.recentRepos[0]!.fullName = "other/repo";
+      snapshot.recentRepos[0]!.lastAccessed.setTime(0);
+      snapshot.recentRepos.length = 0;
+      snapshot.lastChecked!.setTime(0);
+      expect(currentState().lastChecked!.getTime()).toBe(checked);
+      expect(currentState().recentRepos).toEqual([{ ...repo, lastAccessed: new Date(repo.lastAccessed) }]);
+    }
+  } finally {
+    server.stop(true);
+  }
+});
+
+test("invalid daemon status and queue counts do not replace the last valid counts", async () => {
+  const server = daemon();
+  try {
+    const url = server.url.origin;
+    await poll(url, { sync_status: "online", pending_count: 4, unreadNotifications: 2 });
+    for (const invalid of [
+      { sync_status: "unknown" },
+      { pending_count: -1 },
+      { pending_count: 0.5 },
+      { pendingSyncCount: "3" },
+      { unreadNotifications: Number.MAX_SAFE_INTEGER + 1 },
+    ]) {
+      await poll(url, invalid);
+      expect(currentState()).toMatchObject({
+        status: SyncStatus.Error,
+        pendingCount: 4,
+        unreadNotifications: 2,
+        lastError: "Invalid daemon sync status",
+      });
+    }
+    await poll(url, { pendingSyncCount: 0, unreadNotifications: 0 });
+    expect(currentState()).toMatchObject({ status: SyncStatus.Online, pendingCount: 0, lastError: null });
+  } finally {
+    server.stop(true);
+  }
+});
 
 test("tray reads the daemon's sync status and queue depth", async () => {
   const server = daemon();

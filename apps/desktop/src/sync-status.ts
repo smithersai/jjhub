@@ -56,7 +56,14 @@ const POLL_INTERVAL_MS = 10_000; // 10 seconds
 
 /** Return the full current sync state (read-only snapshot). */
 export function currentState(): Readonly<SyncState> {
-  return { ...state, recentRepos: [...state.recentRepos] };
+  return {
+    ...state,
+    lastChecked: state.lastChecked && new Date(state.lastChecked),
+    recentRepos: state.recentRepos.map((repo) => ({
+      ...repo,
+      lastAccessed: new Date(repo.lastAccessed),
+    })),
+  };
 }
 
 /** Return the current sync status. */
@@ -166,6 +173,14 @@ async function checkSync(daemonUrl: string): Promise<void> {
     const pending = body.pending_count ?? body.pendingSyncCount ?? 0;
     const status = body.sync_status ?? (pending > 0 ? SyncStatus.Syncing : SyncStatus.Online);
     const unread = body.unreadNotifications ?? state.unreadNotifications;
+    if (
+      !Object.values(SyncStatus).includes(status) ||
+      !Number.isSafeInteger(pending) || pending < 0 ||
+      !Number.isSafeInteger(unread) || unread < 0
+    ) {
+      updateState(SyncStatus.Error, state.pendingCount, "Invalid daemon sync status");
+      return;
+    }
     const repos = body.recentRepos?.map((r) => ({
       fullName: r.fullName,
       lastAccessed: new Date(r.lastAccessed),
@@ -212,6 +227,6 @@ function updateState(
 
 function notify(): void {
   if (callback) {
-    callback(state);
+    callback(currentState());
   }
 }
