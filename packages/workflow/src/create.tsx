@@ -8,9 +8,9 @@ import React from "react";
 import {
   createSmithers as baseCreateSmithers,
   type CreateSmithersApi,
-} from "smithers-orchestrator";
-import type { SmithersWorkflow } from "smithers-orchestrator";
-import type { SmithersWorkflowOptions } from "smithers-orchestrator";
+} from "smthrs";
+import type { SmithersWorkflow } from "smthrs";
+import type { SmithersWorkflowOptions } from "smthrs";
 import type { z } from "zod";
 import {
   createWorkflowArtifactHelpers,

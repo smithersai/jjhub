@@ -1,4 +1,4 @@
-import type { SmithersCtx } from "smithers-orchestrator";
+import type { SmithersCtx } from "smthrs";
 
 export type WorkflowArtifactRecord = {
   id?: number;

@@ -21,15 +21,15 @@ export { createSmithers } from "./create";
 export type { CreateJJHubSmithersApi } from "./create";
 
 // Re-export Smithers components that don't need JJHub extensions.
-export { Sequence, Parallel, Branch, Ralph } from "smithers-orchestrator";
+export { Sequence, Parallel, Branch, Ralph } from "smthrs";
 
 // Re-export Smithers core API for schema-driven workflows.
-export { runWorkflow } from "smithers-orchestrator";
-export type { SmithersCtx } from "smithers-orchestrator";
-export type { SmithersWorkflow } from "smithers-orchestrator";
-export type { SmithersWorkflowOptions } from "smithers-orchestrator";
-export type { OutputKey } from "smithers-orchestrator";
-export type { OutputAccessor, InferOutputEntry } from "smithers-orchestrator";
+export { runWorkflow } from "smthrs";
+export type { SmithersCtx } from "smthrs";
+export type { SmithersWorkflow } from "smthrs";
+export type { SmithersWorkflowOptions } from "smthrs";
+export type { OutputKey } from "smthrs";
+export type { OutputAccessor, InferOutputEntry } from "smthrs";
 
 // Trigger builders.
 export { on } from "./triggers";
