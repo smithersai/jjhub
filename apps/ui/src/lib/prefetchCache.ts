@@ -209,7 +209,14 @@ export function loadCachedValue<T>(
 
     const promise = loader(signal)
         .then((value) => {
-            setCachedValue(key, value, { ttlMs: options.ttlMs });
+            // A loader can finish after cancellation, replacement or a direct write.
+            if (getEntry<T>(key)?.promise === promise) {
+                if (signal.aborted) {
+                    cache.delete(key);
+                } else {
+                    setCachedValue(key, value, { ttlMs: options.ttlMs });
+                }
+            }
             return value;
         })
         .catch((error) => {
