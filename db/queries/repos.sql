@@ -49,7 +49,7 @@ SELECT COALESCE((
     ELSE 0
   END DESC
   LIMIT 1
-), '')::text;
+), '')::text AS value;
 
 -- name: GetRepoByID :one
 SELECT *

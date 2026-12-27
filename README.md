@@ -39,8 +39,12 @@ Both editions share the same API. The same CLI works with both. Migrate by chang
 ## Development
 
 ```bash
-# Install dependencies
-bun install
+# Install the locked dependencies with Bun 1.4.5
+bun install --frozen-lockfile
+
+# Check the repository and its offline verification tools
+bun run test:tooling
+bun run lint
 
 # Run the server (hot reload)
 bun run dev
@@ -48,7 +52,7 @@ bun run dev
 # Build the single binary
 bun run build:server
 
-# Run CLI e2e tests
+# With a running, populated test server (see CONTRIBUTING.md)
 bun run test:e2e
 
 # Regenerate sqlc types

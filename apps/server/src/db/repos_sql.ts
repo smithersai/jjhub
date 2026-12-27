@@ -289,7 +289,7 @@ SELECT COALESCE((
     ELSE 0
   END DESC
   LIMIT 1
-), '')::text`;
+), '')::text AS value`;
 
 export interface GetHighestTeamPermissionForRepoUserArgs {
     repositoryId: string;
@@ -297,7 +297,7 @@ export interface GetHighestTeamPermissionForRepoUserArgs {
 }
 
 export interface GetHighestTeamPermissionForRepoUserRow {
-    : string;
+    value: string;
 }
 
 export async function getHighestTeamPermissionForRepoUser(sql: Sql, args: GetHighestTeamPermissionForRepoUserArgs): Promise<GetHighestTeamPermissionForRepoUserRow | null> {
@@ -307,7 +307,7 @@ export async function getHighestTeamPermissionForRepoUser(sql: Sql, args: GetHig
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 

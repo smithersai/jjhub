@@ -145,7 +145,7 @@ WHERE id = sqlc.arg(id)
 RETURNING *;
 
 -- name: GetWorkflowCacheRepoUsage :one
-SELECT COALESCE(SUM(object_size_bytes), 0)::bigint
+SELECT COALESCE(SUM(object_size_bytes), 0)::bigint AS value
 FROM workflow_caches
 WHERE repository_id = sqlc.arg(repository_id)
   AND status = 'finalized';

@@ -1,4 +1,6 @@
 import { expect } from "bun:test";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 // CLI binary — either compiled binary or bun-run entry point
@@ -19,31 +21,56 @@ export interface CommandResult {
   stderr: string;
 }
 
-export async function cli(args: string[], opts: { token?: string; repo?: string; json?: boolean } = {}): Promise<CommandResult> {
-  const fullArgs: string[] = [];
-  if (opts.repo) fullArgs.push("-R", opts.repo);
-  if (opts.json) fullArgs.push("--json");
-  fullArgs.push(...args);
-
-  const cmd = JJHUB_BIN ? [JJHUB_BIN, ...fullArgs] : [BUN, JJHUB_ENTRY, ...fullArgs];
-
-  const env: Record<string, string> = { ...process.env as Record<string, string> };
-  env.JJHUB_API_URL = API_URL;
-  env.NO_COLOR = "1";
-  if (opts.token !== undefined) {
-    env.JJHUB_TOKEN = opts.token;
-  } else {
-    env.JJHUB_TOKEN = WRITE_TOKEN;
-  }
-
-  const proc = Bun.spawn(cmd, { stdout: "pipe", stderr: "pipe", env });
-  const [stdout, stderr] = await Promise.all([
-    new Response(proc.stdout).text(),
-    new Response(proc.stderr).text(),
-  ]);
-  const exitCode = await proc.exited;
-  return { exitCode, stdout, stderr };
+interface CliOptions {
+  token?: string;
+  repo?: string;
+  json?: boolean;
 }
+
+export function createCli(command: string[], apiUrl: string, defaultToken: string) {
+  return async (args: string[], opts: CliOptions = {}): Promise<CommandResult> => {
+    const cmd = [...command];
+    if (opts.repo) cmd.push("-R", opts.repo);
+    // Bare --json can consume the command name as a field selector.
+    if (opts.json) cmd.push("--format", "json");
+    cmd.push(...args);
+
+    const home = mkdtempSync(join(tmpdir(), "jjhub-e2e-"));
+    try {
+      // The CLI reads api_url from config.toon. Give each command its own
+      // settings so a login, logout or config change cannot affect another test.
+      const configHome = join(home, "config");
+      mkdirSync(join(configHome, "jjhub"), { recursive: true });
+      writeFileSync(join(configHome, "jjhub", "config.toon"), JSON.stringify({ api_url: apiUrl }));
+
+      const proc = Bun.spawn(cmd, {
+        stdout: "pipe",
+        stderr: "pipe",
+        env: {
+          PATH: process.env.PATH,
+          HOME: home,
+          XDG_CONFIG_HOME: configHome,
+          XDG_CACHE_HOME: join(home, "cache"),
+          XDG_STATE_HOME: join(home, "state"),
+          JJHUB_DISABLE_SYSTEM_KEYRING: "1",
+          JJHUB_API_URL: apiUrl,
+          JJHUB_TOKEN: opts.token ?? defaultToken,
+          NO_COLOR: "1",
+        },
+      });
+      const [stdout, stderr, exitCode] = await Promise.all([
+        new Response(proc.stdout).text(),
+        new Response(proc.stderr).text(),
+        proc.exited,
+      ]);
+      return { exitCode, stdout, stderr };
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  };
+}
+
+export const cli = createCli(JJHUB_BIN ? [JJHUB_BIN] : [BUN, JJHUB_ENTRY], API_URL, WRITE_TOKEN);
 
 export function jsonParse<T = unknown>(result: CommandResult): T {
   expect(result.exitCode).toBe(0);

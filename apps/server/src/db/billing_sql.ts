@@ -588,7 +588,7 @@ export async function listBillingUsageCountersByOwnerAndPeriod(sql: Sql, args: L
 }
 
 export const countPrivateReposByOwnerQuery = `-- name: CountPrivateReposByOwner :one
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM repositories r
 WHERE NOT r.is_public
   AND (
@@ -603,7 +603,7 @@ export interface CountPrivateReposByOwnerArgs {
 }
 
 export interface CountPrivateReposByOwnerRow {
-    : string;
+    value: string;
 }
 
 export async function countPrivateReposByOwner(sql: Sql, args: CountPrivateReposByOwnerArgs): Promise<CountPrivateReposByOwnerRow | null> {
@@ -613,7 +613,7 @@ export async function countPrivateReposByOwner(sql: Sql, args: CountPrivateRepos
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 
@@ -648,7 +648,7 @@ SELECT (
         WHERE wc.repository_id IN (SELECT id FROM owned_repos)
           AND wc.status = 'finalized'
     ), 0)
-)::bigint`;
+)::bigint AS value`;
 
 export interface SumStorageBytesByOwnerArgs {
     ownerType: string;
@@ -656,7 +656,7 @@ export interface SumStorageBytesByOwnerArgs {
 }
 
 export interface SumStorageBytesByOwnerRow {
-    : string;
+    value: string;
 }
 
 export async function sumStorageBytesByOwner(sql: Sql, args: SumStorageBytesByOwnerArgs): Promise<SumStorageBytesByOwnerRow | null> {
@@ -666,7 +666,7 @@ export async function sumStorageBytesByOwner(sql: Sql, args: SumStorageBytesByOw
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 
@@ -688,7 +688,7 @@ SELECT COALESCE(SUM(
         CEIL(EXTRACT(EPOCH FROM (COALESCE(wr.completed_at, NOW()) - wr.started_at)) / 60.0),
         0
     )
-), 0)::bigint
+), 0)::bigint AS value
 FROM workflow_runs wr
 WHERE wr.repository_id IN (SELECT id FROM owned_repos)
   AND wr.created_at >= $1
@@ -703,7 +703,7 @@ export interface SumWorkflowMinutesByOwnerArgs {
 }
 
 export interface SumWorkflowMinutesByOwnerRow {
-    : string;
+    value: string;
 }
 
 export async function sumWorkflowMinutesByOwner(sql: Sql, args: SumWorkflowMinutesByOwnerArgs): Promise<SumWorkflowMinutesByOwnerRow | null> {
@@ -713,7 +713,7 @@ export async function sumWorkflowMinutesByOwner(sql: Sql, args: SumWorkflowMinut
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 
@@ -730,7 +730,7 @@ WITH owned_repos AS (
         AND org_id = $4::bigint
     )
 )
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM workflow_runs wr
 WHERE wr.repository_id IN (SELECT id FROM owned_repos)
   AND wr.trigger_event = 'agent_message'
@@ -745,7 +745,7 @@ export interface CountAgentRunsByOwnerArgs {
 }
 
 export interface CountAgentRunsByOwnerRow {
-    : string;
+    value: string;
 }
 
 export async function countAgentRunsByOwner(sql: Sql, args: CountAgentRunsByOwnerArgs): Promise<CountAgentRunsByOwnerRow | null> {
@@ -755,7 +755,7 @@ export async function countAgentRunsByOwner(sql: Sql, args: CountAgentRunsByOwne
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 
@@ -929,7 +929,7 @@ export async function listCreditLedgerByAccount(sql: Sql, args: ListCreditLedger
 }
 
 export const countCreditLedgerByAccountQuery = `-- name: CountCreditLedgerByAccount :one
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM billing_credit_ledger
 WHERE billing_account_id = $1`;
 
@@ -938,7 +938,7 @@ export interface CountCreditLedgerByAccountArgs {
 }
 
 export interface CountCreditLedgerByAccountRow {
-    : string;
+    value: string;
 }
 
 export async function countCreditLedgerByAccount(sql: Sql, args: CountCreditLedgerByAccountArgs): Promise<CountCreditLedgerByAccountRow | null> {
@@ -948,7 +948,7 @@ export async function countCreditLedgerByAccount(sql: Sql, args: CountCreditLedg
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 

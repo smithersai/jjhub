@@ -559,7 +559,7 @@ export async function deleteWorkflowCacheByID(sql: Sql, args: DeleteWorkflowCach
 }
 
 export const getWorkflowCacheRepoUsageQuery = `-- name: GetWorkflowCacheRepoUsage :one
-SELECT COALESCE(SUM(object_size_bytes), 0)::bigint
+SELECT COALESCE(SUM(object_size_bytes), 0)::bigint AS value
 FROM workflow_caches
 WHERE repository_id = $1
   AND status = 'finalized'`;
@@ -569,7 +569,7 @@ export interface GetWorkflowCacheRepoUsageArgs {
 }
 
 export interface GetWorkflowCacheRepoUsageRow {
-    : string;
+    value: string;
 }
 
 export async function getWorkflowCacheRepoUsage(sql: Sql, args: GetWorkflowCacheRepoUsageArgs): Promise<GetWorkflowCacheRepoUsageRow | null> {
@@ -579,7 +579,7 @@ export async function getWorkflowCacheRepoUsage(sql: Sql, args: GetWorkflowCache
     }
     const row = rows[0];
     return {
-        : row[0]
+        value: row[0]
     };
 }
 

@@ -262,7 +262,7 @@ reset_steps AS (
       AND ws.status = 'running'
     RETURNING ws.id
 )
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM requeued;
 
 -- name: UpdateWorkflowRunStatusBasedOnTasks :one

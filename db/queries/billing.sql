@@ -167,7 +167,7 @@ WHERE owner_type = sqlc.arg(owner_type)
 ORDER BY metric_key ASC;
 
 -- name: CountPrivateReposByOwner :one
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM repositories r
 WHERE NOT r.is_public
   AND (
@@ -207,7 +207,7 @@ SELECT (
         WHERE wc.repository_id IN (SELECT id FROM owned_repos)
           AND wc.status = 'finalized'
     ), 0)
-)::bigint;
+)::bigint AS value;
 
 -- name: SumWorkflowMinutesByOwner :one
 WITH owned_repos AS (
@@ -227,7 +227,7 @@ SELECT COALESCE(SUM(
         CEIL(EXTRACT(EPOCH FROM (COALESCE(wr.completed_at, NOW()) - wr.started_at)) / 60.0),
         0
     )
-), 0)::bigint
+), 0)::bigint AS value
 FROM workflow_runs wr
 WHERE wr.repository_id IN (SELECT id FROM owned_repos)
   AND wr.created_at >= sqlc.arg(period_start)
@@ -247,7 +247,7 @@ WITH owned_repos AS (
         AND org_id = sqlc.arg(owner_id)::bigint
     )
 )
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM workflow_runs wr
 WHERE wr.repository_id IN (SELECT id FROM owned_repos)
   AND wr.trigger_event = 'agent_message'
@@ -302,7 +302,7 @@ LIMIT sqlc.arg(page_size)::bigint
 OFFSET sqlc.arg(page_offset)::bigint;
 
 -- name: CountCreditLedgerByAccount :one
-SELECT COUNT(*)::bigint
+SELECT COUNT(*)::bigint AS value
 FROM billing_credit_ledger
 WHERE billing_account_id = sqlc.arg(billing_account_id);
 

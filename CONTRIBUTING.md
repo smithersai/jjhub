@@ -6,10 +6,10 @@ Thanks for your interest in contributing to JJHub. This guide covers everything 
 
 ### Prerequisites
 
-- [Bun](https://bun.sh/) v1.1+
+- [Bun](https://bun.sh/) 1.4.5 to match CI
 - [Docker](https://docs.docker.com/get-docker/) or [Podman](https://podman.io/) (for workspace containers)
 - PostgreSQL 16+ (or use the bundled PGlite for development)
-- [sqlc](https://sqlc.dev/) (only if you change database schema or queries)
+- [sqlc](https://sqlc.dev/) 1.30.0 for database changes. Use the version that reproduces the checked-in TypeScript adapters.
 
 ### Setup
 
@@ -19,16 +19,16 @@ git clone https://github.com/smithersai/jjhub.git
 cd jjhub
 
 # Install dependencies
-bun install
+bun install --frozen-lockfile
 
 # Start the dev server (hot reload)
 bun run dev
 ```
 
-The server starts on `http://localhost:3000`. Hit `GET /api/v1/health` to verify it works:
+The server starts on `http://localhost:3000`. Check that the HTTP process is listening with `GET /health`.
 
 ```bash
-curl http://localhost:3000/api/v1/health
+curl --fail http://localhost:3000/health
 ```
 
 ### Useful commands
@@ -37,7 +37,9 @@ curl http://localhost:3000/api/v1/health
 bun run dev            # Start server with hot reload
 bun run build:server   # Compile to single binary (dist/jjhub)
 bun run build:cli      # Build the CLI
-bun run check          # Run type checks across all packages
+bun run test:tooling   # Exercise the repository checks without a database
+bun run lint           # Parse TypeScript and check tests and sqlc adapters
+bun run check          # Run each declared workspace type check
 bun run test:e2e       # Run CLI end-to-end tests
 bun run sqlc           # Regenerate TypeScript from SQL (requires sqlc)
 bun run clean          # Remove build artifacts
@@ -176,9 +178,17 @@ Use the error helpers from `packages/sdk/src/lib/errors.ts`: `notFound()`, `badR
 
 ## Testing
 
-### CLI e2e tests are the contract
+### Offline repository checks
 
-The tests in `e2e/cli/` are the source of truth for API behavior. They exercise the full stack: CLI talks to the server over HTTP, and the tests verify the responses. If an e2e test passes, the feature works.
+Run `bun run test:tooling` and `bun run lint` from the repository root before the full type check. The linter uses Git to include tracked and new, non-ignored TypeScript files. It reports syntax errors with a file and line and flags direct `test.only`, `it.skip` and similar calls. Keep platform and feature gates conditional.
+
+Each SQL file under `db/queries` needs a matching server adapter. The check compares named query declarations and their result modes. It cannot establish SQL equivalence. Give scalar expressions an explicit column alias, run `bun run sqlc`, then review and commit the generated diff with the SQL source.
+
+### CLI end-to-end tests
+
+The tests in `e2e/cli/` exercise the CLI against a running server. Use a disposable local database. The HTTP health check only confirms that the server is listening. The schema alone does not populate the test owner (`alice`), organization (`acme`) or their test identities. Scenarios that depend on those fixtures require a populated test instance.
+
+The helper reads `API_URL` (default `http://localhost:3000`) and writes that target into a temporary CLI configuration for each command. It removes this configuration after the command returns. The offline tooling suite checks isolation without contacting a service.
 
 ```bash
 # Run all e2e tests
@@ -206,12 +216,12 @@ describe("my-feature", () => {
 });
 ```
 
-The `cli()` helper spawns the CLI binary with the correct environment (API URL, auth token). Use `{ json: true }` for `--json` output and `jsonParse()` to extract the response.
+The `cli()` helper spawns the CLI binary with the correct environment (API URL, auth token). Use `{ json: true }` for `--format json` output and `jsonParse()` to extract the response.
 
 ### Type checking
 
 ```bash
-bun run check    # Runs tsc --noEmit across all packages
+bun run check    # Runs the check script in each workspace that defines it
 ```
 
 ## Database Changes
