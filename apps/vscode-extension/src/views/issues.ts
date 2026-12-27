@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { JJHubApiClient } from "../api";
 import { detectRepo } from "../repo";
+import { loadErrorItem } from "./load-error";
 
 export interface Issue {
   id: number;
@@ -82,7 +83,6 @@ export class IssuesTreeProvider
   >();
   readonly onDidChangeTreeData = this.onDidChangeEmitter.event;
 
-  private issues: Issue[] = [];
   private extensionUri: vscode.Uri | undefined;
 
   constructor(private readonly api: JJHubApiClient) {}
@@ -113,9 +113,15 @@ export class IssuesTreeProvider
         ];
       }
 
-      await this.fetchIssues(repo.fullName);
-      const open = this.issues.filter((i) => i.state === "open");
-      const closed = this.issues.filter((i) => i.state === "closed");
+      const res = await this.api.get<Issue[]>(
+        `/api/v1/repos/${repo.fullName}/issues`,
+      );
+      if (res.error) {
+        return [loadErrorItem("issues", res.error)];
+      }
+      const issues = res.data ?? [];
+      const open = issues.filter((i) => i.state === "open");
+      const closed = issues.filter((i) => i.state === "closed");
       const groups: IssueGroup[] = [];
       if (open.length > 0) {
         groups.push({ label: "Open", state: "open", issues: open });
@@ -145,15 +151,6 @@ export class IssuesTreeProvider
     }
 
     return [];
-  }
-
-  private async fetchIssues(repoFullName: string): Promise<void> {
-    const res = await this.api.get<Issue[]>(
-      `/api/v1/repos/${repoFullName}/issues`,
-    );
-    if (res.data) {
-      this.issues = res.data;
-    }
   }
 }
 

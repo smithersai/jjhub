@@ -9,7 +9,7 @@ export class DashboardPanel {
 
   private constructor(
     panel: vscode.WebviewPanel,
-    private readonly daemonUrl: string,
+    private daemonUrl: string,
   ) {
     this.panel = panel;
     this.panel.webview.html = this.getHtml();
@@ -28,8 +28,13 @@ export class DashboardPanel {
 
   /** Show the dashboard panel, creating it if needed. */
   static show(extensionUri: vscode.Uri, daemonUrl: string): void {
-    if (DashboardPanel.currentPanel) {
-      DashboardPanel.currentPanel.panel.reveal(vscode.ViewColumn.One);
+    const current = DashboardPanel.currentPanel;
+    if (current) {
+      if (current.daemonUrl !== daemonUrl) {
+        current.daemonUrl = daemonUrl;
+        current.panel.webview.html = current.getHtml();
+      }
+      current.panel.reveal(vscode.ViewColumn.One);
       return;
     }
 

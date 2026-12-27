@@ -1,5 +1,5 @@
-import * as vscode from "vscode";
 import { execFile } from "child_process";
+import * as path from "path";
 
 /** The status of a file in a jj change. */
 export type FileStatus = "added" | "modified" | "deleted" | "renamed" | "copied";
@@ -20,6 +20,21 @@ export interface JJStatus {
   description: string;
   /** Working copy file changes. */
   files: JJFileChange[];
+}
+
+/** Rebuild one side of a collapsed rename such as `src/{ => sub}/a.ts`. */
+function expandRenameSide(prefix: string, middle: string, suffix: string): string {
+  // An empty side leaves a doubled or leading separator behind.
+  return path.normalize(prefix + middle + suffix)
+    .replace(/^[\\/]/, "")
+    .split(path.sep)
+    .join("/");
+}
+
+/** Match exactly one file even if the name contains fileset operators. */
+function literalFile(filePath: string): string {
+  const escaped = filePath.replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+  return `file:"${escaped}"`;
 }
 
 /**
@@ -98,10 +113,15 @@ export class JJCli {
       }
 
       if (status === "renamed" || status === "copied") {
-        // jj outputs: "R {old => new}" — parse both paths
-        const match = rest.match(/\{(.+?)\s+=>\s+(.+?)\}/);
+        // jj collapses shared directories: "R src/{old => new}/file.ts"
+        const match = rest.match(/^(.*)\{(.*?) => (.*?)\}(.*)$/);
         if (match) {
-          files.push({ status, path: match[2], origPath: match[1] });
+          const [, prefix, from, to, suffix] = match;
+          files.push({
+            status,
+            path: expandRenameSide(prefix, to, suffix),
+            origPath: expandRenameSide(prefix, from, suffix),
+          });
         } else {
           files.push({ status, path: rest });
         }
@@ -128,16 +148,7 @@ export class JJCli {
     ]);
     const changeId = changeIdOut.trim();
 
-    // Get current description
-    const descOut = await this.exec([
-      "log",
-      "-r",
-      "@",
-      "--no-graph",
-      "-T",
-      "description",
-    ]);
-    const description = descOut.trim();
+    const description = await this.description("@");
 
     // Get file changes in working copy
     const files = await this.diffSummary();
@@ -150,7 +161,7 @@ export class JJCli {
    * Uses `jj file show` to retrieve the file content.
    */
   async fileShow(changeId: string, path: string): Promise<string> {
-    return this.exec(["file", "show", "-r", changeId, path]);
+    return this.exec(["file", "show", "-r", changeId, literalFile(path)]);
   }
 
   /** Set the description of the current change. */
@@ -163,9 +174,25 @@ export class JJCli {
     await this.exec(["new"]);
   }
 
-  /** Squash the current change into its parent. */
-  async squash(): Promise<void> {
-    await this.exec(["squash"]);
+  /** Get the full description of a revision. */
+  async description(revision: string): Promise<string> {
+    const out = await this.exec([
+      "log",
+      "-r",
+      revision,
+      "--no-graph",
+      "-T",
+      "description",
+    ]);
+    return out.trim();
+  }
+
+  /**
+   * Squash the current change into its parent. Pass a message when both
+   * changes are described; otherwise jj opens an editor to combine them.
+   */
+  async squash(message?: string): Promise<void> {
+    await this.exec(message ? ["squash", "-m", message] : ["squash"]);
   }
 
   /** Abandon the current change. */
@@ -174,11 +201,11 @@ export class JJCli {
   }
 
   /**
-   * Restore a file to its state in the parent change.
-   * Uses `jj restore --from @- <path>`.
+   * Restore files to their state in the parent change.
+   * Uses `jj restore --from @- <paths>`.
    */
-  async restoreFile(path: string): Promise<void> {
-    await this.exec(["restore", "--from", "@-", path]);
+  async restoreFiles(paths: string[]): Promise<void> {
+    await this.exec(["restore", "--from", "@-", ...paths.map(literalFile)]);
   }
 
   /**

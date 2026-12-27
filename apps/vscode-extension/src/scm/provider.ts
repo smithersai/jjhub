@@ -1,3 +1,4 @@
+import * as path from "path";
 import * as vscode from "vscode";
 import { JJCli, type FileStatus, type JJFileChange } from "./jj";
 
@@ -95,6 +96,11 @@ export class JJScmProvider {
   private fileWatcher: vscode.FileSystemWatcher | undefined;
   private refreshTimer: ReturnType<typeof setTimeout> | undefined;
   private parentChangeId = "@-";
+  /** Description of the current change at the last refresh. */
+  private lastDescription = "";
+  /** Files from the last refresh, keyed by workspace-relative path. */
+  private readonly files = new Map<string, JJFileChange>();
+  private refreshSeq = 0;
 
   constructor(
     private readonly workspaceRoot: string,
@@ -130,13 +136,7 @@ export class JJScmProvider {
     this.scm.quickDiffProvider = {
       provideOriginalResource: (uri: vscode.Uri): vscode.Uri | undefined => {
         // Only provide for files within this workspace
-        if (!uri.fsPath.startsWith(workspaceRoot)) {
-          return undefined;
-        }
-        const relativePath = uri.fsPath.substring(workspaceRoot.length + 1);
-        return vscode.Uri.parse(
-          `jj:/${this.parentChangeId}/${relativePath}`,
-        );
+        return this.isInWorkspace(uri) ? this.parentUri(uri) : undefined;
       },
     };
 
@@ -157,14 +157,15 @@ export class JJScmProvider {
     this.disposables.push(
       // Describe — triggered by Ctrl+Enter in the SCM input box
       vscode.commands.registerCommand("jjhub.scm.describe", async () => {
-        const message = this.scm.inputBox.value.trim();
+        const input = this.scm.inputBox.value;
+        const message = input.trim();
         if (!message) {
           vscode.window.showWarningMessage("Enter a change description first.");
           return;
         }
         try {
           await this.jj.describe(message);
-          this.scm.inputBox.value = "";
+          this.lastDescription = input;
           vscode.window.showInformationMessage("Change described.");
           this.refresh();
         } catch (err: unknown) {
@@ -188,7 +189,11 @@ export class JJScmProvider {
       // Squash
       vscode.commands.registerCommand("jjhub.scm.squash", async () => {
         try {
-          await this.jj.squash();
+          const choice = await this.chooseSquashMessage();
+          if (!choice) {
+            return;
+          }
+          await this.jj.squash(choice.message);
           vscode.window.showInformationMessage("Change squashed into parent.");
           this.refresh();
         } catch (err: unknown) {
@@ -221,11 +226,14 @@ export class JJScmProvider {
       vscode.commands.registerCommand(
         "jjhub.scm.revertFile",
         async (resourceState: vscode.SourceControlResourceState) => {
-          const relativePath = vscode.workspace.asRelativePath(
-            resourceState.resourceUri,
-          );
+          const relativePath = this.relativePath(resourceState.resourceUri);
+          const file = this.files.get(relativePath);
+          const paths = [relativePath];
+          if (file?.status === "renamed" && file.origPath) {
+            paths.push(file.origPath);
+          }
           const answer = await vscode.window.showWarningMessage(
-            `Revert "${relativePath}" to its state in the parent change?`,
+            `Restore ${paths.map((name) => `"${name}"`).join(" and ")} from the parent change?`,
             { modal: true },
             "Revert",
           );
@@ -233,7 +241,7 @@ export class JJScmProvider {
             return;
           }
           try {
-            await this.jj.restoreFile(relativePath);
+            await this.jj.restoreFiles(paths);
             vscode.window.showInformationMessage(`Reverted ${relativePath}`);
             this.refresh();
           } catch (err: unknown) {
@@ -248,10 +256,8 @@ export class JJScmProvider {
         "jjhub.scm.openFile",
         async (resourceState: vscode.SourceControlResourceState) => {
           const uri = resourceState.resourceUri;
-          const relativePath = vscode.workspace.asRelativePath(uri);
-          const parentUri = vscode.Uri.parse(
-            `jj:/${this.parentChangeId}/${relativePath}`,
-          );
+          const relativePath = this.relativePath(uri);
+          const parentUri = this.parentUri(uri);
           const title = `${relativePath} (jj diff)`;
           await vscode.commands.executeCommand(
             "vscode.diff",
@@ -289,40 +295,106 @@ export class JJScmProvider {
     this.fileWatcher.onDidCreate(debouncedRefresh);
     this.fileWatcher.onDidDelete(debouncedRefresh);
 
-    this.disposables.push(this.fileWatcher);
+    this.disposables.push(
+      this.fileWatcher,
+      // Edits outside .jj only reach jj on the next command, so refresh on save
+      vscode.workspace.onDidSaveTextDocument((doc) => {
+        if (this.isInWorkspace(doc.uri)) {
+          debouncedRefresh();
+        }
+      }),
+    );
+  }
+
+  /** Path relative to the workspace root, with forward slashes. */
+  private relativePath(uri: vscode.Uri): string {
+    return path
+      .relative(this.workspaceRoot, uri.fsPath)
+      .split(path.sep)
+      .join("/");
+  }
+
+  private isInWorkspace(uri: vscode.Uri): boolean {
+    if (uri.scheme !== "file") return false;
+    const relative = path.relative(this.workspaceRoot, uri.fsPath);
+    return (
+      relative !== ".." &&
+      !relative.startsWith(`..${path.sep}`) &&
+      !path.isAbsolute(relative)
+    );
+  }
+
+  /** URI of a file's content in the parent change, following renames. */
+  private parentUri(uri: vscode.Uri): vscode.Uri {
+    const relativePath = this.relativePath(uri);
+    const basePath = this.files.get(relativePath)?.origPath ?? relativePath;
+    return vscode.Uri.from({
+      scheme: "jj",
+      path: `/${this.parentChangeId}/${basePath.split(path.sep).join("/")}`,
+    });
+  }
+
+  /**
+   * Pick the squashed description when both changes have one, since jj would
+   * otherwise open an editor. Returns undefined if the user cancels.
+   */
+  private async chooseSquashMessage(): Promise<{ message?: string } | undefined> {
+    const current = await this.jj.description("@");
+    const parent = await this.jj.description("@-");
+    if (!current || !parent) {
+      return {};
+    }
+    return vscode.window.showQuickPick(
+      [
+        { label: "Combine both descriptions", message: `${parent}\n\n${current}` },
+        { label: "Keep the parent description", message: parent },
+        { label: "Use the current description", message: current },
+      ],
+      { placeHolder: "Description for the squashed change" },
+    );
   }
 
   /** Refresh the SCM state by re-running jj commands. */
   async refresh(): Promise<void> {
+    const seq = ++this.refreshSeq;
     try {
       const status = await this.jj.status();
 
       // Update parent change ID for quick diff
+      let parentChangeId = "@-";
       try {
-        this.parentChangeId = await this.jj.parentChangeId();
+        parentChangeId = await this.jj.parentChangeId();
       } catch {
-        this.parentChangeId = "@-";
+        // Keep the "@-" fallback
       }
+
+      // A newer refresh has started; don't overwrite its result
+      if (seq !== this.refreshSeq) {
+        return;
+      }
+      this.parentChangeId = parentChangeId;
 
       // Update the SCM count badge
       this.scm.count = status.files.length;
 
-      // Pre-fill input box with existing description if box is empty
-      if (!this.scm.inputBox.value && status.description) {
+      // Follow the current change's description, but keep unsaved user drafts
+      const input = this.scm.inputBox.value;
+      if (input === this.lastDescription) {
         this.scm.inputBox.value = status.description;
       }
+      this.lastDescription = status.description;
 
       // Update resource states
-      this.workingCopyGroup.resourceStates = status.files.map((file) =>
-        this.fileChangeToResourceState(file),
-      );
+      this.files.clear();
+      const resources = status.files.map((file) => {
+        const resource = this.fileChangeToResourceState(file);
+        this.files.set(this.relativePath(resource.resourceUri), file);
+        return resource;
+      });
+      this.workingCopyGroup.resourceStates = resources;
 
-      // Invalidate cached document content for quick diff
-      for (const file of status.files) {
-        const uri = vscode.Uri.parse(
-          `jj:/${this.parentChangeId}/${file.path}`,
-        );
-        this.docProvider.fireDidChange(uri);
+      for (const resource of resources) {
+        this.docProvider.fireDidChange(this.parentUri(resource.resourceUri));
       }
     } catch (err: unknown) {
       // Silently fail if jj is not available or this isn't a jj repo
@@ -362,6 +434,7 @@ export class JJScmProvider {
     if (this.refreshTimer) {
       clearTimeout(this.refreshTimer);
     }
+    this.refreshSeq++;
     this.docProvider.dispose();
     for (const d of this.disposables) {
       d.dispose();

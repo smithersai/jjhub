@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { JJHubApiClient } from "../api";
 import { detectRepo } from "../repo";
+import { loadErrorItem } from "./load-error";
 
 export interface Bookmark {
   name: string;
@@ -79,8 +80,6 @@ export class BookmarksTreeProvider
   >();
   readonly onDidChangeTreeData = this.onDidChangeEmitter.event;
 
-  private bookmarks: Bookmark[] = [];
-
   constructor(private readonly api: JJHubApiClient) {}
 
   refresh(): void {
@@ -105,9 +104,15 @@ export class BookmarksTreeProvider
         ];
       }
 
-      await this.fetchBookmarks(repo.fullName);
+      const res = await this.api.get<Bookmark[]>(
+        `/api/v1/repos/${repo.fullName}/bookmarks`,
+      );
+      if (res.error) {
+        return [loadErrorItem("bookmarks", res.error)];
+      }
+      const bookmarks = res.data ?? [];
 
-      if (this.bookmarks.length === 0) {
+      if (bookmarks.length === 0) {
         return [
           new vscode.TreeItem(
             "No bookmarks",
@@ -116,12 +121,12 @@ export class BookmarksTreeProvider
         ];
       }
 
-      const tracking = this.bookmarks.filter((b) => b.is_tracking);
-      const local = this.bookmarks.filter((b) => !b.is_tracking);
+      const tracking = bookmarks.filter((b) => b.is_tracking);
+      const local = bookmarks.filter((b) => !b.is_tracking);
 
       // If all bookmarks are one type, skip grouping
       if (tracking.length === 0 || local.length === 0) {
-        return this.bookmarks.map((b) => new BookmarkTreeItem(b));
+        return bookmarks.map((b) => new BookmarkTreeItem(b));
       }
 
       const groups: BookmarkGroup[] = [];
@@ -143,14 +148,5 @@ export class BookmarksTreeProvider
     }
 
     return [];
-  }
-
-  private async fetchBookmarks(repoFullName: string): Promise<void> {
-    const res = await this.api.get<Bookmark[]>(
-      `/api/v1/repos/${repoFullName}/bookmarks`,
-    );
-    if (res.data) {
-      this.bookmarks = res.data;
-    }
   }
 }

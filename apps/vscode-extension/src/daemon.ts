@@ -6,6 +6,7 @@ export type DaemonStatus = "running" | "stopped" | "starting" | "error";
 export class DaemonManager {
   private status: DaemonStatus = "stopped";
   private pollTimer: ReturnType<typeof setInterval> | undefined;
+  private disposed = false;
   private readonly onStatusChangeEmitter = new vscode.EventEmitter<DaemonStatus>();
   public readonly onStatusChange = this.onStatusChangeEmitter.event;
 
@@ -35,6 +36,7 @@ export class DaemonManager {
     }
 
     const running = await this.isRunning();
+    if (this.disposed) return;
     if (running) {
       this.setStatus("running");
       return;
@@ -45,17 +47,11 @@ export class DaemonManager {
     try {
       // Check if jjhub CLI is available before trying to spawn
       const binaryPath = await this.findBinary();
+      if (this.disposed) return;
       if (!binaryPath) {
         this.setStatus("error");
-        const action = await vscode.window.showWarningMessage(
-          "JJHub CLI not found. Install it to enable daemon auto-start.",
-          "Install Instructions",
-        );
-        if (action === "Install Instructions") {
-          vscode.env.openExternal(
-            vscode.Uri.parse("https://jjhub.tech/docs/cli/install"),
-          );
-        }
+        // Don't hold up health polling until the notification is dismissed.
+        void this.offerInstallInstructions().catch(() => {});
         return;
       }
 
@@ -74,6 +70,7 @@ export class DaemonManager {
 
       // Poll health endpoint for up to 15 seconds
       const started = await this.waitForHealth(15_000, 500);
+      if (this.disposed) return;
       this.setStatus(started ? "running" : "error");
 
       if (started) {
@@ -91,6 +88,19 @@ export class DaemonManager {
     }
   }
 
+  /** Tell the user the CLI is missing and link to the install docs. */
+  private async offerInstallInstructions(): Promise<void> {
+    const action = await vscode.window.showWarningMessage(
+      "JJHub CLI not found. Install it to enable daemon auto-start.",
+      "Install Instructions",
+    );
+    if (!this.disposed && action === "Install Instructions") {
+      await vscode.env.openExternal(
+        vscode.Uri.parse("https://jjhub.tech/docs/cli/install"),
+      );
+    }
+  }
+
   /**
    * Poll the health endpoint until the daemon responds or the timeout is reached.
    */
@@ -100,8 +110,9 @@ export class DaemonManager {
   ): Promise<boolean> {
     const deadline = Date.now() + timeoutMs;
 
-    while (Date.now() < deadline) {
+    while (!this.disposed && Date.now() < deadline) {
       const alive = await this.isRunning();
+      if (this.disposed) return false;
       if (alive) return true;
       await new Promise((resolve) => setTimeout(resolve, intervalMs));
     }
@@ -132,9 +143,13 @@ export class DaemonManager {
   /** Start polling daemon health at an interval. */
   startPolling(intervalMs = 10_000): void {
     this.stopPolling();
+    if (this.disposed) {
+      return;
+    }
     this.pollTimer = setInterval(async () => {
       const prev = this.status;
       const alive = await this.isRunning();
+      if (this.disposed) return;
       this.setStatus(alive ? "running" : "stopped");
 
       // Notify on state transitions
@@ -161,6 +176,7 @@ export class DaemonManager {
   }
 
   dispose(): void {
+    this.disposed = true;
     this.stopPolling();
     this.onStatusChangeEmitter.dispose();
   }

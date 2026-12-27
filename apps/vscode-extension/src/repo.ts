@@ -94,7 +94,13 @@ function tryGit(root: string): RepoInfo | undefined {
           const content = fs.readFileSync(gitFile, "utf-8").trim();
           const match = content.match(/^gitdir:\s*(.+)$/m);
           if (match) {
-            const resolvedConfig = path.resolve(root, match[1], "config");
+            const gitDir = path.resolve(root, match[1]);
+            // Linked worktrees keep the shared config in the common git dir.
+            const commonDirFile = path.join(gitDir, "commondir");
+            const configDir = fs.existsSync(commonDirFile)
+              ? path.resolve(gitDir, fs.readFileSync(commonDirFile, "utf-8").trim())
+              : gitDir;
+            const resolvedConfig = path.join(configDir, "config");
             if (fs.existsSync(resolvedConfig)) {
               return parseGitConfig(resolvedConfig);
             }

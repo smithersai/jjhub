@@ -1,44 +1,19 @@
-import { afterEach, expect, mock, test } from "bun:test";
-import type { TerminalOptions } from "vscode";
+import { afterEach, expect, test } from "bun:test";
+import { resetStub, state } from "./vscode-stub";
 
-let daemonUrl: string | undefined;
-const terminals: TerminalOptions[] = [];
-
-mock.module("vscode", () => ({
-  EventEmitter: class {
-    fire() {}
-    dispose() {}
-  },
-  workspace: {
-    getConfiguration: () => ({
-      get: (key: string, fallback: unknown) =>
-        key === "daemonUrl" ? daemonUrl ?? fallback : fallback,
-    }),
-  },
-  window: {
-    createTerminal: (options: TerminalOptions) => {
-      terminals.push(options);
-      return {};
-    },
-    showInformationMessage() {},
-    showWarningMessage() {},
-  },
-}));
+const { terminals } = state;
 
 const { JJHubApiClient } = await import("../src/api");
 const { DaemonManager } = await import("../src/daemon");
 
-afterEach(() => {
-  daemonUrl = undefined;
-  terminals.length = 0;
-});
+afterEach(resetStub);
 
 for (const [path, url, port] of [
   ["C:\\Program Files\\JJHub\\jjhub.exe", undefined, "4000"],
   ["/Users/Ada Lovelace/bin/jjhub", "http://127.0.0.1:4567", "4567"],
 ] as const) {
   test(`launches ${path} as one executable on the configured port`, async () => {
-    daemonUrl = url;
+    state.config.daemonUrl = url;
     const api = new JJHubApiClient();
     api.healthCheck = async () => terminals.length > 0;
     const daemon = new DaemonManager(api);
@@ -66,7 +41,7 @@ for (const path of ["/api/health", "/api/v1/health"]) {
         ? Response.json({ status: "ok" })
         : new Response(null, { status: 404 }),
     });
-    daemonUrl = server.url.origin;
+    state.config.daemonUrl = server.url.origin;
     const daemon = new DaemonManager(new JJHubApiClient());
     Object.assign(daemon, { findBinary: async () => null });
     try {

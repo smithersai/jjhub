@@ -19,7 +19,8 @@ manually with the extension's default port, run `jjhub daemon start --port 4000`
 
 **Online** confirms the health check. The issue, landing request and bookmark
 panels still request `/api/v1/repos/…`. If the server exposes only
-`/api/repos/…`, these views can fail even when the daemon is running.
+`/api/repos/…`, these views can fail even when the daemon is running. A view
+that fails to load shows the error instead of a list.
 
 ## Features
 
@@ -29,6 +30,13 @@ panels still request `/api/v1/repos/…`. If the server exposes only
 - **Dashboard webview** -- Opens the JJHub web UI inside VSCode.
 - **Status bar** -- Daemon sync status and unread notification count.
 - **Daemon management** -- Auto-starts the local `jjhub` daemon on activation.
+
+## Source control
+
+The JJ source control view refreshes on saves in the first workspace folder.
+The description box follows the current change and preserves unsaved drafts.
+If both changes have descriptions, **JJ: Squash** lets you combine them or
+choose one. Cancel the picker to leave both changes untouched.
 
 ## Commands
 
@@ -57,7 +65,7 @@ extension. The tests use a local HTTP fixture and a VS Code API stub.
 bun install --frozen-lockfile --filter ./apps/vscode-extension --filter .
 cd apps/vscode-extension
 bun run compile
-bun test test/daemon.test.ts
+bun test test/daemon.test.ts test/extension.test.ts
 ```
 
 Open this directory in VS Code and launch an Extension Development Host

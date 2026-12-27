@@ -1,6 +1,7 @@
 import * as vscode from "vscode";
 import { JJHubApiClient } from "../api";
 import { detectRepo } from "../repo";
+import { loadErrorItem } from "./load-error";
 
 export interface LandingRequest {
   id: number;
@@ -97,8 +98,6 @@ export class LandingsTreeProvider
   >();
   readonly onDidChangeTreeData = this.onDidChangeEmitter.event;
 
-  private landings: LandingRequest[] = [];
-
   constructor(private readonly api: JJHubApiClient) {}
 
   refresh(): void {
@@ -123,9 +122,15 @@ export class LandingsTreeProvider
         ];
       }
 
-      await this.fetchLandings(repo.fullName);
+      const res = await this.api.get<LandingRequest[]>(
+        `/api/v1/repos/${repo.fullName}/landings`,
+      );
+      if (res.error) {
+        return [loadErrorItem("landing requests", res.error)];
+      }
+      const landings = res.data ?? [];
 
-      if (this.landings.length === 0) {
+      if (landings.length === 0) {
         return [
           new vscode.TreeItem(
             "No landing requests",
@@ -136,7 +141,7 @@ export class LandingsTreeProvider
 
       // Group by status
       const byStatus = new Map<LandingRequest["status"], LandingRequest[]>();
-      for (const lr of this.landings) {
+      for (const lr of landings) {
         const list = byStatus.get(lr.status) ?? [];
         list.push(lr);
         byStatus.set(lr.status, list);
@@ -182,15 +187,6 @@ export class LandingsTreeProvider
     }
 
     return [];
-  }
-
-  private async fetchLandings(repoFullName: string): Promise<void> {
-    const res = await this.api.get<LandingRequest[]>(
-      `/api/v1/repos/${repoFullName}/landings`,
-    );
-    if (res.data) {
-      this.landings = res.data;
-    }
   }
 }
 

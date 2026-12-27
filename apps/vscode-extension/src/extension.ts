@@ -20,11 +20,9 @@ export async function activate(
   const api = new JJHubApiClient();
 
   // ── Daemon management ────────────────────────────────────────
-  daemon = new DaemonManager(api);
+  const manager = new DaemonManager(api);
+  daemon = manager;
   context.subscriptions.push(daemon);
-
-  await daemon.autoStart();
-  daemon.startPolling();
 
   // ── Status bar ───────────────────────────────────────────────
   statusBar = new StatusBarManager(daemon, api);
@@ -59,14 +57,11 @@ export async function activate(
   );
 
   // ── Commands ─────────────────────────────────────────────────
-  const config = vscode.workspace.getConfiguration("jjhub");
-  const daemonUrl = config.get<string>(
-    "daemonUrl",
-    "http://localhost:4000",
-  );
-
   context.subscriptions.push(
     vscode.commands.registerCommand("jjhub.openDashboard", () => {
+      const daemonUrl = vscode.workspace
+        .getConfiguration("jjhub")
+        .get<string>("daemonUrl", "http://localhost:4000");
       DashboardPanel.show(context.extensionUri, daemonUrl);
     }),
 
@@ -236,22 +231,35 @@ export async function activate(
     }),
   );
 
-  // ── React to config / workspace changes ────────────────────
+  const refreshViews = () => {
+    issuesProvider.refresh();
+    landingsProvider.refresh();
+    bookmarksProvider.refresh();
+    syncProvider.refresh();
+  };
   context.subscriptions.push(
+    manager.onStatusChange((status) => {
+      if (status === "running") refreshViews();
+    }),
     vscode.workspace.onDidChangeConfiguration((e) => {
       if (e.affectsConfiguration("jjhub")) {
         api.reload();
+        refreshViews();
       }
     }),
 
     vscode.workspace.onDidChangeWorkspaceFolders(() => {
       clearRepoCache();
-      issuesProvider.refresh();
-      landingsProvider.refresh();
-      bookmarksProvider.refresh();
-      syncProvider.refresh();
+      refreshViews();
     }),
   );
+
+  // Start the daemon in the background so a slow or missing CLI can't block the UI.
+  void manager.autoStart()
+    .catch(() => {
+      void vscode.window.showWarningMessage("JJHub daemon startup failed.");
+    })
+    .finally(() => manager.startPolling());
 }
 
 export function deactivate(): void {
