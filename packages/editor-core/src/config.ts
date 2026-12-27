@@ -64,18 +64,35 @@ export function readConfigFile(): JJHubConfig | null {
   return null;
 }
 
+// A hash starts a comment only outside a quoted string.
+function stripComment(line: string): string {
+  let quote = "";
+  for (let i = 0; i < line.length; i++) {
+    const char = line[i]!;
+    if (quote) {
+      if (quote === '"' && char === "\\") i++;
+      else if (char === quote) quote = "";
+    } else if (char === '"' || char === "'") {
+      quote = char;
+    } else if (char === "#") {
+      return line.slice(0, i);
+    }
+  }
+  return line;
+}
+
 /**
  * Parse a minimal TOML file (flat key=value pairs and [section] headers).
  * This is intentionally simple -- we only need to read a handful of config
  * keys, not implement a full TOML spec.
  */
 export function parseMinimalToml(input: string): JJHubConfig {
-  const result: Record<string, Record<string, string>> = {};
+  const result: Record<string, Record<string, string | number>> = {};
   let currentSection = "__root__";
   result[currentSection] = {};
 
   for (const rawLine of input.split("\n")) {
-    const line = rawLine.trim();
+    const line = stripComment(rawLine).trim();
 
     // Skip empty lines and comments
     if (!line || line.startsWith("#")) continue;
@@ -102,7 +119,14 @@ export function parseMinimalToml(input: string): JJHubConfig {
         value = value.slice(1, -1);
       }
 
-      result[currentSection]![key] = value;
+      if (currentSection === "daemon" && key === "port") {
+        const port = Number(value);
+        if (/^\d+$/.test(value) && port >= 1 && port <= 65535) {
+          result[currentSection]![key] = port;
+        }
+      } else {
+        result[currentSection]![key] = value;
+      }
     }
   }
 
@@ -143,8 +167,7 @@ export function getToken(): string | null {
  * Detect the current repository context from the working directory.
  *
  * Looks for a `.jj` directory and reads repo metadata to extract
- * the owner/repo pair. Falls back to parsing the directory name
- * if metadata isn't available.
+ * the owner/repo pair from colocated or internal Git remote configuration.
  *
  * @param cwd - The working directory to inspect (defaults to process.cwd())
  * @returns RepoContext if detected, null otherwise
@@ -156,60 +179,23 @@ export function detectRepoContext(cwd?: string): RepoContext | null {
   const jjRepoDir = join(dir, ".jj", "repo");
   if (!existsSync(jjRepoDir)) return null;
 
-  // Try to read the store config for remote info
-  const storeConfigPath = join(jjRepoDir, "store", "config");
-  if (existsSync(storeConfigPath)) {
+  const store = join(jjRepoDir, "store");
+  for (const path of [
+    join(store, "config"),
+    join(store, "git_config"),
+    join(store, "git", "config"),
+    join(dir, ".git", "config"),
+  ]) {
+    if (!existsSync(path)) continue;
     try {
-      const storeConfig = readFileSync(storeConfigPath, "utf-8");
-      const remoteMatch = storeConfig.match(
-        /jjhub\.tech[:/]([^/\s]+)\/([^/\s.]+)/,
+      const remote = readFileSync(path, "utf-8").match(
+        /(?:^|[\s@"\/])jjhub\.tech(?::\d+)?[:/]([^/\s"]+)\/([^/\s"?#]+)/im,
       );
-      if (remoteMatch) {
-        return {
-          owner: remoteMatch[1]!,
-          repo: remoteMatch[2]!.replace(/\.git$/, ""),
-        };
+      if (remote) {
+        return { owner: remote[1]!, repo: remote[2]!.replace(/\.git$/, "") };
       }
     } catch {
-      // Fall through to directory name heuristic
-    }
-  }
-
-  // Try .jj/repo/git config if it's a colocated repo
-  const gitConfigPath = join(dir, ".jj", "repo", "store", "git_config");
-  if (existsSync(gitConfigPath)) {
-    try {
-      const gitConfig = readFileSync(gitConfigPath, "utf-8");
-      const remoteMatch = gitConfig.match(
-        /jjhub\.tech[:/]([^/\s]+)\/([^/\s.]+)/,
-      );
-      if (remoteMatch) {
-        return {
-          owner: remoteMatch[1]!,
-          repo: remoteMatch[2]!.replace(/\.git$/, ""),
-        };
-      }
-    } catch {
-      // Fall through
-    }
-  }
-
-  // Also check standard git remote config for colocated repos
-  const gitDir = join(dir, ".git");
-  if (existsSync(join(gitDir, "config"))) {
-    try {
-      const gitConfig = readFileSync(join(gitDir, "config"), "utf-8");
-      const remoteMatch = gitConfig.match(
-        /jjhub\.tech[:/]([^/\s]+)\/([^/\s.]+)/,
-      );
-      if (remoteMatch) {
-        return {
-          owner: remoteMatch[1]!,
-          repo: remoteMatch[2]!.replace(/\.git$/, ""),
-        };
-      }
-    } catch {
-      // Fall through
+      // Continue to the next available store layout.
     }
   }
 
@@ -218,14 +204,15 @@ export function detectRepoContext(cwd?: string): RepoContext | null {
 
 /**
  * Get the daemon URL from config or environment.
- * Re-exported from config for convenience (canonical implementation is in daemon.ts).
+ * A URL takes precedence over a standalone daemon port.
  */
 export function getDaemonUrlFromConfig(): string | null {
   const envUrl = process.env["JJHUB_DAEMON_URL"];
   if (envUrl) return envUrl;
 
   const config = readConfigFile();
-  if (config?.daemon?.url) return config.daemon.url as string;
+  if (config?.daemon?.url) return config.daemon.url;
+  if (config?.daemon?.port) return `http://127.0.0.1:${config.daemon.port}`;
 
   return null;
 }

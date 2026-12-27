@@ -5,7 +5,7 @@
  * process that editors communicate with.
  */
 
-import { readConfigFile } from "./config";
+import { getDaemonUrlFromConfig } from "./config";
 
 export type DaemonHealthResponse = {
   status: "ok" | "degraded" | "error";
@@ -14,7 +14,7 @@ export type DaemonHealthResponse = {
 };
 
 export type StartDaemonOptions = {
-  /** Port to listen on. If omitted, the CLI chooses its default (3000). */
+  /** Port to listen on. Defaults to the configured local port or the CLI default (3000). */
   port?: number;
   /** Additional arguments to pass to `jjhub daemon start`. */
   extraArgs?: string[];
@@ -41,14 +41,14 @@ export async function checkDaemonHealth(url: string): Promise<DaemonHealthRespon
 /**
  * Start the JJHub daemon by spawning `jjhub daemon start`.
  *
- * The process is detached so it outlives the editor. Returns the spawned
- * subprocess handle (Bun.Subprocess) so the caller can attach listeners
- * if needed.
+ * The CLI detaches the server unless asked to run in the foreground.
+ * The returned handle belongs to the CLI launcher.
  */
 export function startDaemon(options: StartDaemonOptions = {}): ReturnType<typeof Bun.spawn> {
   const args = ["jjhub", "daemon", "start"];
-  if (options.port) {
-    args.push("--port", String(options.port));
+  const port = options.port ?? configuredLocalPort();
+  if (port) {
+    args.push("--port", String(port));
   }
   if (options.extraArgs) {
     args.push(...options.extraArgs);
@@ -57,7 +57,6 @@ export function startDaemon(options: StartDaemonOptions = {}): ReturnType<typeof
   return Bun.spawn(args, {
     cwd: options.cwd,
     stdio: ["ignore", "ignore", "ignore"],
-    // Detach so the daemon keeps running after the editor exits
     env: { ...process.env },
   });
 }
@@ -67,16 +66,19 @@ export function startDaemon(options: StartDaemonOptions = {}): ReturnType<typeof
  */
 export async function stopDaemon(): Promise<void> {
   const proc = Bun.spawn(["jjhub", "daemon", "stop"], {
-    stdio: ["ignore", "pipe", "pipe"],
+    stdio: ["ignore", "ignore", "pipe"],
   });
-  await proc.exited;
+  const [code, stderr] = await Promise.all([proc.exited, new Response(proc.stderr).text()]);
+  if (code !== 0) {
+    throw new Error(`jjhub daemon stop exited with code ${code}: ${stderr.trim()}`.trim());
+  }
 }
 
 /**
  * Poll the daemon health endpoint until it responds successfully or the
  * timeout is reached.
  *
- * @param url - The daemon base URL (e.g. "http://localhost:4000")
+ * @param url - The daemon base URL (e.g. "http://127.0.0.1:3000")
  * @param timeoutMs - Maximum time to wait in milliseconds (default: 10000)
  * @param intervalMs - Polling interval in milliseconds (default: 250)
  * @returns The health response once the daemon is ready
@@ -91,7 +93,7 @@ export async function waitForDaemon(
 
   while (Date.now() < deadline) {
     const health = await checkDaemonHealth(url);
-    if (health) return health;
+    if (health?.status === "ok") return health;
     await new Promise((resolve) => setTimeout(resolve, intervalMs));
   }
 
@@ -102,14 +104,20 @@ export async function waitForDaemon(
  * Resolve the daemon URL from (in priority order):
  * 1. JJHUB_DAEMON_URL environment variable
  * 2. Config file (~/.config/jjhub/config.toml) daemon.url field
- * 3. Default: http://localhost:4000
+ * 3. Config file daemon.port on the loopback interface
+ * 4. CLI default: http://127.0.0.1:3000
  */
 export function getDaemonUrl(): string {
-  const envUrl = process.env["JJHUB_DAEMON_URL"];
-  if (envUrl) return envUrl;
+  return getDaemonUrlFromConfig() ?? "http://127.0.0.1:3000";
+}
 
-  const config = readConfigFile();
-  if (config?.daemon?.url) return config.daemon.url;
-
-  return "http://localhost:4000";
+function configuredLocalPort(): string | undefined {
+  const configured = getDaemonUrlFromConfig();
+  if (!configured) return undefined;
+  const url = URL.parse(configured);
+  if (url?.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) {
+    // URL normalizes the default HTTP port to an empty string, even for an explicit :80.
+    return url.port || "80";
+  }
+  return undefined;
 }

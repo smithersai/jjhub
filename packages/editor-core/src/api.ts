@@ -8,6 +8,7 @@
 
 import { getToken, detectRepoContext, type RepoContext } from "./config";
 import { getDaemonUrl } from "./daemon";
+import { syncStatusInfo, type DaemonStatus, type SyncStatusInfo } from "./sync";
 
 // ---- Response types (matching @jjhub/ui-core) ----
 
@@ -98,12 +99,7 @@ export type NotificationsPage = {
   items: Notification[];
 };
 
-export type SyncStatusResponse = {
-  status: "online" | "offline" | "syncing" | "error";
-  last_sync_at: string | null;
-  pending_count: number;
-  error_message?: string;
-};
+export type SyncStatusResponse = SyncStatusInfo;
 
 export type CreateIssueRequest = {
   title: string;
@@ -296,15 +292,15 @@ export class EditorAPIClient {
    * Get the current sync status from the daemon.
    */
   async getSyncStatus(): Promise<SyncStatusResponse> {
-    return this.request<SyncStatusResponse>("/api/sync/status");
+    return syncStatusInfo(await this.request<DaemonStatus>("/api/daemon/status"));
   }
 
   /**
    * Force an immediate sync with the remote.
    */
   async forceSyncNow(): Promise<SyncStatusResponse> {
-    return this.request<SyncStatusResponse>("/api/sync/now", {
-      method: "POST",
-    });
+    // The flush response contains counts, not the current sync state.
+    await this.request("/api/daemon/sync", { method: "POST" });
+    return this.getSyncStatus();
   }
 }

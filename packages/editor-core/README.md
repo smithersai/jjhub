@@ -38,19 +38,28 @@ const client = new EditorAPIClient({
 });
 ```
 
-Set `baseUrl` to your daemon. The example uses the CLI's default port.
-Without an explicit URL the client checks `JJHUB_DAEMON_URL`, then
-`daemon.url` in configuration, then `http://localhost:4000`.
+Without an explicit `baseUrl`, the client checks `JJHUB_DAEMON_URL`, then
+`daemon.url`, then `daemon.port` on 127.0.0.1. The default is
+`http://127.0.0.1:3000`, matching the CLI. If you use the previous default
+port, set `port = 4000` under `[daemon]` in `~/.config/jjhub/config.toml`.
+
+`startDaemon()` passes the configured loopback HTTP port to the CLI unless
+you supply a `port` option. The CLI launches the server in the background
+by default. `waitForDaemon()` waits for an `ok` health response, and
+`stopDaemon()` rejects if the CLI exits with a failure.
+
+`client.forceSyncNow()` flushes the daemon queue and fetches the updated
+sync status. Its result has the same fields as `client.getSyncStatus()`.
 
 ## Development
 
-From the repository root, run the workspace check and discovery test.
-The Node test uses native TypeScript support in Node 22.19 or later.
+From the repository root, run the workspace check and package tests.
+The Node tests use native TypeScript support in Node 22.19 or later.
 
 ```bash
 bun install --frozen-lockfile --filter ./packages/editor-core --filter .
 cd packages/editor-core
 bun run check
-bun test test/auto-start.test.mjs
-node --test test/auto-start.test.mjs
+bun test
+node --test test/auto-start.test.mjs test/config.test.mjs
 ```
