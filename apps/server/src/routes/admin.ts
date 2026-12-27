@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   getUser,
   badRequest,
@@ -33,7 +33,7 @@ interface PostUserTokenRequest {
 // Helpers
 // ---------------------------------------------------------------------------
 
-function requireAdmin(c: any): { error?: Response } {
+export function requireAdmin(c: Context): { error?: Response } {
   const user = getUser(c);
   if (!user) {
     return { error: writeError(c, unauthorized("authentication required")) };
@@ -82,12 +82,6 @@ const runnerService = {
   listRunners: async (
     _input: any,
   ): Promise<{ items: any[]; total: number }> => ({ items: [], total: 0 }),
-};
-
-const healthService = {
-  ping: async (): Promise<{ ok: boolean; error?: string; latency?: string }> => ({
-    ok: true,
-  }),
 };
 
 const auditService = {
@@ -282,44 +276,6 @@ app.get("/api/admin/repos", async (c) => {
   } catch (err) {
     return writeRouteError(c, err);
   }
-});
-
-// ----------------------------- System Health --------------------------------
-
-// GET /api/admin/system/health
-app.get("/api/admin/system/health", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-
-  const start = Date.now();
-  const result = await healthService.ping();
-  const latency = `${Date.now() - start}ms`;
-
-  interface ComponentStatus {
-    status: string;
-    latency?: string;
-    error?: string;
-  }
-
-  const resp: {
-    status: string;
-    database: ComponentStatus;
-    components?: Record<string, ComponentStatus>;
-  } = {
-    status: "ok",
-    database: { status: "ok", latency },
-  };
-
-  if (!result.ok) {
-    resp.status = "degraded";
-    resp.database = {
-      status: "error",
-      error: result.error ?? "database unreachable",
-    };
-  }
-
-  const statusCode = resp.status === "ok" ? 200 : 503;
-  return writeJSON(c, statusCode, resp);
 });
 
 // ----------------------------- Audit Logs ----------------------------------

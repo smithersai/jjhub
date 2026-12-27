@@ -1,7 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import pkg from "../package.json";
 
@@ -24,31 +22,37 @@ test("CLI CI uses the local suite and fails on the first SQL error", () => {
 // Run the actual orchestration against doubles. A successful probe must
 // never mask a failed test process, and failed probes must not start tests.
 test("CLI CI propagates the suite exit code and refuses an unhealthy server", () => {
-  const root = mkdtempSync(join(tmpdir(), "jjhub-ci-"));
-  try {
-    const stub = (name: string, body: string) =>
-      writeFileSync(join(root, name), "#!/bin/sh\n" + body + "\n", { mode: 0o700 });
-    stub("bun", `case "$1" in
-  apps/server/src/index.ts) exec /bin/sleep 10 ;;
-  run) [ "$2" = "test:e2e" ] || exit 7; echo "suite started"; exit "$RESULT" ;;
-  *) exit 8 ;;
-esac`);
-    stub("curl", 'exit "$PROBE"');
-    stub("sleep", "exit 0");
-    const run = (probe: string, result: string) =>
-      spawnSync("/bin/bash", ["-c", entry!.run!], {
-        env: { PATH: root, API_URL: entry!.env!.API_URL, PROBE: probe, RESULT: result },
-        encoding: "utf8",
-        timeout: 5000,
-      });
-    expect(run("0", "0").status).toBe(0);
-    const failed = run("0", "42");
-    expect(failed.stdout).toContain("suite started");
-    expect(failed.status).toBe(42);
-    const unhealthy = run("1", "0");
+  // Bash functions keep the real polling loop cheap without launching a
+  // separate shell script for every curl and sleep call.
+  const doubles = `
+    bun() {
+      case "$1" in
+        apps/server/src/index.ts) exec /bin/sleep 10 ;;
+        run) [ "$2" = "test:e2e" ] || exit 7; echo "suite started"; return "$RESULT" ;;
+        *) exit 8 ;;
+      esac
+    }
+    curl() {
+      case " $* " in
+        *" --max-time 2 "*" $API_URL/readyz ") echo "$PROBE"; return "$CURL_EXIT" ;;
+        *) return 9 ;;
+      esac
+    }
+    sleep() { :; }
+  `;
+  const run = (probe: string, result: string, curlExit = "0") =>
+    spawnSync("/bin/bash", ["-c", doubles + entry!.run!], {
+      env: { PATH: "/dev/null", API_URL: entry!.env!.API_URL, PROBE: probe, RESULT: result, CURL_EXIT: curlExit },
+      encoding: "utf8",
+      timeout: 5000,
+    });
+  expect(run("200", "0").status).toBe(0);
+  const failed = run("200", "42");
+  expect(failed.stdout).toContain("suite started");
+  expect(failed.status).toBe(42);
+  for (const unhealthy of [run("503", "0"), run("302", "0"), run("200", "0", "28")]) {
     expect(unhealthy.status).toBe(1);
+    expect(unhealthy.stdout).toContain("did not become ready");
     expect(unhealthy.stdout).not.toContain("suite started");
-  } finally {
-    rmSync(root, { recursive: true, force: true });
   }
 });

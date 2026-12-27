@@ -327,18 +327,28 @@ curl -X DELETE https://api.jjhub.tech/api/admin/alpha/whitelist/email/user%40exa
 
 ## Service Health
 
-The system health endpoint provides an operational overview of the platform:
+In Community Edition, use `GET /healthz` for liveness. It returns HTTP 200 with `{"status":"ok"}` without querying the database. Existing clients can keep using `/health` or `/api/health`.
+
+Use `GET /readyz` before routing traffic. Check for HTTP 200, as in the CLI E2E workflow. A running server can return HTTP 503 with `{"status":"unavailable"}` when the database is unreachable or slow.
+
+```bash
+curl --max-time 2 -i http://127.0.0.1:3000/readyz
+```
+
+Readiness runs `SELECT 1` through the configured PostgreSQL or PGlite client. The query has a one-second response deadline. Concurrent requests share one query. If it times out, the server keeps returning 503 until that query settles, then tests again on the next request. Check database connectivity and pool saturation before restoring traffic. The probe does not verify schema migrations or other services.
+
+Administrators can inspect the same check with its elapsed time in milliseconds.
 
 ```bash
 # CLI
 jjhub admin health
 
 # API
-curl https://api.jjhub.tech/api/admin/system/health \
+curl http://127.0.0.1:3000/api/admin/system/health \
   -H "Authorization: token jjhub_xxx"
 ```
 
-The health check reports the status of core subsystems including the database, repo-host, workspace service, and queue.
+After authentication, the admin endpoint reports `ok` (HTTP 200) or `degraded` (HTTP 503). Its `database.error` field distinguishes `database unavailable` from `database timeout` without exposing connection details. Authentication itself requires database access, so use the public readiness endpoint for automated monitoring.
 
 ## API Reference
 

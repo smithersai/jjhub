@@ -13,7 +13,7 @@ import { handleGetFeatureFlags } from "./lib/feature-flags";
 import { initServices, getServices } from "./services";
 import { startSSHServer, stopSSHServer } from "./ssh";
 
-import health from "./routes/health";
+import { createHealthRoutes } from "./routes/health";
 import auth from "./routes/auth";
 import users from "./routes/users";
 import repos from "./routes/repos";
@@ -32,7 +32,7 @@ import wiki from "./routes/wiki";
 import secrets from "./routes/secrets";
 import agents from "./routes/agents";
 import notifications from "./routes/notifications";
-import admin from "./routes/admin";
+import admin, { requireAdmin } from "./routes/admin";
 import oauth2 from "./routes/oauth2";
 import lfs from "./routes/lfs";
 import integrations from "./routes/integrations";
@@ -43,7 +43,7 @@ import billing from "./routes/billing";
 // ---------------------------------------------------------------------------
 // Initialize database connection and service registry
 // ---------------------------------------------------------------------------
-await initDb();
+const db = await initDb();
 initServices();
 
 // Initialize feature flags (loads from env / provider)
@@ -66,6 +66,7 @@ cleanupScheduler.start();
 // App setup
 // ---------------------------------------------------------------------------
 const app = new Hono();
+const health = createHealthRoutes(db, requireAdmin);
 
 // Middleware stack — order matches Go's required middleware stack:
 // 1. RequestID
@@ -79,13 +80,14 @@ app.use("*", logger());
 app.use("*", cors());
 app.use("*", rateLimit(120));
 app.use("*", jsonContentType);
+// Don't let an incidental cookie or token trigger a second, unbounded DB lookup.
+app.route("/", health.publicRoutes);
 app.use("*", authLoader);
 
 // Feature flags endpoint (public, no auth required — matches Go's FeatureFlagHandler)
 app.get("/api/feature-flags", handleGetFeatureFlags);
 
 // Mount all route modules
-app.route("/", health);
 app.route("/", auth);
 app.route("/", users);
 app.route("/", repos);
@@ -104,6 +106,7 @@ app.route("/", wiki);
 app.route("/", secrets);
 app.route("/", agents);
 app.route("/", notifications);
+app.route("/", health.adminRoutes);
 app.route("/", admin);
 app.route("/", oauth2);
 app.route("/", lfs);

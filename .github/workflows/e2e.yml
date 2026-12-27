@@ -80,11 +80,11 @@ jobs:
               echo "::error::JJHub exited before the CLI suite could start"
               exit 1
             fi
-            if curl --fail --silent --max-time 2 "$API_URL/health" > /dev/null; then
+            if status=$(curl --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "$API_URL/readyz") && [[ "$status" == 200 ]]; then
               bun run test:e2e
               exit 0
             fi
             sleep 1
           done
-          echo "::error::JJHub did not become healthy at $API_URL/health"
+          echo "::error::JJHub did not become ready at $API_URL/readyz"
           exit 1
