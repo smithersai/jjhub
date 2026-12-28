@@ -359,33 +359,37 @@ export class RepoService {
 
   // ---- Deploy keys ----
 
-  private async deployKeyRepo(actor: RepoActor | null, owner: string, repo: string) {
+  async getAdminRepo(
+    actor: RepoActor | null,
+    owner: string,
+    repo: string
+  ): Promise<Result<RepoRow, APIError>> {
     if (!actor) return Result.err(unauthorized("authentication required"));
     const repository = await this.resolveRepoByOwnerAndName(owner, repo);
-    if (Result.isError(repository)) return Result.err(repository.error);
-    const admin = await this.canAdminRepo(repository.value, actor.id);
-    if (Result.isError(admin)) return Result.err(admin.error);
-    if (!admin.value) return Result.err(forbidden("repository admin permission required"));
-    return Result.ok(repository.value.id);
+    if (Result.isError(repository)) return repository;
+    const access = await this.canAdminRepo(repository.value, actor.id);
+    if (Result.isError(access)) return Result.err(access.error);
+    if (!access.value) return Result.err(forbidden("repository admin permission required"));
+    return repository;
   }
 
   async listDeployKeys(
     actor: RepoActor | null, owner: string, repo: string
   ): Promise<Result<DeployKey[], APIError>> {
-    const repository = await this.deployKeyRepo(actor, owner, repo);
+    const repository = await this.getAdminRepo(actor, owner, repo);
     if (repository.isErr()) return Result.err(repository.error);
-    const rows = await listDeployKeysByRepo(this.sql, { repositoryId: repository.value });
+    const rows = await listDeployKeysByRepo(this.sql, { repositoryId: repository.value.id });
     return Result.ok(rows.map(deployKeyResponse));
   }
 
   async getDeployKey(
     actor: RepoActor | null, owner: string, repo: string, id: number
   ): Promise<Result<DeployKey, APIError>> {
-    const repository = await this.deployKeyRepo(actor, owner, repo);
+    const repository = await this.getAdminRepo(actor, owner, repo);
     if (repository.isErr()) return Result.err(repository.error);
     if (!Number.isSafeInteger(id) || id <= 0) return Result.err(badRequest("invalid deploy key id"));
     const key = await getDeployKeyByID(this.sql, { id: String(id) });
-    if (!key || key.repositoryId !== repository.value) {
+    if (!key || key.repositoryId !== repository.value.id) {
       return Result.err(notFound("deploy key not found"));
     }
     return Result.ok(deployKeyResponse(key));
@@ -395,7 +399,7 @@ export class RepoService {
     actor: RepoActor | null, owner: string, repo: string,
     input: { title: string; key: string; read_only?: boolean },
   ): Promise<Result<DeployKey, APIError>> {
-    const repository = await this.deployKeyRepo(actor, owner, repo);
+    const repository = await this.getAdminRepo(actor, owner, repo);
     if (repository.isErr()) return Result.err(repository.error);
     const title = typeof input?.title === "string" ? input.title.trim() : "";
     if (!title || typeof input?.key !== "string" || !input.key.trim()) {
@@ -416,7 +420,7 @@ export class RepoService {
 
     try {
       const row = await createDeployKey(this.sql, {
-        repositoryId: repository.value,
+        repositoryId: repository.value.id,
         title,
         keyFingerprint: parsed.fingerprint,
         publicKey: parsed.canonicalKey,

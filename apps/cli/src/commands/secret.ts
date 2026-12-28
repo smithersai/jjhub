@@ -43,6 +43,7 @@ export const secret = Cli.create("secret", {
       name: z.string().describe("Secret name"),
     }),
     options: z.object({
+      yes: z.boolean().optional().describe("Explicitly confirm deletion"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {

@@ -1,16 +1,16 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   getUser,
   type FieldError,
   badRequest,
   unauthorized,
-  forbidden,
   validationFailed,
   writeError,
   writeJSON,
   writeRouteError,
 } from "@jjhub/sdk";
 import { Result } from "better-result";
+import { requireTokenScope } from "../lib/token-scope";
 import { getServices } from "../services";
 
 // ---------------------------------------------------------------------------
@@ -31,8 +31,7 @@ const MAX_SECRET_VARIABLE_NAME_LEN = 255;
 const MAX_SECRET_VARIABLE_VALUE_SIZE = 64 * 1024; // 64 KiB
 
 function validateSecretVariableName(name: string, resource: string): FieldError | null {
-  const trimmed = name.trim();
-  if (!trimmed) {
+  if (typeof name !== "string" || !name.trim()) {
     return { resource, field: "name", code: "missing_field" };
   }
   if (name.length > MAX_SECRET_VARIABLE_NAME_LEN) {
@@ -45,28 +44,23 @@ function validateSecretVariableName(name: string, resource: string): FieldError 
 }
 
 function validateSecretVariableValue(value: string, resource: string): FieldError | null {
-  if (!value) {
+  if (typeof value !== "string" || !value) {
     return { resource, field: "value", code: "missing_field" };
   }
-  if (value.length > MAX_SECRET_VARIABLE_VALUE_SIZE) {
+  if (Buffer.byteLength(value) > MAX_SECRET_VARIABLE_VALUE_SIZE) {
     return { resource, field: "value", code: "invalid" };
   }
   return null;
 }
 
-/**
- * Resolve the repository ID by owner and repo name, verifying access.
- * The SecretService takes repositoryId directly, so we resolve it here.
- */
-async function resolveRepoId(actor: any, owner: string, repo: string): Promise<string> {
-  const result = await getServices().repo.getRepo(
-    actor ? { id: actor.id, username: actor.username, isAdmin: actor.isAdmin ?? false } : null,
-    owner,
-    repo,
-  );
-  if (Result.isError(result)) {
-    throw result.error;
-  }
+/** Workflow inputs are repository settings, including for public repositories. */
+async function resolveRepoId(c: Context, owner: string, repo: string): Promise<string> {
+  const actor = getUser(c);
+  if (!actor) throw unauthorized("authentication required");
+  const read = c.req.method === "GET" || c.req.method === "HEAD";
+  requireTokenScope(c, read ? "read:repository" : "write:repository");
+  const result = await getServices().repo.getAdminRepo(actor, owner, repo);
+  if (result.isErr()) throw result.error;
   return String(result.value.id);
 }
 
@@ -87,11 +81,10 @@ const app = new Hono();
 
 // GET /api/repos/:owner/:repo/secrets
 app.get("/api/repos/:owner/:repo/secrets", async (c) => {
-  const actor = getUser(c);
   const { owner, repo } = c.req.param();
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().listSecrets(repoId);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -117,7 +110,7 @@ app.post("/api/repos/:owner/:repo/secrets", async (c) => {
     return writeError(c, badRequest("invalid request body"));
   }
 
-  const nameErr = validateSecretVariableName(body.name, "Secret");
+  const nameErr = validateSecretVariableName(body?.name, "Secret");
   if (nameErr) {
     return writeError(c, validationFailed(nameErr));
   }
@@ -127,7 +120,7 @@ app.post("/api/repos/:owner/:repo/secrets", async (c) => {
   }
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().setSecret(repoId, body.name, body.value);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -156,7 +149,7 @@ app.delete("/api/repos/:owner/:repo/secrets/:name", async (c) => {
   }
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().deleteSecret(repoId, name);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -173,11 +166,10 @@ app.delete("/api/repos/:owner/:repo/secrets/:name", async (c) => {
 
 // GET /api/repos/:owner/:repo/variables
 app.get("/api/repos/:owner/:repo/variables", async (c) => {
-  const actor = getUser(c);
   const { owner, repo } = c.req.param();
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().listVariables(repoId);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -190,7 +182,6 @@ app.get("/api/repos/:owner/:repo/variables", async (c) => {
 
 // GET /api/repos/:owner/:repo/variables/:name
 app.get("/api/repos/:owner/:repo/variables/:name", async (c) => {
-  const actor = getUser(c);
   const { owner, repo, name } = c.req.param();
 
   const nameErr = validateSecretVariableName(name, "Variable");
@@ -199,7 +190,7 @@ app.get("/api/repos/:owner/:repo/variables/:name", async (c) => {
   }
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().getVariable(repoId, name);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -225,7 +216,7 @@ app.post("/api/repos/:owner/:repo/variables", async (c) => {
     return writeError(c, badRequest("invalid request body"));
   }
 
-  const nameErr = validateSecretVariableName(body.name, "Variable");
+  const nameErr = validateSecretVariableName(body?.name, "Variable");
   if (nameErr) {
     return writeError(c, validationFailed(nameErr));
   }
@@ -235,7 +226,7 @@ app.post("/api/repos/:owner/:repo/variables", async (c) => {
   }
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().setVariable(repoId, body.name, body.value);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
@@ -264,7 +255,7 @@ app.delete("/api/repos/:owner/:repo/variables/:name", async (c) => {
   }
 
   try {
-    const repoId = await resolveRepoId(actor, owner, repo);
+    const repoId = await resolveRepoId(c, owner, repo);
     const result = await secretService().deleteVariable(repoId, name);
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);

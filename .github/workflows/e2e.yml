@@ -118,7 +118,7 @@ jobs:
           API_URL: http://127.0.0.1:3000
         run: |
           set -euo pipefail
-          bun apps/server/src/index.ts &
+          JJHUB_SECRET_KEY="$(openssl rand -hex 32)" bun apps/server/src/index.ts &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in {1..30}; do

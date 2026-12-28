@@ -1158,6 +1158,14 @@ Search users
 
 ## jjhub secret
 
+Repository administrators can manage workflow inputs. Use a token with repository write access to make changes. The server requires a persistent `JJHUB_SECRET_KEY` for encrypted storage. Only generate a temporary key for a disposable test database. Supply values through standard input. Passing `--value` on the command line is rejected.
+
+```bash
+jjhub secret set BUILD_TOKEN --body-stdin -R alice/demo < /path/to/local/value
+jjhub secret list -R alice/demo
+jjhub secret delete BUILD_TOKEN --yes -R alice/demo
+```
+
 Manage secrets
 
 ### jjhub secret delete

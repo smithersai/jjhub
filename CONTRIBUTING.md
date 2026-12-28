@@ -189,6 +189,7 @@ Each SQL file under `db/queries` needs a matching server adapter. The generation
 The tests in `e2e/cli/` exercise the CLI against a running server. CI creates a fresh local PostgreSQL database named `jjhub`. To reproduce its setup, point psql and the server at the same **empty, disposable local database**. Run the following from the repository root before starting the server. Use the same shell for the tests and discard the database afterwards.
 
 ```bash
+export JJHUB_SECRET_KEY="$(openssl rand -hex 32)"
 for name in JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN; do
   value=$(openssl rand -hex 20) || exit 1
   export "$name=jjhub_$value"
