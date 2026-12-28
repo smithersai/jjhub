@@ -27,7 +27,7 @@ vi.mock("../../layouts/AppLayout", () => {
 import LinearIntegrationSetup from "./LinearIntegrationSetup";
 
 describe("LinearIntegrationSetup", () => {
-    let fetchMock: typeof fetch;
+    let fetchMock: ReturnType<typeof vi.fn>;
     let postBodies: Array<Record<string, unknown>>;
 
     beforeEach(() => {
@@ -105,7 +105,7 @@ describe("LinearIntegrationSetup", () => {
             }
 
             return new Response("Not Found", { status: 404 });
-        }) as typeof fetch;
+        });
 
         vi.stubGlobal("fetch", fetchMock);
     });

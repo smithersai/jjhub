@@ -1,4 +1,3 @@
-import React from "react";
 import { useInput } from "ink";
 import { Box, Text, Heading, Muted, Spinner, StatusBar, ErrorBox } from "../primitives";
 import { useSyncStatus, type SyncState } from "../hooks";

@@ -214,7 +214,8 @@
   "scripts": {
     "compile": "tsc -p ./",
     "watch": "tsc -watch -p ./",
-    "lint": "eslint src --ext ts",
+    "check": "tsc --noEmit -p ./",
+    "test": "bun test ./test",
     "package": "tsc -p ./ && vsce package --no-dependencies",
     "publish": "vsce publish"
   },

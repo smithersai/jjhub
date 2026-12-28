@@ -5,7 +5,6 @@ import {
   type APIError,
   badRequest,
   internal,
-  notFound,
 } from "../lib/errors";
 
 import {

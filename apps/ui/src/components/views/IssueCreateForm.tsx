@@ -1,7 +1,7 @@
 import { useParams } from "@solidjs/router";
 import { createSignal, onMount, For, Show } from "solid-js";
 import { FileText, Tag, PlusSquare } from "lucide-solid";
-import { getCurrentRepoContext, repoApiFetch } from "../../lib/repoContext";
+import { repoApiFetch } from "../../lib/repoContext";
 import { formatIssueLabelColor } from "./issueLabelColor";
 import "./IssueCreateForm.css";
 

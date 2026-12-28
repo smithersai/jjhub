@@ -3,7 +3,6 @@ import type { Context } from "hono";
 import {
   badRequest,
   unauthorized,
-  internal,
   getUser,
   writeJSON,
   writeRouteError,
@@ -20,38 +19,10 @@ interface User {
   username: string;
 }
 
-interface CreateLandingRequestInput {
-  title: string;
-  body: string;
-  target_bookmark: string;
-  source_bookmark: string;
-  change_ids: string[];
-}
 
-interface UpdateLandingRequestInput {
-  title?: string;
-  body?: string;
-  state?: string;
-  target_bookmark?: string;
-  source_bookmark?: string;
-  conflict_status?: string;
-}
 
-interface CreateLandingReviewInput {
-  type: string;
-  body: string;
-}
 
-interface DismissLandingReviewInput {
-  message: string;
-}
 
-interface CreateLandingCommentInput {
-  path: string;
-  line: number;
-  side: string;
-  body: string;
-}
 
 interface LandingRequestAuthor {
   id: number;
@@ -124,9 +95,6 @@ interface LandingDiffResponse {
   changes: FileDiff[];
 }
 
-interface LandingDiffOptions {
-  ignore_whitespace: boolean;
-}
 
 interface LandLandingRequestAccepted extends LandingRequestResponse {
   queue_position: number;
@@ -144,117 +112,6 @@ interface LandingRequestReview {
   updated_at: string;
 }
 
-// ---------------------------------------------------------------------------
-// Service interface — stubbed, DB calls will be wired later
-// ---------------------------------------------------------------------------
-
-interface LandingRouteService {
-  listLandingRequests(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    page: number,
-    perPage: number,
-    state: string,
-  ): Promise<{ items: LandingRequestResponse[]; total: number }>;
-
-  createLandingRequest(
-    actor: User,
-    owner: string,
-    repo: string,
-    req: CreateLandingRequestInput,
-  ): Promise<LandingRequestResponse>;
-
-  getLandingRequest(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-  ): Promise<LandingRequestResponse>;
-
-  updateLandingRequest(
-    actor: User,
-    owner: string,
-    repo: string,
-    number: number,
-    req: UpdateLandingRequestInput,
-  ): Promise<LandingRequestResponse>;
-
-  landLandingRequest(
-    actor: User,
-    owner: string,
-    repo: string,
-    number: number,
-    inline?: boolean,
-  ): Promise<LandLandingRequestAccepted>;
-
-  listLandingReviews(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: LandingReviewResponse[]; total: number }>;
-
-  createLandingReview(
-    actor: User,
-    owner: string,
-    repo: string,
-    number: number,
-    req: CreateLandingReviewInput,
-  ): Promise<LandingReviewResponse>;
-
-  dismissLandingReview(
-    actor: User,
-    owner: string,
-    repo: string,
-    number: number,
-    reviewID: number,
-    req: DismissLandingReviewInput,
-  ): Promise<LandingRequestReview>;
-
-  listLandingComments(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: LandingCommentResponse[]; total: number }>;
-
-  createLandingComment(
-    actor: User,
-    owner: string,
-    repo: string,
-    number: number,
-    req: CreateLandingCommentInput,
-  ): Promise<LandingCommentResponse>;
-
-  listLandingChanges(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: LandingRequestChange[]; total: number }>;
-
-  getLandingConflicts(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-  ): Promise<LandingConflictsResponse>;
-
-  getLandingDiff(
-    viewer: User | null,
-    owner: string,
-    repo: string,
-    number: number,
-    opts: LandingDiffOptions,
-  ): Promise<LandingDiffResponse>;
-}
 
 /** Lazily resolve the landing service from the registry on each request. */
 function service() {

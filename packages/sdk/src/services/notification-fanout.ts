@@ -3,7 +3,6 @@ import { Result } from "better-result";
 
 import {
   type APIError,
-  internal,
 } from "../lib/errors";
 
 import {

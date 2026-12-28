@@ -290,14 +290,12 @@ export default function TeamManagement() {
     const [successMessage, setSuccessMessage] = createSignal<string | null>(null);
 
     // Team data
-    const [teamInfo, setTeamInfo] = createSignal<TeamInfo | null>(null);
     const [members, setMembers] = createSignal<TeamMember[]>([]);
     const [repos, setRepos] = createSignal<TeamRepo[]>([]);
 
     // Edit form
     const [editDesc, setEditDesc] = createSignal("");
     const [editPerm, setEditPerm] = createSignal("read");
-    const [isEditing, setIsEditing] = createSignal(false);
 
     // Add member form
     const [newMemberUsername, setNewMemberUsername] = createSignal("");
@@ -323,7 +321,6 @@ export default function TeamManagement() {
 
             if (teamRes.ok) {
                 const info = (await teamRes.json()) as TeamInfo;
-                setTeamInfo(info);
                 setEditDesc(info.description || "");
                 setEditPerm(info.permission || "read");
             } else {
@@ -361,9 +358,6 @@ export default function TeamManagement() {
                 const body = await res.json().catch(() => null);
                 throw new Error((body as { message?: string })?.message ?? "Failed to update team");
             }
-            const updated = (await res.json()) as TeamInfo;
-            setTeamInfo(updated);
-            setIsEditing(false);
             showSuccess("Team updated successfully");
         } catch (err) {
             setErrorMessage(err instanceof Error ? err.message : String(err));

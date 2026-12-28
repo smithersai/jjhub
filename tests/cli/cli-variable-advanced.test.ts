@@ -72,11 +72,11 @@ test("variable get returns single variable", async () => {
   });
 });
 
-test("variable set sends PUT with name and value", async () => {
+test("variable set sends POST with name and value", async () => {
   await withSandbox("jjhub-var-adv-", async (sandbox) => {
     const server = createMockServer([
       {
-        method: "PUT",
+        method: "POST",
         path: "/api/repos/alice/demo/variables",
         assert({ bodyText }) {
           expectJsonBody(bodyText, {

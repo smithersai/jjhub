@@ -330,21 +330,16 @@ test("workflow list requires repo context", async () => {
   });
 });
 
-test("workflow run requires workflow id arg", async () => {
+test("workflow dispatch requires a workflow id before it reaches the server", async () => {
   await withSandbox("jjhub-commands-", async (sandbox) => {
-    const result = await runCli(["workflow", "run"], {
+    const result = await runCli(["workflow", "dispatch"], {
       cwd: sandbox.root,
       env: sandbox.env(),
     });
     const output = `${result.stdout}${result.stderr}`;
     expect(result.exitCode).not.toBe(0);
-    expect(output.includes("not yet implemented")).toBe(false);
-    expect(
-      output.includes("workflow_id") ||
-        output.includes("workflow") ||
-        output.includes("required") ||
-        output.includes("Usage"),
-    ).toBe(true);
+    expect(output).toContain("id");
+    expect(output).not.toContain("no token found");
   });
 });
 

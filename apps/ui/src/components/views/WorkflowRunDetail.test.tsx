@@ -23,7 +23,7 @@ const mocks = vi.hoisted(() => {
     return {
         navigateMock,
         repoApiFetchMock,
-        createAuthenticatedEventSourceMock: vi.fn(() => eventSource),
+        createAuthenticatedEventSourceMock: vi.fn((_url: string, _init?: { withCredentials?: boolean }) => eventSource),
         reset() {
             listeners.clear();
             navigateMock.mockReset();

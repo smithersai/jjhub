@@ -47,7 +47,6 @@ export default function OrgSettings() {
     const [successMessage, setSuccessMessage] = createSignal<string | null>(null);
 
     // Data states
-    const [orgInfo, setOrgInfo] = createSignal<OrgInfo | null>(null);
     const [members, setMembers] = createSignal<OrgMember[]>([]);
     const [teams, setTeams] = createSignal<OrgTeam[]>([]);
     const [repos, setRepos] = createSignal<OrgRepo[]>([]);
@@ -85,7 +84,6 @@ export default function OrgSettings() {
 
             if (orgRes.ok) {
                 const info = await orgRes.json() as OrgInfo;
-                setOrgInfo(info);
                 setEditDescription(info.description || "");
                 setEditVisibility(info.visibility || "public");
                 setEditLocation(info.location || "");

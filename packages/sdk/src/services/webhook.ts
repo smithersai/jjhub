@@ -1,9 +1,7 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import type { Sql } from "postgres";
-import { Result, TaggedError } from "better-result";
 
 import {
-  APIError,
   internal,
   notFound,
   badRequest,

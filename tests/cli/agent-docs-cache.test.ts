@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { refreshDocsCache } from "../src/agent/docs-cache";
+import { refreshDocsCache } from "../../apps/cli/src/agent/docs-cache";
 import { createMockServer, expectHeader, withSandbox } from "./helpers";
 
 test("refreshDocsCache caches docs and revalidates with conditional headers", async () => {

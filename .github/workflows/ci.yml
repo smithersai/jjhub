@@ -39,7 +39,7 @@ jobs:
       - name: Test repository tooling
         run: bun run test:tooling
 
-      - name: Check syntax, test selection and sqlc projections
+      - name: Check syntax, test selection, test reach and sqlc projections
         run: bun run lint
 
       - name: Reproduce server adapters from SQL
@@ -54,6 +54,12 @@ jobs:
 
       - name: Type check
         run: bun run check
+
+      - name: Test every workspace
+        run: bun run test
+
+      - name: Test the documented examples
+        run: node --test docs/tests/examples.test.mjs
 
       - name: Build UI and enforce frontend budgets
         working-directory: apps/ui
@@ -71,3 +77,6 @@ jobs:
           cd "$RUNNER_TEMP"
           "$GITHUB_WORKSPACE/bin/jjhub" --version | grep -E '^[0-9]+\.[0-9]+\.[0-9]+'
           "$GITHUB_WORKSPACE/bin/jjhub" daemon connect --help | grep -i 'url'
+          cp "$GITHUB_WORKSPACE/bin/jjhub" "$RUNNER_TEMP/jjhub"
+          cd "$GITHUB_WORKSPACE"
+          JJHUB_BIN="$RUNNER_TEMP/jjhub" bun test tests/cli/cli-daemon.test.ts

@@ -136,7 +136,6 @@ export default function RepoGraph() {
         owner: params.owner ?? "",
         repo: params.repo ?? "",
     });
-    const repoName = () => params.repo ?? "";
 
     const layout = createMemo(() => buildGraphLayout(changes()));
     const graphRows = createMemo(() => layout().rows);

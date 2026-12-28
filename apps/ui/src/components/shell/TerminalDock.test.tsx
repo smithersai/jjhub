@@ -72,7 +72,7 @@ describe("TerminalDock", () => {
     });
 
     it("does not call repo-scoped workspace APIs when opened outside a repository route", async () => {
-        const fetchMock = globalThis.fetch as ReturnType<typeof vi.fn>;
+        const fetchMock = vi.mocked(globalThis.fetch);
 
         render(() => <TerminalDock />);
 

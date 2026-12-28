@@ -71,8 +71,8 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Verify landing recovery and local database transactions
-        run: bun test tests/cli/cli-land*.test.ts packages/sdk/tests/pglite-adapter.test.ts
+      - name: Test the CLI against mock servers, a real jj and its own daemon
+        run: bun run test:cli
 
       - name: Type check server and SDK database clients
         run: bun run check:db

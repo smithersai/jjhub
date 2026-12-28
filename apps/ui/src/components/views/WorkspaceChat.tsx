@@ -2,9 +2,9 @@ import { useParams } from "@solidjs/router";
 import { createSignal, For, Show } from 'solid-js';
 import {
     TerminalSquare, Send, Paperclip, Wrench,
-    GitCommit, ChevronRight, Bot, Command
+    ChevronRight, Bot, Command
 } from 'lucide-solid';
-import { getCurrentRepoContext, repoApiFetch } from '../../lib/repoContext';
+import { repoApiFetch } from '../../lib/repoContext';
 import './WorkspaceChat.css';
 
 type Message = {

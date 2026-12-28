@@ -1,10 +1,7 @@
 import type { Sql } from "postgres";
-import { Result, TaggedError } from "better-result";
 
 import {
   APIError,
-  internal,
-  validationFailed,
 } from "../lib/errors";
 import type { AuthUser } from "../lib/context";
 
@@ -23,7 +20,6 @@ import {
 // Constants — match Go's search service constants
 // ---------------------------------------------------------------------------
 
-const searchDefaultPage = 1;
 const searchDefaultPerPage = 30;
 const searchMaxPerPage = 100;
 

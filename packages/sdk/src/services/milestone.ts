@@ -2,7 +2,6 @@ import { Result } from "better-result";
 import type { Sql } from "postgres";
 import type { AuthUser } from "../lib/context";
 import {
-  APIError,
   unauthorized,
   forbidden,
   notFound,

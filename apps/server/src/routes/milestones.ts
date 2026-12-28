@@ -1,7 +1,6 @@
 import { Hono } from "hono";
 import {
   badRequest,
-  internal,
   writeRouteError,
   writeJSON,
   getUser,

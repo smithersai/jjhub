@@ -2,7 +2,7 @@
 
 import { fireEvent, render, screen, waitFor } from "@solidjs/testing-library";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRoot, createSignal } from "solid-js";
+import { createSignal } from "solid-js";
 import { resetEditorState } from "../../lib/editorState";
 import { featureFlags } from "../../lib/featureFlags";
 import { clearPrefetchCache } from "../../lib/prefetchCache";

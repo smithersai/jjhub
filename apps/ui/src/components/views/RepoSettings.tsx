@@ -1,6 +1,6 @@
 import { createSignal, onMount, For, Show } from "solid-js";
 import { useNavigate, useParams } from "@solidjs/router";
-import { Settings, Tag, Target, Webhook, Plus, Trash2, Edit2, CheckCircle2, AlertTriangle, Send } from "lucide-solid";
+import { Settings, Tag, Target, Webhook, Plus, Trash2, CheckCircle2, Send } from "lucide-solid";
 import { withAuthHeaders } from "../../lib/repoContext";
 import "./RepoSettings.css";
 
@@ -51,7 +51,6 @@ export default function RepoSettings() {
     const [successMessage, setSuccessMessage] = createSignal<string | null>(null);
 
     // Data lists
-    const [repoInfo, setRepoInfo] = createSignal<RepoInfo | null>(null);
     const [labels, setLabels] = createSignal<Label[]>([]);
     const [milestones, setMilestones] = createSignal<Milestone[]>([]);
     const [webhooks, setWebhooks] = createSignal<WebhookData[]>([]);
@@ -89,7 +88,6 @@ export default function RepoSettings() {
 
             if (repoRes.ok) {
                 const info = await repoRes.json() as RepoInfo;
-                setRepoInfo(info);
                 setEditDesc(info.description || "");
                 setEditTopics(info.topics?.join(", ") || "");
                 setEditIsPrivate(info.private ?? !info.is_public);

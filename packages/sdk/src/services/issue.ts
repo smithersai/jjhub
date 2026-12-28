@@ -3,7 +3,6 @@ import { addReaction as dbAddReaction } from "../db/reactions_sql";
 import type { AuthUser } from "../lib/context";
 import { queueRepositoryEvent } from "./webhook";
 import {
-  APIError,
   unauthorized,
   forbidden,
   notFound,
@@ -42,12 +41,10 @@ import {
   type CreateIssueRow,
   type GetIssueByNumberRow,
   type GetIssueByCommentIDRow,
-  type ListIssueAssigneesRow,
   type CreateIssueCommentRow,
   type GetIssueCommentByIDRow,
   type UpdateIssueCommentRow,
   type ListIssueCommentsRow,
-  type ListIssueEventsByIssueRow,
 } from "../db/issues_sql";
 
 import {
@@ -55,7 +52,6 @@ import {
   addIssueLabels as dbAddIssueLabels,
   listLabelsForIssue as dbListLabelsForIssue,
   countLabelsForIssue as dbCountLabelsForIssue,
-  type ListLabelsForIssueRow,
 } from "../db/labels_sql";
 
 import {
@@ -82,7 +78,6 @@ import {
   listIssueDependencies as dbListIssueDependencies,
   listIssueDependents as dbListIssueDependents,
   deleteIssueDependency as dbDeleteIssueDependency,
-  deleteAllIssueDependencies as dbDeleteAllIssueDependencies,
   type ListIssueDependenciesRow,
   type ListIssueDependentsRow,
 } from "../db/issue_dependencies_sql";
@@ -606,7 +601,7 @@ export class IssueService {
   ): Promise<{ id: number; issueId: number; actorId: number | null; eventType: string; payload: unknown; createdAt: string }> {
     if (!actor) throw unauthorized("authentication required");
 
-    const { repository, issue } = await this.resolveWritableIssue(actor, owner, repo, number);
+    const { issue } = await this.resolveWritableIssue(actor, owner, repo, number);
 
     const row = await dbCreateIssueEvent(this.sql, {
       issueId: issue.id,

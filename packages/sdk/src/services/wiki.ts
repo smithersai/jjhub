@@ -1,8 +1,6 @@
 import type { Sql } from "postgres";
-import { Result, TaggedError } from "better-result";
 
 import {
-  type APIError,
   internal,
   notFound,
   badRequest,

@@ -1,7 +1,7 @@
 import { useParams, A } from "@solidjs/router";
 import { createResource, For, Show } from 'solid-js';
 import { Bot, Clock, PlayCircle } from 'lucide-solid';
-import { getCurrentRepoContext, apiFetch } from '../../lib/repoContext';
+import { apiFetch } from '../../lib/repoContext';
 
 type AgentSession = {
     id: string;

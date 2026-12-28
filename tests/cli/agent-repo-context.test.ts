@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import { realpathSync } from "node:fs";
-import { collectRepoContext } from "../src/agent/repo-context";
+import { collectRepoContext } from "../../apps/cli/src/agent/repo-context";
 import { initJjRepo, runJj, withSandbox, writeConfig } from "./helpers";
 
 async function withProcessEnv<T>(

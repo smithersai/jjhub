@@ -32,7 +32,7 @@ describe("Sidebar", () => {
             }
 
             return new Response("Not Found", { status: 404 });
-        }) as typeof fetch);
+        }));
     });
 
     afterEach(() => {

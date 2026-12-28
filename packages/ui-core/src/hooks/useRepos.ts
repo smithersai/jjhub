@@ -1,7 +1,7 @@
 import { resourceValue } from "./resourceValue";
 import { createResource } from "solid-js";
 import { apiFetch } from "../api/client";
-import type { UserRepoSummary, UserRepoListPage } from "../api/types";
+import type { UserRepoSummary } from "../api/types";
 
 export type UseReposResult = {
     repos: () => UserRepoSummary[] | undefined;

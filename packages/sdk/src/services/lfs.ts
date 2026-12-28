@@ -10,7 +10,6 @@
 import type { Sql } from "postgres";
 
 import {
-  type APIError,
   badRequest,
   internal,
   notFound,
@@ -21,7 +20,6 @@ import {
 
 import {
   type BlobStore,
-  BlobNotFoundError,
   DEFAULT_SIGNED_URL_EXPIRY_MS,
 } from "../lib/blob";
 

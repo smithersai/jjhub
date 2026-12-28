@@ -1,7 +1,7 @@
 import { useParams } from "@solidjs/router";
 import { createSignal, For, onMount, Show } from "solid-js";
 import { FileDiff, AlertTriangle, CheckCircle2 } from "lucide-solid";
-import { getCurrentRepoContext, repoApiFetch } from "../../lib/repoContext";
+import { repoApiFetch } from "../../lib/repoContext";
 
 type ChangeSummary = {
     change_id: string;

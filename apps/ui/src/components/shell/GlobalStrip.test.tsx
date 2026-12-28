@@ -22,7 +22,7 @@ describe("GlobalStrip", () => {
         mockedPathname = "/inbox";
         mockedSearch = "";
         vi.useFakeTimers();
-        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })) as typeof fetch);
+        vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
     });
 
     afterEach(() => {

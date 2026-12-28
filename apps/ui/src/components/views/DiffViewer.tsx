@@ -1,7 +1,7 @@
 import { DiffFile as GitDiffFile, DiffModeEnum, DiffView, type DiffHighlighter } from "@git-diff-view/solid";
 import { useStore } from "@nanostores/solid";
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
-import { Copy, FileCode, MessageSquare } from "lucide-solid";
+import { Copy, FileCode } from "lucide-solid";
 import { getDiffHighlighter } from "../../lib/diff-highlighter";
 import {
     $collapsedDiffFiles,
@@ -12,7 +12,6 @@ import {
     setCollapsedDiffFile,
     toggleDiffViewMode,
     type DiffViewMode,
-    type DiffWhitespaceMode,
 } from "../../stores/diff-preferences";
 import DiffFileTree, { type DiffTreeFile } from "./DiffFileTree";
 import DiffToolbar from "./DiffToolbar";

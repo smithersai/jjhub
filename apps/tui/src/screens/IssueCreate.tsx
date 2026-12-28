@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import { useState, useCallback } from "react";
 import { useInput } from "ink";
 import { Box, Text, Heading, Muted, Input, Spinner, StatusBar, ErrorBox } from "../primitives";
 import { theme } from "../utils";

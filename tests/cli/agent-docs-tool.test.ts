@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { buildDocsIndex } from "../src/agent/docs-index";
-import { createJjhubDocsTool } from "../src/agent/tools/jjhub-docs";
+import { buildDocsIndex } from "../../apps/cli/src/agent/docs-index";
+import { createJjhubDocsTool } from "../../apps/cli/src/agent/tools/jjhub-docs";
 
 const sampleDocs = `
 # JJHub Docs

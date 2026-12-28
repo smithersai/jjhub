@@ -1,4 +1,3 @@
-import React from "react";
 import { Box as InkBox, Text as InkText } from "ink";
 
 export interface EmptyStateProps {

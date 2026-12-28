@@ -4,17 +4,6 @@ import { MapPin, Mail, Building2, Book, Star, Activity, Users, Edit2, GitCommit,
 import { apiFetch, withAuthHeaders } from "../../lib/repoContext";
 import "./UserProfile.css";
 
-type UserInfo = {
-    id: number;
-    username: string;
-    display_name?: string;
-    email?: string;
-    location?: string;
-    blog?: string;
-    company?: string;
-    bio?: string;
-    avatar_url?: string;
-};
 
 type ProfileRepo = {
     id: number;
@@ -208,7 +197,7 @@ export default function UserProfile() {
     const [activity, { refetch: refetchActivity }] = createResource(username, fetchActivity);
     const [repos, { refetch: refetchRepos }] = createResource(username, fetchRepos);
     const [stars, { refetch: refetchStars }] = createResource(username, fetchStars);
-    const [members, { refetch: refetchMembers }] = createResource(username, fetchMembers);
+    const [members] = createResource(username, fetchMembers);
 
     const [activeTab, setActiveTab] = createSignal<"overview" | "repos" | "stars" | "members">("overview");
     const [isEditing, setIsEditing] = createSignal(false);

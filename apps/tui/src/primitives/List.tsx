@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import { useState } from "react";
 import { Box as InkBox, Text as InkText, useInput } from "ink";
 
 export interface ListItem {

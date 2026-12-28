@@ -9,14 +9,10 @@ test("webhook create reads secret from stdin", async () => {
         path: "/api/repos/owner/repo/hooks",
         assert({ bodyText }) {
           expectJsonBody(bodyText, {
-            type: "jjhub",
-            config: {
-              url: "https://example.com/webhook",
-              content_type: "json",
-              secret: "super_secret",
-            },
+            url: "https://example.com/webhook",
+            secret: "super_secret",
             events: ["push"],
-            active: true,
+            is_active: true,
           });
         },
         response: {
@@ -60,11 +56,8 @@ test("webhook update reads secret from stdin", async () => {
         method: "PATCH",
         path: "/api/repos/owner/repo/hooks/7",
         assert({ bodyText }) {
-          expectJsonBody(bodyText, {
-            config: {
-              secret: "rotated_secret",
-            },
-          });
+          // An update sends only what changes, so it cannot reset the URL or the events.
+          expect(JSON.parse(bodyText)).toEqual({ secret: "rotated_secret" });
         },
         response: {
           json: {

@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { Box as InkBox } from "ink";
-import { Box, Text, Input, StatusBar } from "../primitives";
+import { Text, Input, StatusBar } from "../primitives";
 import { theme } from "../utils";
 
 interface CommandDef {

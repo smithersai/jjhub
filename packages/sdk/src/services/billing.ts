@@ -4,7 +4,6 @@ import {
   internal,
   notFound,
   badRequest,
-  forbidden,
 } from "../lib/errors";
 
 import {
@@ -22,7 +21,6 @@ import {
   listBillingUsageCountersByOwnerAndPeriod,
   listBillingEntitlementsByAccount,
   type GetBillingAccountByOwnerRow,
-  type GetCreditBalanceRow,
   type InsertCreditLedgerEntryRow,
   type ListCreditLedgerByAccountRow,
   type IncrementUsageCounterRow,

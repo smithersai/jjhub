@@ -6,12 +6,12 @@
   "scripts": {
     "dev": "electrobun dev --watch",
     "build": "electrobun build",
-    "build:canary": "electrobun build --env=canary"
+    "build:canary": "electrobun build --env=canary",
+    "check": "tsc --noEmit",
+    "test": "bun test ./test"
   },
   "dependencies": {
     "@jjhub/server": "workspace:*",
-    "@jjhub/sdk": "workspace:*",
-    "@jjhub/ui-core": "workspace:*",
     "electrobun": "latest"
   }
 }

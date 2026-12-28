@@ -1,4 +1,3 @@
-import React from "react";
 import { useInput } from "ink";
 import { Box, Text, Heading, Label, Spinner, StatusBar, ErrorBox } from "../primitives";
 import { useRepoDetail } from "../hooks";

@@ -3,9 +3,7 @@ import { useParams } from "@solidjs/router";
 import { useStore } from "@nanostores/solid";
 import {
     CheckCircle2,
-    ChevronDown,
     Edit3,
-    FileCode,
     GitCommit,
     GitMerge,
     LoaderCircle,

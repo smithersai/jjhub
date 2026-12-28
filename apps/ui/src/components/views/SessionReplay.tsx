@@ -1,7 +1,7 @@
 import { useParams, A } from "@solidjs/router";
-import { createResource, For, Show, createSignal, onMount } from 'solid-js';
+import { createResource, For, Show, createSignal } from 'solid-js';
 import {
-    ChevronLeft, MessageSquare, Wrench, Hash, FileCode, Play, Pause,
+    ChevronLeft, MessageSquare, Wrench, Play, Pause,
     Sparkles, User, Clock
 } from 'lucide-solid';
 import { apiFetch } from '../../lib/repoContext';

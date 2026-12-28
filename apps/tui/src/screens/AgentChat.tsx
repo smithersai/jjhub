@@ -1,4 +1,4 @@
-import React, { useState, useCallback, useEffect } from "react";
+import { useState, useCallback, useEffect } from "react";
 import { useInput } from "ink";
 import { Box, Text, Heading, Input, Spinner, StatusBar, ScrollView, ErrorBox, EmptyState } from "../primitives";
 import { useAgentSession } from "../hooks";

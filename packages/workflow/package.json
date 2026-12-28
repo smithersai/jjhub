@@ -3,5 +3,22 @@
   "version": "0.0.1",
   "type": "module",
   "main": "src/index.ts",
-  "types": "src/index.ts"
+  "types": "src/index.ts",
+  "scripts": {
+    "check": "tsc --noEmit",
+    "test": "bun test ./src"
+  },
+  "peerDependencies": {
+    "react": "^19.2.4",
+    "smithers-orchestrator": ">=0.10.0 <0.13.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@types/diff": "^5.2.0",
+    "@types/node": "25.5.0",
+    "@types/react": "^19.2.0",
+    "react": "^19.2.4",
+    "smithers-orchestrator": "0.12.8",
+    "zod": "^4.3.6"
+  }
 }

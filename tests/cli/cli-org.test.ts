@@ -25,7 +25,7 @@ test("org create sends name and description", async () => {
         assert({ bodyText, request }) {
           expectHeader(request, "authorization", "token jjhub_testtoken");
           expectJsonBody(bodyText, {
-            username: "acme",
+            name: "acme",
             description: "Acme Corp",
             visibility: "public",
           });
@@ -196,14 +196,19 @@ test("org member list returns members", async () => {
   });
 });
 
-test("org member add sends POST request", async () => {
+test("org member add resolves the username and sends the user id", async () => {
   await withSandbox("jjhub-org-", async (sandbox) => {
     const server = createMockServer([
+      {
+        method: "GET",
+        path: "/api/users/charlie",
+        response: { json: { id: 3, username: "charlie" } },
+      },
       {
         method: "POST",
         path: "/api/orgs/acme/members",
         assert({ bodyText }) {
-          expectJsonBody(bodyText, { username: "charlie" });
+          expectJsonBody(bodyText, { user_id: 3, role: "member" });
         },
         response: { status: 201, json: { id: 3, login: "charlie", role: "member" } },
       },

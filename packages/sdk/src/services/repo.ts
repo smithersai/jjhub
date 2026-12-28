@@ -49,7 +49,6 @@ import {
   isRepoStarred,
   listRepoStargazers,
   countRepoStars,
-  countRepoWatchers,
 } from "../db/social_sql";
 import {
   getUserByLowerUsername,

@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build && node --experimental-vm-modules ../../bench/frontend.mjs",
     "preview": "vite preview",
+    "check": "tsc --noEmit",
     "test": "vitest run"
   },
   "dependencies": {

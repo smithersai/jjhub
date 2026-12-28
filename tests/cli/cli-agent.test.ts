@@ -108,7 +108,6 @@ test("agent sandbox summary uses workspace backend", async () => {
           cwd: sandbox.root,
           env: sandbox.env({
             JJHUB_AGENT_TEST_MODE: "summary",
-            JJHUB_TOKEN: "",
           }),
         },
       );
@@ -153,7 +152,7 @@ test("agent session list uses remote session API", async () => {
 
       const nested = await runCli(
         ["--json", "agent", "session", "list", "--repo", "alice/demo"],
-        { cwd: sandbox.root, env: sandbox.env({ JJHUB_TOKEN: "" }) },
+        { cwd: sandbox.root, env: sandbox.env() },
       );
       expect(nested.exitCode).toBe(0);
       const nestedParsed = JSON.parse(nested.stdout) as Array<{ id: string }>;
@@ -161,7 +160,7 @@ test("agent session list uses remote session API", async () => {
 
       const alias = await runCli(
         ["--json", "agent", "list", "--repo", "alice/demo"],
-        { cwd: sandbox.root, env: sandbox.env({ JJHUB_TOKEN: "" }) },
+        { cwd: sandbox.root, env: sandbox.env() },
       );
       expect(alias.exitCode).toBe(0);
       const aliasParsed = JSON.parse(alias.stdout) as Array<{ id: string }>;

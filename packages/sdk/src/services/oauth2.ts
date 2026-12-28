@@ -10,13 +10,11 @@
 import type { Sql } from "postgres";
 
 import {
-  type APIError,
   badRequest,
   internal,
   notFound,
   unauthorized,
   validationFailed,
-  type FieldError,
 } from "../lib/errors";
 
 import {
@@ -26,20 +24,14 @@ import {
   listOAuth2ApplicationsByOwner,
   updateOAuth2Application,
   deleteOAuth2ApplicationQuery,
-  type DeleteOAuth2ApplicationArgs,
   createOAuth2AuthorizationCode,
   consumeOAuth2AuthorizationCode,
   createOAuth2AccessToken,
-  getOAuth2AccessTokenByHash,
   deleteOAuth2AccessTokenByHashQuery,
-  type DeleteOAuth2AccessTokenByHashArgs,
-  deleteOAuth2AccessTokensByAppAndUser,
   createOAuth2RefreshToken,
   getOAuth2RefreshTokenByHash,
   consumeOAuth2RefreshToken,
   deleteOAuth2RefreshTokenByHashQuery,
-  type DeleteOAuth2RefreshTokenByHashArgs,
-  deleteOAuth2RefreshTokensByAppAndUser,
   type CreateOAuth2ApplicationRow,
 } from "../db/oauth2_sql";
 

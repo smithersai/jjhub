@@ -2,6 +2,7 @@ import { expect, test } from "bun:test";
 import {
   createMockServer,
   expectHeader,
+  expectJsonBody,
   runCli,
   withSandbox,
   writeConfig,
@@ -209,8 +210,9 @@ test("variable set with mock server", async () => {
   await withSandbox("jjhub-variable-", async (sandbox) => {
     const server = createMockServer([
       {
-        method: "PUT",
+        method: "POST",
         path: "/api/repos/owner/repo/variables",
+        assert: ({ bodyText }) => expectJsonBody(bodyText, { name: "MY_VAR", value: "test" }),
         response: { json: VARIABLE },
       },
     ]);
@@ -235,8 +237,9 @@ test("variable set json output", async () => {
   await withSandbox("jjhub-variable-", async (sandbox) => {
     const server = createMockServer([
       {
-        method: "PUT",
+        method: "POST",
         path: "/api/repos/owner/repo/variables",
+        assert: ({ bodyText }) => expectJsonBody(bodyText, { name: "SET_VAR", value: "set_val" }),
         response: {
           json: {
             name: "SET_VAR",
@@ -319,18 +322,9 @@ test("variable delete json output", async () => {
   });
 });
 
-test("variable set with whitespace name gets server error", async () => {
+test("variable set with whitespace name fails before it reaches the server", async () => {
   await withSandbox("jjhub-variable-", async (sandbox) => {
-    const server = createMockServer([
-      {
-        method: "PUT",
-        path: "/api/repos/owner/repo/variables",
-        response: {
-          status: 422,
-          json: { message: "name is required" },
-        },
-      },
-    ]);
+    const server = createMockServer([]);
 
     try {
       writeConfig(sandbox.cfgHome, `${server.url}/api`);
@@ -340,7 +334,7 @@ test("variable set with whitespace name gets server error", async () => {
       );
 
       expect(result.exitCode).not.toBe(0);
-      server.assertSatisfied();
+      expect(server.requests).toEqual([]);
     } finally {
       server.stop();
     }

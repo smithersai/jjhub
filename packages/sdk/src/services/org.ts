@@ -250,17 +250,6 @@ function mapRepoWithOwner(owner: string, row: {
   };
 }
 
-function mapRepo(row: {
-  id: string;
-  name: string;
-  lowerName: string;
-  description: string;
-  isPublic: boolean;
-  createdAt: Date;
-  updatedAt: Date;
-}): Repository {
-  return mapRepoWithOwner("", row);
-}
 
 // ---------------------------------------------------------------------------
 // OrgService -- matches Go OrgService 1:1

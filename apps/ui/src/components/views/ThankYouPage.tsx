@@ -1,4 +1,4 @@
-import { TerminalSquare, BookOpen, Send, Github, Twitter, MessageCircle, ArrowRight, Bot, Sparkles, Plus } from "lucide-solid";
+import { TerminalSquare, BookOpen, Send, Twitter, MessageCircle, ArrowRight, Bot, Sparkles, Plus } from "lucide-solid";
 import { A } from "@solidjs/router";
 import "./MarketingLandingPage.css"; // Reuse marketing styles for consistency
 

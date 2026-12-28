@@ -1,8 +1,8 @@
 import React, { useState, useMemo, useCallback } from "react";
 import { Box as InkBox, Text as InkText, useInput, useStdout } from "ink";
-import { Box, Text, Heading, Spinner, StatusBar, ErrorBox, EmptyState } from "../primitives";
-import { useDiff, type DiffFile, type DiffHunkLine, type DiffHunk } from "../hooks/useDiff";
-import { changeTypeColor, theme } from "../utils";
+import { Box, Heading, Spinner, StatusBar, ErrorBox, EmptyState } from "../primitives";
+import { useDiff, type DiffFile, type DiffHunkLine } from "../hooks/useDiff";
+import { changeTypeColor } from "../utils";
 
 export interface DiffViewerProps {
   owner: string;
@@ -30,14 +30,6 @@ type RenderedLine = {
   fileIndex?: number;
 };
 
-function changeTypeLabel(ct: string): string {
-  switch (ct) {
-    case "A": return "added";
-    case "D": return "deleted";
-    case "R": return "renamed";
-    default: return "modified";
-  }
-}
 
 // --- Build flat line list from parsed diff files ---
 
@@ -253,7 +245,7 @@ function computeFileOffsets(lines: Array<{ fileIndex?: number }>): number[] {
 
 // --- Main component ---
 
-export function DiffViewer({ owner, name, changeId, lrNumber, onNavigate }: DiffViewerProps) {
+export function DiffViewer({ owner, name, changeId, lrNumber }: DiffViewerProps) {
   const source = changeId
     ? ({ type: "change" as const, changeId })
     : ({ type: "landing" as const, lrNumber: parseInt(lrNumber ?? "0", 10) });
@@ -637,15 +629,7 @@ function renderSideBySide(lines: SideBySideLine[], halfWidth: number): React.Rea
             const leftLine = truncate(line.leftContent ?? "", contentWidth);
             const rightLine = truncate(line.rightContent ?? "", contentWidth);
 
-            const leftColor =
-              line.leftType === "del" ? "red"
-                : line.leftType === "empty" ? undefined
-                  : undefined;
 
-            const rightColor =
-              line.rightType === "add" ? "green"
-                : line.rightType === "empty" ? undefined
-                  : undefined;
 
             return (
               <InkBox key={line.key}>

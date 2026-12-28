@@ -11,6 +11,7 @@
     "noEmit": true,
     "isolatedModules": true,
     "strict": true,
+    "noUnusedLocals": true,
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "outDir": "dist"

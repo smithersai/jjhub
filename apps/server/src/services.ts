@@ -116,7 +116,7 @@ export function initServices(): void {
       username: process.env.JJHUB_WORKSPACE_USERNAME ?? "root",
       persistence: process.env.JJHUB_WORKSPACE_PERSISTENCE ?? "persistent",
     }),
-    preview: new PreviewService(db, sandbox, {
+    preview: new PreviewService(sandbox, {
       previewDomain: process.env.JJHUB_PREVIEW_DOMAIN ?? "",
       hostAddress: process.env.JJHUB_PREVIEW_HOST ?? "localhost",
     }),

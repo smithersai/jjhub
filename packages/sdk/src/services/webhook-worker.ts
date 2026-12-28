@@ -38,7 +38,6 @@ const RETRY_SCHEDULE_MS = [
   2 * 60 * 60 * 1000, // 2 hours
 ];
 
-const MAX_ATTEMPTS = 5;
 
 // ---------------------------------------------------------------------------
 // Types — match Go's webhook.Task, DeliveryRequest, DeliveryResult

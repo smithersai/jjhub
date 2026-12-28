@@ -520,9 +520,11 @@ test("workspace issue reports workspace diagnostics when Claude times out", asyn
           env: sandbox.env({
             ANTHROPIC_AUTH_TOKEN: "anthropic-test-token",
             JJHUB_FAKE_SSH_DIAGNOSTICS: "claude_processes:\n2428 2411 Sl+ ep_pol claude\n",
-            JJHUB_FAKE_SSH_HANG_CLAUDE_MS: "200",
+            // Long enough that only the CLI's own timeout can end it.
+            JJHUB_FAKE_SSH_HANG_CLAUDE_MS: "30000",
             JJHUB_FAKE_SSH_LOG_PATH: logPath,
-            JJHUB_WORKSPACE_CLAUDE_TIMEOUT_MS: "50",
+            // The fake must start and log its call before the CLI gives up on it.
+            JJHUB_WORKSPACE_CLAUDE_TIMEOUT_MS: "2000",
             JJHUB_WORKSPACE_SSH_POLL_INTERVAL_MS: "1",
             JJHUB_WORKSPACE_SSH_POLL_TIMEOUT_MS: "50",
           }),

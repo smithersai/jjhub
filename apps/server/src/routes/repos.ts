@@ -3,7 +3,6 @@ import {
   APIError,
   badRequest,
   unauthorized,
-  writeError,
   writeJSON,
   writeRouteError,
   getUser,

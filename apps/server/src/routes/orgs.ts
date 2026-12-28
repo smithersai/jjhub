@@ -3,7 +3,6 @@ import type { Context } from "hono";
 import {
   badRequest,
   unauthorized,
-  internal,
   getUser,
   writeJSON,
   writeRouteError,
@@ -20,17 +19,6 @@ interface User {
   username: string;
 }
 
-interface Organization {
-  id: number;
-  name: string;
-  lower_name: string;
-  description: string;
-  visibility: string;
-  website: string;
-  location: string;
-  created_at: string;
-  updated_at: string;
-}
 
 interface Repository {
   id: number;
@@ -80,162 +68,10 @@ interface ListOrgMembersRow {
   role: string;
 }
 
-/** Matches Go services.CreateOrgRequest. */
-interface CreateOrgRequest {
-  name: string;
-  description: string;
-  visibility: string;
-}
 
-/** Matches Go services.UpdateOrgRequest. */
-interface UpdateOrgRequest {
-  name: string;
-  description: string;
-  visibility: string;
-  website: string;
-  location: string;
-}
 
-/** Matches Go services.CreateTeamRequest. */
-interface CreateTeamRequest {
-  name: string;
-  description: string;
-  permission: string;
-}
 
-/** Matches Go services.UpdateTeamRequest. */
-interface UpdateTeamRequest {
-  name: string;
-  description: string;
-  permission: string;
-}
 
-// ---------------------------------------------------------------------------
-// Service interface — matches Go OrgRouteService
-// ---------------------------------------------------------------------------
-
-interface OrgRouteService {
-  getOrg(
-    viewer: User | null,
-    orgName: string,
-  ): Promise<Organization>;
-
-  createOrg(
-    actor: User,
-    req: CreateOrgRequest,
-  ): Promise<Organization>;
-
-  updateOrg(
-    actor: User,
-    orgName: string,
-    req: UpdateOrgRequest,
-  ): Promise<Organization>;
-
-  addOrgMember(
-    actor: User,
-    orgName: string,
-    targetUserID: number,
-    role: string,
-  ): Promise<void>;
-
-  removeOrgMember(
-    actor: User,
-    orgName: string,
-    username: string,
-  ): Promise<void>;
-
-  listOrgRepos(
-    viewer: User | null,
-    orgName: string,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: Repository[]; total: number }>;
-
-  listOrgMembers(
-    viewer: User | null,
-    orgName: string,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: ListOrgMembersRow[]; total: number }>;
-
-  listOrgTeams(
-    viewer: User | null,
-    orgName: string,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: Team[]; total: number }>;
-
-  createTeam(
-    actor: User,
-    orgName: string,
-    req: CreateTeamRequest,
-  ): Promise<Team>;
-
-  getTeam(
-    viewer: User | null,
-    orgName: string,
-    teamName: string,
-  ): Promise<Team>;
-
-  updateTeam(
-    actor: User,
-    orgName: string,
-    teamName: string,
-    req: UpdateTeamRequest,
-  ): Promise<Team>;
-
-  deleteTeam(
-    actor: User,
-    orgName: string,
-    teamName: string,
-  ): Promise<void>;
-
-  listTeamMembers(
-    viewer: User | null,
-    orgName: string,
-    teamName: string,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: User[]; total: number }>;
-
-  addTeamMember(
-    actor: User,
-    orgName: string,
-    teamName: string,
-    username: string,
-  ): Promise<void>;
-
-  removeTeamMember(
-    actor: User,
-    orgName: string,
-    teamName: string,
-    username: string,
-  ): Promise<void>;
-
-  listTeamRepos(
-    viewer: User | null,
-    orgName: string,
-    teamName: string,
-    page: number,
-    perPage: number,
-  ): Promise<{ items: Repository[]; total: number }>;
-
-  addTeamRepo(
-    actor: User,
-    orgName: string,
-    teamName: string,
-    owner: string,
-    repo: string,
-  ): Promise<void>;
-
-  removeTeamRepo(
-    actor: User,
-    orgName: string,
-    teamName: string,
-    owner: string,
-    repo: string,
-  ): Promise<void>;
-}
 
 /**
  * Unwrap a Result value, throwing the error if it is an error.

@@ -8,7 +8,7 @@ Thanks for your interest in contributing to JJHub. This guide covers everything 
 
 - [Bun](https://bun.sh/) 1.4.5 to match CI
 - [Docker](https://docs.docker.com/get-docker/) or [Podman](https://podman.io/) (for workspace containers)
-- PostgreSQL 16+ (or use the bundled PGlite for development)
+- PostgreSQL 16+, or the bundled PGLite: set `JJHUB_DB_MODE=pglite`, and the server creates its tables in `./data/db`
 - [sqlc](https://sqlc.dev/) 1.30.0 for database changes. Use the version that reproduces the checked-in TypeScript adapters.
 
 ### Setup
@@ -38,8 +38,10 @@ bun run dev            # Start server with hot reload
 bun run build:server   # Compile to single binary (dist/jjhub)
 bun run build:cli      # Build the CLI
 bun run test:tooling   # Exercise the repository checks without a database
+bun run test           # Run every workspace's own tests
+bun run test:cli       # Test the CLI, including a real local daemon (requires jj)
 bun run lint           # Parse TypeScript and check tests and sqlc adapters
-bun run check          # Run each declared workspace type check
+bun run check          # Type check every workspace
 bun run test:e2e       # Run CLI end-to-end tests
 bun run sqlc           # Regenerate TypeScript from SQL (requires sqlc)
 bun run check:sqlc     # Compare clean generation to the server adapters

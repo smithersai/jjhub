@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
-import { createJjhubIssueTool, resolveIssueTargetRepo } from "../src/agent/tools/jjhub-issue";
-import type { RepoContext } from "../src/agent/types";
+import { createJjhubIssueTool, resolveIssueTargetRepo } from "../../apps/cli/src/agent/tools/jjhub-issue";
+import type { RepoContext } from "../../apps/cli/src/agent/types";
 import { createMockServer, DEFAULT_TEST_TOKEN, withSandbox, writeConfig } from "./helpers";
 
 const baseContext: RepoContext = {

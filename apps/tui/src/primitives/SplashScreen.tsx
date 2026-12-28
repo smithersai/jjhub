@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { Box as InkBox, Text as InkText, useInput } from "ink";
 
 export interface SplashScreenProps {

@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import ts from "typescript";
+import { checkTestReach } from "./test-reach";
 
 const queryDir = "db/queries/";
 const adapterDir = "apps/server/src/db/";
@@ -61,7 +62,8 @@ export function lint(root: string): string[] {
   const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
     cwd: root, encoding: "utf8",
   }).split("\0").filter(Boolean);
-  const errors = checkProjections(files, file => readFileSync(resolve(root, file), "utf8"));
+  const read = (file: string) => readFileSync(resolve(root, file), "utf8");
+  const errors = [...checkProjections(files, read), ...checkTestReach(files, read)];
   const typescript = files.filter(file => /\.(?:[cm]?ts|tsx)$/.test(file));
   if (!typescript.length) errors.push("No TypeScript sources found");
   const program = ts.createProgram(typescript.map(file => resolve(root, file)), {
@@ -87,5 +89,5 @@ if (import.meta.main) {
   const errors = lint(resolve(import.meta.dir, ".."));
   for (const error of errors) console.error(error);
   if (errors.length) process.exitCode = 1;
-  else console.log("TypeScript syntax, test selection and sqlc query declarations passed");
+  else console.log("TypeScript syntax, test selection, test reach and sqlc query declarations passed");
 }

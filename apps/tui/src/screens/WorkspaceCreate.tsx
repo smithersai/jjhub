@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { useInput } from "ink";
 import { Box, Text, Heading, Muted, Spinner, StatusBar, ErrorBox, EmptyState } from "../primitives";
 import { repoApiFetch } from "@jjhub/ui-core";

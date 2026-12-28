@@ -40,7 +40,6 @@ import {
 
 let syncService: SyncService | null = null;
 let remoteUrl: string | null = null;
-let remoteToken: string | null = null;
 
 /** Server start time — set once on module load. */
 const startedAt = Date.now();
@@ -271,7 +270,6 @@ app.post("/api/daemon/connect", async (c) => {
   }
 
   remoteUrl = url;
-  remoteToken = token || null;
 
   // Create and start the sync service
   if (token) {
@@ -306,7 +304,6 @@ app.post("/api/daemon/disconnect", async (c) => {
 
   const wasConnected = !!remoteUrl;
   remoteUrl = null;
-  remoteToken = null;
 
   return writeJSON(c, 200, {
     disconnected: true,

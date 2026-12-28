@@ -1,10 +1,9 @@
 import { createResource, createSignal, For, Show, createMemo, createEffect } from "solid-js";
 import { useParams, A } from "@solidjs/router";
 import { 
-    Book, Star, Eye, GitFork, Copy, Check, 
-    FileText, Folder, Github, Terminal, 
-    Info, Activity, Clock, Shield, Globe, Lock
-} from "lucide-solid";
+    Star, Eye, GitFork, Copy, Check, 
+    FileText, Folder, Terminal, 
+    Info, Activity, Clock, Globe} from "lucide-solid";
 import MarkdownIt from 'markdown-it';
 import { apiFetch, repoApiFetch } from "../../lib/repoContext";
 import "./RepoOverview.css";

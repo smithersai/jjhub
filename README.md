@@ -46,6 +46,8 @@ bun install --frozen-lockfile
 bun run test:tooling
 bun run lint
 bun run check
+bun run test
+bun run test:cli
 
 # Run the server (hot reload)
 bun run dev

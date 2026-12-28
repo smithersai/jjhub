@@ -1,8 +1,8 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useInput, useStdout } from "ink";
-import { Box, Text, Heading, Muted, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
+import { Box, Text, Heading, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
 import { useRepos, useSyncStatus } from "../hooks";
-import { formatTimeAgo, theme } from "../utils";
+import { theme } from "../utils";
 
 export interface DashboardProps {
   onNavigate: (screen: string, params?: Record<string, string>) => void;

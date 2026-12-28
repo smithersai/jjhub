@@ -2,7 +2,6 @@ import { Result } from "better-result";
 import type { Sql } from "postgres";
 import type { AuthUser } from "../lib/context";
 import {
-  APIError,
   unauthorized,
   forbidden,
   notFound,
@@ -17,11 +16,9 @@ import {
   listLabelsByRepo as dbListLabelsByRepo,
   countLabelsByRepo as dbCountLabelsByRepo,
   getLabelByID as dbGetLabelByID,
-  getLabelByName as dbGetLabelByName,
   listLabelsByNames as dbListLabelsByNames,
   updateLabel as dbUpdateLabel,
   deleteLabel as dbDeleteLabel,
-  addIssueLabel as dbAddIssueLabel,
   addIssueLabels as dbAddIssueLabels,
   listLabelsForIssue as dbListLabelsForIssue,
   countLabelsForIssue as dbCountLabelsForIssue,

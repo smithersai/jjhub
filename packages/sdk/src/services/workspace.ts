@@ -5,7 +5,6 @@ import {
   notFound,
   internal,
   conflict,
-  badRequest,
 } from "../lib/errors";
 import type { ContainerSandboxClient, ContainerStatus } from "./container-sandbox";
 import {
@@ -49,7 +48,6 @@ import {
 
 const DEFAULT_SSH_HOST = "localhost";
 const DEFAULT_USERNAME = "root";
-const DEFAULT_IDLE_TIMEOUT_SECONDS = 1800;
 const DEFAULT_PERSISTENCE = "persistent";
 const STALE_AFTER_SECONDS = 300; // 5 minutes
 const SANDBOX_ACCESS_TOKEN_TTL_MS = 5 * 60 * 1000; // 5 minutes

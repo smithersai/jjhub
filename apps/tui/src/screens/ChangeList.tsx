@@ -1,5 +1,5 @@
-import React, { useMemo } from "react";
-import { Box, Text, Heading, List, Spinner, StatusBar, ErrorBox, type ListItem } from "../primitives";
+import { useMemo } from "react";
+import { Box, Heading, List, Spinner, StatusBar, ErrorBox, type ListItem } from "../primitives";
 import { useChanges } from "../hooks";
 import { formatTimeAgo, theme } from "../utils";
 

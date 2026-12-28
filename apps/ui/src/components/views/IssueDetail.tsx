@@ -13,6 +13,7 @@ import {
     issuesListResource,
     type IssueCommentResponse,
     type IssueDetailResponse,
+    type IssueLabel,
     type IssueSummary,
 } from "../../lib/navigationData";
 import { setCachedValue } from "../../lib/prefetchCache";
@@ -226,10 +227,10 @@ export default function IssueDetail() {
         }
 
         const body = await response.json();
-        const items = Array.isArray(body?.items) ? body.items : [];
+        const items: UserSearchApiResult[] = Array.isArray(body?.items) ? body.items : [];
         setAvailableAssignees(
             items
-                .map((item) => normalizeUserSearchResult(item as UserSearchApiResult))
+                .map(normalizeUserSearchResult)
                 .filter((item): item is UserSearchResult => item !== null),
         );
     };

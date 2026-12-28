@@ -7,7 +7,6 @@ import {
   writeJSON,
   writeRouteError,
   type SSEEvent,
-  formatSSEEvent,
   sseResponse,
   sseStreamWithInitial,
 } from "@jjhub/sdk";

@@ -1,6 +1,6 @@
-import React, { useState, useMemo } from "react";
+import { useState, useMemo } from "react";
 import { useInput } from "ink";
-import { Box, Text, Heading, Input, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
+import { Box, Heading, Input, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
 import { useSearch } from "../hooks";
 import { theme } from "../utils";
 

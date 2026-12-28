@@ -8,7 +8,6 @@ import { requestKeyboardAction, requestSearchFocus } from '../../lib/keyboard';
 import ShortcutBadge from '../keyboard/ShortcutBadge';
 import { filterPaletteItems } from './commandPaletteSearch';
 import {
-    COMMANDS as SHARED_COMMANDS,
     CATEGORY_COLORS,
     CATEGORY_LABELS,
     getAvailableCommands,

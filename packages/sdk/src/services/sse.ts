@@ -101,7 +101,6 @@ export class SSEManager {
   private sql: Sql;
   private channels: Map<string, Set<Subscriber>> = new Map();
   private unlistenFns: Map<string, () => Promise<void>> = new Map();
-  private started = false;
 
   constructor(sql: Sql) {
     this.sql = sql;
@@ -283,7 +282,6 @@ export class SSEManager {
    * Call this at server startup for forward compatibility.
    */
   async start(): Promise<void> {
-    this.started = true;
   }
 
   /**
@@ -291,10 +289,8 @@ export class SSEManager {
    * Call this during server shutdown.
    */
   async stop(): Promise<void> {
-    this.started = false;
-
     // Unlisten from all PG channels
-    for (const [channel, unlisten] of this.unlistenFns) {
+    for (const [, unlisten] of this.unlistenFns) {
       try {
         await unlisten();
       } catch {

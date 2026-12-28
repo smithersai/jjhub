@@ -66,7 +66,7 @@ export default function RepoCreateForm() {
     // Import form state
     const [importUrl, setImportUrl] = createSignal("");
     const [importRepoName, setImportRepoName] = createSignal("");
-    const [importIsPrivate, setImportIsPrivate] = createSignal(true);
+    const [importIsPrivate] = createSignal(true);
 
     // Fetch current user and orgs
     const [currentUser] = createResource(fetchCurrentUser);

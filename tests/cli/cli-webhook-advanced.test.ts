@@ -27,10 +27,10 @@ test("webhook create sends config and events", async () => {
         assert({ bodyText, request }) {
           expectHeader(request, "authorization", "token jjhub_testtoken");
           expectJsonBody(bodyText, {
-            type: "jjhub",
-            config: { url: "https://example.com/hook", content_type: "json" },
+            url: "https://example.com/hook",
+            secret: "",
             events: ["push"],
-            active: true,
+            is_active: true,
           });
         },
         response: { status: 201, json: WEBHOOK_RESPONSE },

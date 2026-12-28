@@ -1,5 +1,5 @@
 import React from "react";
-import { Box as InkBox, type BoxProps as InkBoxProps } from "ink";
+import { Box as InkBox } from "ink";
 
 export interface BoxProps {
   flexDirection?: "row" | "column";

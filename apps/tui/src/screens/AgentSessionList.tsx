@@ -1,8 +1,8 @@
 import React, { useMemo } from "react";
 import { useInput } from "ink";
-import { Box, Text, Heading, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
+import { Box, Heading, List, Spinner, StatusBar, ErrorBox, EmptyState, type ListItem } from "../primitives";
 import { useAgentSessions } from "../hooks";
-import { formatTimeAgo, statusColor, theme } from "../utils";
+import { formatTimeAgo, statusColor } from "../utils";
 
 export interface AgentSessionListProps {
   owner: string;

@@ -19,13 +19,10 @@
  *   6. Delete when LR is landed or closed
  */
 
-import type { Sql } from "postgres";
 import {
-  APIError,
   notFound,
   internal,
   conflict,
-  badRequest,
 } from "../lib/errors";
 import type { ContainerSandboxClient, PortMapping } from "./container-sandbox";
 
@@ -138,7 +135,6 @@ export class PreviewService {
   private hostAddress: string;
 
   constructor(
-    private readonly sql: Sql,
     private readonly sandbox: ContainerSandboxClient | null,
     options?: {
       /** Preview domain for cloud mode (e.g. "preview.jjhub.tech"). */

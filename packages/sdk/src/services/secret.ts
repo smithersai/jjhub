@@ -33,8 +33,8 @@ import {
  * Matches Go's crypto.DeriveKey.
  */
 function deriveKey(secret: string): ArrayBuffer {
-  const hash = createHash("sha256").update(secret).digest();
-  return hash.buffer.slice(hash.byteOffset, hash.byteOffset + hash.byteLength);
+  // Copy the digest: it can be a view into a larger, shared buffer.
+  return new Uint8Array(createHash("sha256").update(secret).digest()).buffer;
 }
 
 /**

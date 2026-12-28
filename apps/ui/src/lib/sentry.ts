@@ -339,7 +339,7 @@ function installFetchDiagnostics(): void {
 
     const originalFetch = window.fetch.bind(window);
 
-    window.fetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const reportingFetch = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
         const requestUrl = resolveRequestUrl(input);
         const requestMethod = resolveRequestMethod(input, init);
 
@@ -382,6 +382,8 @@ function installFetchDiagnostics(): void {
             throw error;
         }
     };
+    // Keep whatever else the platform or another wrapper hangs on fetch.
+    window.fetch = Object.assign(reportingFetch, window.fetch);
 
     fetchInstrumentationInstalled = true;
 }
