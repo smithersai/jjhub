@@ -12,7 +12,7 @@ INSERT INTO workspaces (
     status
 )
 VALUES ($1, $2, $3, $4, $5, $6, $7::text)
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
 
 export interface CreateWorkspaceArgs {
     repositoryId: string;
@@ -66,7 +66,7 @@ export async function createWorkspace(sql: Sql, args: CreateWorkspaceArgs): Prom
 }
 
 export const getWorkspaceQuery = `-- name: GetWorkspace :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
 WHERE id = $1`;
 
@@ -116,7 +116,7 @@ export async function getWorkspace(sql: Sql, args: GetWorkspaceArgs): Promise<Ge
 }
 
 export const getWorkspaceForUserRepoQuery = `-- name: GetWorkspaceForUserRepo :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
 WHERE id = $1
   AND repository_id = $2
@@ -170,7 +170,7 @@ export async function getWorkspaceForUserRepo(sql: Sql, args: GetWorkspaceForUse
 }
 
 export const listWorkspacesByRepoQuery = `-- name: ListWorkspacesByRepo :many
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
@@ -247,14 +247,14 @@ export async function countWorkspacesByRepo(sql: Sql, args: CountWorkspacesByRep
 }
 
 export const getActiveWorkspaceForUserRepoQuery = `-- name: GetActiveWorkspaceForUserRepo :one
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
   AND is_fork = FALSE
   AND (
     status IN ('running', 'suspended')
-    OR (status = 'starting' AND freestyle_vm_id <> '')
+    OR (status = 'starting' AND vm_id <> '')
   )
 LIMIT 1`;
 
@@ -314,7 +314,7 @@ SET status = $2::text,
     END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
 
 export interface UpdateWorkspaceStatusArgs {
     id: string;
@@ -364,7 +364,7 @@ export async function updateWorkspaceStatus(sql: Sql, args: UpdateWorkspaceStatu
 
 export const updateWorkspaceExecutionInfoQuery = `-- name: UpdateWorkspaceExecutionInfo :one
 UPDATE workspaces
-SET freestyle_vm_id = $2,
+SET vm_id = $2,
     status = $3::text,
     suspended_at = CASE
         WHEN $3::text = 'suspended' THEN NOW()
@@ -373,7 +373,7 @@ SET freestyle_vm_id = $2,
     END,
     updated_at = NOW()
 WHERE id = $1
-RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at`;
 
 export interface UpdateWorkspaceExecutionInfoArgs {
     id: string;
@@ -478,10 +478,10 @@ INSERT INTO workspace_snapshots (
     user_id,
     workspace_id,
     name,
-    freestyle_snapshot_id
+    snapshot_id
 )
 VALUES ($1, $2, $3, $4, $5)
-RETURNING id, repository_id, user_id, workspace_id, name, freestyle_snapshot_id, created_at, updated_at`;
+RETURNING id, repository_id, user_id, workspace_id, name, snapshot_id, created_at, updated_at`;
 
 export interface CreateWorkspaceSnapshotArgs {
     repositoryId: string;
@@ -521,7 +521,7 @@ export async function createWorkspaceSnapshot(sql: Sql, args: CreateWorkspaceSna
 }
 
 export const getWorkspaceSnapshotQuery = `-- name: GetWorkspaceSnapshot :one
-SELECT id, repository_id, user_id, workspace_id, name, freestyle_snapshot_id, created_at, updated_at
+SELECT id, repository_id, user_id, workspace_id, name, snapshot_id, created_at, updated_at
 FROM workspace_snapshots
 WHERE id = $1`;
 
@@ -559,7 +559,7 @@ export async function getWorkspaceSnapshot(sql: Sql, args: GetWorkspaceSnapshotA
 }
 
 export const getWorkspaceSnapshotForUserRepoQuery = `-- name: GetWorkspaceSnapshotForUserRepo :one
-SELECT id, repository_id, user_id, workspace_id, name, freestyle_snapshot_id, created_at, updated_at
+SELECT id, repository_id, user_id, workspace_id, name, snapshot_id, created_at, updated_at
 FROM workspace_snapshots
 WHERE id = $1
   AND repository_id = $2
@@ -601,7 +601,7 @@ export async function getWorkspaceSnapshotForUserRepo(sql: Sql, args: GetWorkspa
 }
 
 export const listWorkspaceSnapshotsByRepoQuery = `-- name: ListWorkspaceSnapshotsByRepo :many
-SELECT id, repository_id, user_id, workspace_id, name, freestyle_snapshot_id, created_at, updated_at
+SELECT id, repository_id, user_id, workspace_id, name, snapshot_id, created_at, updated_at
 FROM workspace_snapshots
 WHERE repository_id = $1
   AND user_id = $2
@@ -1126,7 +1126,7 @@ export async function countActiveSessionsForUser(sql: Sql, args: CountActiveSess
 }
 
 export const listIdleWorkspacesQuery = `-- name: ListIdleWorkspaces :many
-SELECT w.id, w.repository_id, w.user_id, w.name, w.is_fork, w.parent_workspace_id, w.source_snapshot_id, w.freestyle_vm_id, w.status, w.last_activity_at, w.idle_timeout_secs, w.suspended_at, w.created_at, w.updated_at
+SELECT w.id, w.repository_id, w.user_id, w.name, w.is_fork, w.parent_workspace_id, w.source_snapshot_id, w.vm_id, w.status, w.last_activity_at, w.idle_timeout_secs, w.suspended_at, w.created_at, w.updated_at
 FROM workspaces w
 WHERE w.status = 'running'
   AND NOW() > w.last_activity_at + make_interval(secs => w.idle_timeout_secs)`;
@@ -1168,10 +1168,10 @@ export async function listIdleWorkspaces(sql: Sql): Promise<ListIdleWorkspacesRo
 }
 
 export const listStalePendingWorkspacesQuery = `-- name: ListStalePendingWorkspaces :many
-SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, freestyle_vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
+SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
 WHERE status IN ('pending', 'starting')
-  AND freestyle_vm_id = ''
+  AND vm_id = ''
   AND updated_at < NOW() - make_interval(secs => $1::int)
 ORDER BY updated_at ASC`;
 

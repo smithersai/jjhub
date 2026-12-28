@@ -196,6 +196,13 @@ done
 psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql
 ```
 
+Check the SDK’s workspace and workflow SQL against this schema before running the CLI. PostgreSQL prepares each statement without executing the underlying reads or writes. Keep the SDK’s public result fields compatible when the underlying column names change.
+
+```bash
+set -o pipefail
+bun scripts/prepare-sdk-queries.ts | psql -X -q -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub
+```
+
 The fixture adds Alice (administrator and owner of `acme`), Bob (member with read scopes), and Charlie (nonmember with write scopes). It refuses a populated user or organization table. Wait for HTTP 200 from `/readyz` before starting the suite.
 
 The helper reads `API_URL` (default `http://localhost:3000`) and writes that target into a temporary CLI configuration for each command. It removes this configuration after the command returns. The offline tooling suite checks isolation without contacting a service.

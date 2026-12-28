@@ -690,9 +690,9 @@ export async function createWorkflowStep(sql: Sql, args: CreateWorkflowStepArgs)
 }
 
 export const createWorkflowTaskQuery = `-- name: CreateWorkflowTask :one
-INSERT INTO workflow_tasks (workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, freestyle_vm_id)
+INSERT INTO workflow_tasks (workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, vm_id)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-RETURNING id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, freestyle_vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at`;
+RETURNING id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at`;
 
 export interface CreateWorkflowTaskArgs {
     workflowRunId: string;
@@ -780,7 +780,7 @@ export async function getClaimableWorkflowTaskBacklog(sql: Sql): Promise<GetClai
 export const markWorkflowTaskFreestyleRunningQuery = `-- name: MarkWorkflowTaskFreestyleRunning :execrows
 UPDATE workflow_tasks
 SET status = 'running',
-    freestyle_vm_id = $1,
+    vm_id = $1,
     started_at = COALESCE(started_at, NOW()),
     updated_at = NOW()
 WHERE id = $2
@@ -809,7 +809,7 @@ SET status = 'assigned',
     updated_at = NOW()
 FROM claimed
 WHERE wt.id = claimed.id
-RETURNING wt.id, wt.workflow_run_id, wt.workflow_step_id, wt.repository_id, wt.status, wt.priority, wt.payload, wt.available_at, wt.attempt, wt.runner_id, wt.freestyle_vm_id, wt.assigned_at, wt.started_at, wt.finished_at, wt.last_error, wt.created_at, wt.updated_at`;
+RETURNING wt.id, wt.workflow_run_id, wt.workflow_step_id, wt.repository_id, wt.status, wt.priority, wt.payload, wt.available_at, wt.attempt, wt.runner_id, wt.vm_id, wt.assigned_at, wt.started_at, wt.finished_at, wt.last_error, wt.created_at, wt.updated_at`;
 
 export interface ClaimPendingTaskArgs {
     runnerId: string | null;
@@ -988,7 +988,7 @@ export async function markWorkflowTaskTerminalByID(sql: Sql, args: MarkWorkflowT
 }
 
 export const getWorkflowTaskByRunIDQuery = `-- name: GetWorkflowTaskByRunID :one
-SELECT id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, freestyle_vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at
+SELECT id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at
 FROM workflow_tasks
 WHERE workflow_run_id = $1
 ORDER BY id DESC
@@ -1178,7 +1178,7 @@ export async function notifyWorkflowRunEvent(sql: Sql, args: NotifyWorkflowRunEv
 }
 
 export const getWorkflowTaskQuery = `-- name: GetWorkflowTask :one
-SELECT id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, freestyle_vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at
+SELECT id, workflow_run_id, workflow_step_id, repository_id, status, priority, payload, available_at, attempt, runner_id, vm_id, assigned_at, started_at, finished_at, last_error, created_at, updated_at
 FROM workflow_tasks
 WHERE id = $1
   AND repository_id = $2`;

@@ -73,6 +73,13 @@ jobs:
         env:
           PGPASSWORD: jjhub
 
+      - name: Validate SDK workspace and workflow queries against the schema
+        run: |
+          set -euo pipefail
+          bun scripts/prepare-sdk-queries.ts | psql -X -q -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub
+        env:
+          PGPASSWORD: jjhub
+
       - name: Run CLI E2E tests against the local server
         env:
           API_URL: http://127.0.0.1:3000
