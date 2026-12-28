@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { createServer } from "node:net";
+import { connect, createServer } from "node:net";
 import { networkInterfaces } from "node:os";
 import { join } from "node:path";
 import {
@@ -30,13 +30,26 @@ async function get(url: string): Promise<number> {
   }
 }
 
-async function waitUntilReady(origin: string): Promise<void> {
+/** What an SSH server says first, or "" when nothing accepts the connection. */
+const sshBanner = (host: string, port: string) =>
+  new Promise<string>((resolve) => {
+    const socket = connect({ host, port: Number(port), timeout: 5_000 });
+    socket.once("data", (data) => resolve(data.toString()));
+    socket.once("data", () => socket.destroy());
+    socket.once("timeout", () => socket.destroy());
+    socket.once("error", () => {});
+    socket.once("close", () => resolve(""));
+  });
+
+async function waitUntil(what: string, ready: () => Promise<boolean>): Promise<void> {
   const deadline = Date.now() + 30_000;
-  while ((await get(`${origin}/readyz`)) !== 200) {
-    if (Date.now() >= deadline) throw new Error(`nothing became ready on ${origin}`);
+  while (!(await ready())) {
+    if (Date.now() >= deadline) throw new Error(`${what} never became ready`);
     await Bun.sleep(100);
   }
 }
+
+const waitUntilReady = (origin: string) => waitUntil(origin, async () => (await get(`${origin}/readyz`)) === 200);
 
 const environment = async (sandbox: Sandbox) =>
   sandbox.env({ XDG_STATE_HOME: join(sandbox.root, "state"), JJHUB_SSH_PORT: await freePort() });
@@ -75,13 +88,16 @@ test("a started daemon serves its own database on loopback, answers the daemon c
       // 404 needs a query against the users table. Without a schema it is 500.
       expect(await get(`${origin}/api/users/nobody`)).toBe(404);
 
+      // SSH starts after HTTP, because its first start makes the host key.
+      const sshPort = options.env.JJHUB_SSH_PORT!;
+      await waitUntil("SSH", async () => (await sshBanner("127.0.0.1", sshPort)).startsWith("SSH-2.0-"));
+
       const outside = Object.values(networkInterfaces()).flat()
         .filter((address) => address?.family === "IPv4" && !address.internal);
       for (const address of outside) {
         expect(await get(`http://${address!.address}:${port}/readyz`)).toBe(0);
+        expect(await sshBanner(address!.address, sshPort)).toBe("");
       }
-      const log = await Bun.file(join(sandbox.root, "state", "jjhub", "daemon.log")).text();
-      expect(log).toContain(`SSH server listening on 127.0.0.1:${options.env.JJHUB_SSH_PORT}`);
 
       expect((await daemon("status")).stdout).toContain(`Port: ${port}`);
       expect((await daemon("connect", other.url.origin)).stdout).toContain(`Connected to ${other.url.origin}`);
