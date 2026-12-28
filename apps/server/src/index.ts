@@ -26,6 +26,7 @@ import orgs from "./routes/orgs";
 import labels from "./routes/labels";
 import milestones from "./routes/milestones";
 import releases from "./routes/releases";
+import { createReleaseBlobRoutes } from "./routes/release-blobs";
 import webhooks from "./routes/webhooks";
 import search from "./routes/search";
 import wiki from "./routes/wiki";
@@ -76,9 +77,11 @@ const health = createHealthRoutes(db, requireAdmin);
 // 5. Content-Type enforcement (application/json for mutations)
 // 6. Auth loader (populates user context if credentials present)
 app.use("*", requestId);
-app.use("*", logger());
+app.use("*", logger((line) => console.log(line.replace(/([?&]token=)[^&\s]+/gi, "$1[redacted]"))));
 app.use("*", cors());
 app.use("*", rateLimit(120));
+// Signed release transfers accept binary data and authenticate the URL itself.
+app.route("/", createReleaseBlobRoutes(getBlobStore(), getServices().release));
 app.use("*", jsonContentType);
 // Don't let an incidental cookie or token trigger a second, unbounded DB lookup.
 app.route("/", health.publicRoutes);

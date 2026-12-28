@@ -957,6 +957,23 @@ View organization details
 |------|------|----------|-------------|
 | `name` | `string` | yes | Organization name |
 
+## jjhub release
+
+Create a release in a repository where you have write access, upload a file, and check that the asset appears as `ready`.
+
+```bash
+jjhub release create v1.0.0 --title "First release" --notes "Initial build" -R alice/demo
+jjhub release upload v1.0.0 ./build.zip -R alice/demo
+jjhub release view v1.0.0 -R alice/demo --format json
+jjhub release list -R alice/demo
+```
+
+`--title` and `--notes` are aliases for `--name` and `--body`. Use one spelling per field or supply identical values. Add `--draft` to keep a release unpublished, `--prerelease` to mark a preview, or `--target` to select a bookmark or commit. Use `release list --drafts` to include drafts you can access.
+
+`release upload` accepts a release ID or tag. It uses the file name and infers its content type unless you set `--name` or `--content-type`. Each asset needs a unique name within its release. To remove the example release and its assets, run `jjhub release delete v1.0.0 -R alice/demo`.
+
+Community Edition returns short-lived upload and download URLs relative to the API origin. Keep these URLs private. The server generates a signing key at startup unless you configure `JJHUB_BLOB_SIGNING_SECRET`. Set the same private value on servers sharing blob storage to keep unexpired URLs working across restarts and instances.
+
 ## jjhub repo
 
 Manage repositories

@@ -24,9 +24,9 @@ SELECT
     format(
         'repos/%s/releases/%s/assets/%s/%s',
         sqlc.arg(repository_id)::text,
-        sqlc.arg(release_id)::text,
+        sqlc.arg(release_id)::bigint,
         next_asset.id::text,
-        sqlc.arg(name)
+        sqlc.arg(name)::varchar
     ),
     sqlc.arg(content_type)
 FROM next_asset

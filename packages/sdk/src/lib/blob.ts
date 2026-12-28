@@ -5,13 +5,12 @@
  * (default: ./data/blobs/). Implements the same interface as Go's blob.Store:
  *   put, get, delete, exists, signedUploadURL, signedDownloadURL, stat
  *
- * "Signed URLs" in local mode are just file:// paths with an HMAC token
- * to keep the interface consistent. The server itself handles the actual
- * upload/download via these local paths.
+ * Signed URLs are relative HTTP paths. Each signature authorizes one
+ * operation on one object until the URL expires.
  */
 
-import { createHmac, randomBytes } from "node:crypto";
-import { mkdir, writeFile, readFile, unlink, stat, access } from "node:fs/promises";
+import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { mkdir, writeFile, readFile, link, unlink, stat, access } from "node:fs/promises";
 import { join, dirname } from "node:path";
 
 // ---------------------------------------------------------------------------
@@ -69,9 +68,9 @@ export class LocalBlobStore implements BlobStore {
       baseDir ??
       join(process.env.JJHUB_DATA_DIR ?? "./data", "blobs");
     this.signingSecret =
-      signingSecret ??
-      process.env.JJHUB_BLOB_SIGNING_SECRET ??
-      "jjhub-local-dev-secret";
+      signingSecret ||
+      process.env.JJHUB_BLOB_SIGNING_SECRET ||
+      randomBytes(32).toString("hex");
   }
 
   private resolvePath(key: string): string {
@@ -84,6 +83,26 @@ export class LocalBlobStore implements BlobStore {
     const filePath = this.resolvePath(key);
     await mkdir(dirname(filePath), { recursive: true });
     await writeFile(filePath, data);
+  }
+
+  /** Publish complete uploads atomically. Reusing a URL cannot overwrite a file. */
+  async putOnce(key: string, chunks: AsyncIterable<Uint8Array>): Promise<void> {
+    const path = this.resolvePath(key);
+    const dir = dirname(path);
+    await mkdir(dir, { recursive: true });
+    const temp = join(dir, `.upload-${randomBytes(16).toString("hex")}`);
+    try {
+      await writeFile(temp, chunks, { flag: "wx" });
+      await link(temp, path);
+    } finally {
+      await unlink(temp).catch((err) => {
+        if (err.code !== "ENOENT") throw err;
+      });
+    }
+  }
+
+  file(key: string): Blob {
+    return Bun.file(this.resolvePath(key));
   }
 
   async get(key: string): Promise<Buffer> {
@@ -134,19 +153,21 @@ export class LocalBlobStore implements BlobStore {
   }
 
   generateUploadURL(key: string, _contentType: string, expiryMs: number): string {
-    const expiresAt = Date.now() + expiryMs;
-    const token = this.signToken(key, expiresAt);
-    return `/api/blobs/upload/${encodeURIComponent(key)}?token=${token}&expires=${expiresAt}`;
+    return this.signedURL("upload", key, expiryMs);
   }
 
   generateDownloadURL(key: string, expiryMs: number): string {
-    const expiresAt = Date.now() + expiryMs;
-    const token = this.signToken(key, expiresAt);
-    return `/api/blobs/download/${encodeURIComponent(key)}?token=${token}&expires=${expiresAt}`;
+    return this.signedURL("download", key, expiryMs);
   }
 
-  private signToken(key: string, expiresAt: number): string {
-    const payload = `${key}:${expiresAt}`;
+  private signedURL(operation: "upload" | "download", key: string, expiryMs: number): string {
+    const expiresAt = Date.now() + expiryMs;
+    const token = this.signToken(operation, key, expiresAt);
+    return `/api/blobs/${operation}/${encodeURIComponent(key)}?token=${token}&expires=${expiresAt}`;
+  }
+
+  private signToken(operation: "upload" | "download", key: string, expiresAt: number): string {
+    const payload = `${operation}:${key}:${expiresAt}`;
     return createHmac("sha256", this.signingSecret)
       .update(payload)
       .digest("hex");
@@ -156,10 +177,10 @@ export class LocalBlobStore implements BlobStore {
    * Verify a signed token for upload/download URLs.
    * Returns true if the token is valid and not expired.
    */
-  verifyToken(key: string, token: string, expiresAt: number): boolean {
-    if (Date.now() > expiresAt) return false;
-    const expected = this.signToken(key, expiresAt);
-    return token === expected;
+  verifyToken(operation: "upload" | "download", key: string, token: string, expiresAt: number): boolean {
+    if (!Number.isSafeInteger(expiresAt) || Date.now() >= expiresAt || !/^[a-f0-9]{64}$/.test(token)) return false;
+    const expected = this.signToken(operation, key, expiresAt);
+    return timingSafeEqual(Buffer.from(token), Buffer.from(expected));
   }
 }
 

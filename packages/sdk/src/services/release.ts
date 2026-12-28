@@ -842,7 +842,7 @@ export class ReleaseService {
     );
 
     const name = validateReleaseAssetName(input.name);
-    if (input.size < 0 || input.size > MAX_RELEASE_ASSET_UPLOAD_SIZE_BYTES) {
+    if (!Number.isSafeInteger(input.size) || input.size < 0 || input.size > MAX_RELEASE_ASSET_UPLOAD_SIZE_BYTES) {
       throw validationFailed({
         resource: "ReleaseAsset",
         field: "size",
@@ -888,6 +888,20 @@ export class ReleaseService {
       if (err instanceof APIError) throw err;
       throw internal("failed to create release asset");
     }
+  }
+
+  /** Resolve a signed local transfer against the original asset reservation. */
+  async getLocalAssetSize(key: string, status: "pending" | "ready"): Promise<number> {
+    const match = /^repos\/\d+\/releases\/(\d+)\/assets\/(\d+)\/[^/]+$/.exec(key);
+    if (!match) throw notFound("release asset not found");
+    const asset = await getReleaseAssetByID(this.sql, {
+      releaseId: match[1]!,
+      id: match[2]!,
+    });
+    if (!asset || asset.gcsKey !== key || asset.status !== status) {
+      throw notFound("release asset not found");
+    }
+    return Number(asset.size);
   }
 
   // -----------------------------------------------------------------------

@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { cli, jsonParse, uniqueName, OWNER } from "./helpers";
+import { API_URL, cli, jsonParse, uniqueName, OWNER } from "./helpers";
 
 describe("CLI: Releases", () => {
   const repoName = uniqueName("cli-releases");
@@ -75,6 +75,9 @@ describe("CLI: Releases", () => {
       expect(downloadBody.asset.id).toBe(uploadBody.id);
       expect(downloadBody.asset.download_count).toBe(1);
       expect(downloadBody.download_url.length).toBeGreaterThan(0);
+      const contents = await fetch(new URL(downloadBody.download_url, API_URL));
+      expect(contents.status).toBe(200);
+      expect(await contents.text()).toBe("release asset contents\n");
 
       const releaseResult = await cli(
         ["release", "view", String(releaseId)],
@@ -125,5 +128,24 @@ describe("CLI: Releases", () => {
     expect(body.name).toBe("Draft Release");
     expect(body.draft).toBe(true);
     expect(body.prerelease).toBe(true);
+  });
+
+  test("jjhub release create preserves --name and --body", async () => {
+    const result = await cli(
+      ["release", "create", "v1.0.1", "--name", "Patch", "--body", "Patch notes"],
+      { repo: repoSlug, json: true },
+    );
+    expect(jsonParse(result)).toMatchObject({ name: "Patch", body: "Patch notes" });
+  });
+
+  test("jjhub release create rejects conflicting aliases", async () => {
+    for (const [alias, original] of [["--title", "--name"], ["--notes", "--body"]] as const) {
+      const result = await cli(
+        ["release", "create", "v1.0.2", alias, "one", original, "two"],
+        { repo: repoSlug, json: true },
+      );
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain(`${alias} conflicts with ${original}`);
+    }
   });
 });

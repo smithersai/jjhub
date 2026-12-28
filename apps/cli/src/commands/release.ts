@@ -1,6 +1,7 @@
 import { basename } from "node:path";
-import { readFile, stat } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { Cli, z } from "incur";
+import { resolveAuthTarget } from "../auth-state.js";
 import { ApiError, api, resolveRepoRef } from "../client.js";
 
 type ReleaseAuthor = {
@@ -101,18 +102,27 @@ export const release = Cli.create("release", {
     }),
     options: z.object({
       name: z.string().optional().describe("Release title"),
-      body: z.string().default("").describe("Release notes/body"),
+      title: z.string().optional().describe("Alias for --name"),
+      body: z.string().optional().describe("Release notes/body"),
+      notes: z.string().optional().describe("Alias for --body"),
       target: z.string().optional().describe("Target commitish or bookmark"),
       draft: z.boolean().default(false).describe("Create the release as a draft"),
       prerelease: z.boolean().default(false).describe("Mark the release as a prerelease"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      const { name, title, body, notes } = c.options;
+      if (name !== undefined && title !== undefined && name !== title) {
+        throw new Error("--title conflicts with --name");
+      }
+      if (body !== undefined && notes !== undefined && body !== notes) {
+        throw new Error("--notes conflicts with --body");
+      }
       const { owner, repo } = resolveRepoRef(c.options.repo);
       return api<ReleaseRecord>("POST", `/api/repos/${owner}/${repo}/releases`, {
         tag_name: c.args.tag,
-        name: c.options.name,
-        body: c.options.body,
+        name: name ?? title,
+        body: body ?? notes ?? "",
         target_commitish: c.options.target,
         draft: c.options.draft,
         prerelease: c.options.prerelease,
@@ -207,13 +217,13 @@ export const release = Cli.create("release", {
         },
       );
 
-      const body = await readFile(c.args.file);
-      const uploadResponse = await fetch(upload.upload_url, {
+      const uploadURL = new URL(upload.upload_url, resolveAuthTarget().apiUrl);
+      const uploadResponse = await fetch(uploadURL, {
         method: "PUT",
         headers: {
           "Content-Type": contentType,
         },
-        body,
+        body: Bun.file(c.args.file),
       });
       if (!uploadResponse.ok) {
         throw new Error(`asset upload failed (${uploadResponse.status} ${uploadResponse.statusText})`);

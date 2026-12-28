@@ -26,9 +26,9 @@ SELECT
     format(
         'repos/%s/releases/%s/assets/%s/%s',
         $5::text,
-        $1::text,
+        $1::bigint,
         next_asset.id::text,
-        $3
+        $3::varchar
     ),
     $6
 FROM next_asset
