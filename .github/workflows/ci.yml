@@ -45,6 +45,10 @@ jobs:
       - name: Type check
         run: bun run check
 
+      - name: Build UI and enforce frontend budgets
+        working-directory: apps/ui
+        run: bun run build
+
       - name: Build server
         run: bun run build:server
 

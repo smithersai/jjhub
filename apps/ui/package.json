@@ -4,7 +4,7 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && node --experimental-vm-modules ../../bench/frontend.mjs",
     "preview": "vite preview",
     "test": "vitest run"
   },
