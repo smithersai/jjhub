@@ -39,23 +39,54 @@ describe("CLI: Issue Full Lifecycle", () => {
 
   test("assign issue to user", async () => {
     const result = await cli(
-      ["issue", "edit", String(issueNumber), "--add-assignee", OWNER],
+      ["issue", "edit", String(issueNumber), "--assignee", OWNER],
       { repo: repoSlug, json: true },
     );
 
-    const body = jsonParse<{ number: number; assignees: Array<{ username: string }> }>(result);
+    const body = jsonParse<{ number: number; assignees: Array<{ login: string }> }>(result);
     expect(body.number).toBe(issueNumber);
-    expect(body.assignees.some((a) => a.username === OWNER)).toBe(true);
+    expect(body.assignees.some((a) => a.login === OWNER)).toBe(true);
   });
 
   test("add label to issue", async () => {
     const result = await cli(
-      ["issue", "edit", String(issueNumber), "--add-label", "priority-high"],
+      ["issue", "edit", String(issueNumber), "--label", "priority-high"],
       { repo: repoSlug, json: true },
     );
 
     const body = jsonParse<{ number: number; labels: Array<{ name: string }> }>(result);
     expect(body.labels.some((l) => l.name === "priority-high")).toBe(true);
+  });
+
+  test("a rejected edit preserves title, labels and assignees", async () => {
+    const issue = String(issueNumber);
+    const options = { repo: repoSlug, json: true };
+    const rejected = await cli(
+      ["issue", "edit", issue, "--title", "uncommitted", "--assignee", "bob", "--label", "missing-label"],
+      options,
+    );
+    expect(rejected.exitCode).not.toBe(0);
+    expect(rejected.stdout + rejected.stderr).toContain("validation failed");
+    const current = jsonParse<{
+      title: string;
+      labels: Array<{ name: string }>;
+      assignees: Array<{ login: string }>;
+    }>(await cli(["issue", "view", issue], options));
+    expect(current.title).toBe("Lifecycle test issue");
+    expect(current.labels.map(label => label.name)).toEqual(["priority-high"]);
+    expect(current.assignees.map(user => user.login)).toEqual([OWNER]);
+  });
+
+  test("a rejected create leaves no issue behind", async () => {
+    const options = { repo: repoSlug, json: true };
+    const rejected = await cli(
+      ["issue", "create", "--title", "should roll back", "--assignee", "missing-user-for-rollback"],
+      options,
+    );
+    expect(rejected.exitCode).not.toBe(0);
+    expect(rejected.stdout + rejected.stderr).toContain("validation failed");
+    const issues = jsonParse<Array<{ number: number }>>(await cli(["issue", "list"], options));
+    expect(issues.map(issue => issue.number)).toEqual([issueNumber]);
   });
 
   test("add multiple comments to issue", async () => {
@@ -106,11 +137,11 @@ describe("CLI: Issue Full Lifecycle", () => {
       title: string;
       state: string;
       labels: Array<{ name: string }>;
-      assignees: Array<{ username: string }>;
+      assignees: Array<{ login: string }>;
     }>(result);
     expect(body.number).toBe(issueNumber);
     expect(body.state).toBe("open");
     expect(body.labels.some((l) => l.name === "priority-high")).toBe(true);
-    expect(body.assignees.some((a) => a.username === OWNER)).toBe(true);
+    expect(body.assignees.some((a) => a.login === OWNER)).toBe(true);
   });
 });

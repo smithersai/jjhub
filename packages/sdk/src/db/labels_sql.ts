@@ -229,7 +229,7 @@ export interface ListLabelsByNamesRow {
     updatedAt: Date;
 }
 
-export async function listLabelsByNames(sql: Sql, args: ListLabelsByNamesArgs): Promise<ListLabelsByNamesRow[]> {
+export async function listLabelsByNames(sql: Pick<Sql, "unsafe">, args: ListLabelsByNamesArgs): Promise<ListLabelsByNamesRow[]> {
     return (await sql.unsafe(listLabelsByNamesQuery, [args.repositoryId, args.names]).values()).map(row => ({
         id: row[0],
         repositoryId: row[1],
@@ -338,7 +338,7 @@ export interface AddIssueLabelsArgs {
     labelIds: string[];
 }
 
-export async function addIssueLabels(sql: Sql, args: AddIssueLabelsArgs): Promise<void> {
+export async function addIssueLabels(sql: Pick<Sql, "unsafe">, args: AddIssueLabelsArgs): Promise<void> {
     await sql.unsafe(addIssueLabelsQuery, [args.issueId, args.labelIds]);
 }
 

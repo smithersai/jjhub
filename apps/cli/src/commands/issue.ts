@@ -178,8 +178,8 @@ export const issue = Cli.create("issue", {
     options: z.object({
       title: z.string().optional().describe("New title"),
       body: z.string().optional().describe("New body"),
-      assignee: z.string().optional().describe("Add assignee username"),
-      label: z.string().optional().describe("Add label name"),
+      assignee: z.string().optional().describe("Replace assignees with this username"),
+      label: z.string().optional().describe("Replace labels with this label name"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {

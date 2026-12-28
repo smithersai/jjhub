@@ -1,4 +1,3 @@
-import { Result } from "better-result";
 import type { Sql } from "postgres";
 import type { AuthUser } from "../lib/context";
 import {
@@ -236,23 +235,26 @@ export class IssueService {
 
     const milestoneId = await this.resolveIssueMilestone(repository.id, req.milestone ?? null);
 
-    const created = await dbCreateIssue(this.sql, {
-      repositoryId: repository.id,
-      title,
-      body: req.body,
-      authorId: String(actor.id),
-      milestoneId: milestoneId,
+    const created = await this.sql.begin(async (tx) => {
+      const created = await dbCreateIssue(tx, {
+        repositoryId: repository.id,
+        title,
+        body: req.body,
+        authorId: String(actor.id),
+        milestoneId: milestoneId,
+      });
+      if (!created) throw internal("failed to create issue");
+
+      await dbIncrementRepoIssueCount(tx, { id: repository.id });
+
+      if (req.assignees && req.assignees.length > 0) {
+        await this.replaceAssignees(tx, created.id, req.assignees);
+      }
+      if (req.labels && req.labels.length > 0) {
+        await this.replaceLabels(tx, created.id, repository.id, req.labels);
+      }
+      return created;
     });
-    if (!created) throw internal("failed to create issue");
-
-    await dbIncrementRepoIssueCount(this.sql, { id: repository.id });
-
-    if (req.assignees && req.assignees.length > 0) {
-      await this.replaceAssignees(created.id, req.assignees);
-    }
-    if (req.labels && req.labels.length > 0) {
-      await this.replaceLabels(created.id, repository.id, req.labels);
-    }
 
     return this.mapIssue(created);
   }
@@ -319,32 +321,35 @@ export class IssueService {
       }
     }
 
-    const updated = await dbUpdateIssue(this.sql, {
-      id: current.id,
-      title,
-      body,
-      state,
-      milestoneId,
-      closedAt,
+    const updated = await this.sql.begin(async (tx) => {
+      const updated = await dbUpdateIssue(tx, {
+        id: current.id,
+        title,
+        body,
+        state,
+        milestoneId,
+        closedAt,
+      });
+      if (!updated) throw internal("failed to update issue");
+
+      // Update repo closed-issue counter on state transitions
+      if (current.state !== state) {
+        if (current.state === "open" && state === "closed") {
+          await dbIncrementRepoClosedIssueCount(tx, { id: repository.id });
+        }
+        if (current.state === "closed" && state === "open") {
+          await dbDecrementRepoClosedIssueCount(tx, { id: repository.id });
+        }
+      }
+
+      if (req.assignees !== undefined) {
+        await this.replaceAssignees(tx, updated.id, req.assignees);
+      }
+      if (req.labels !== undefined) {
+        await this.replaceLabels(tx, updated.id, repository.id, req.labels);
+      }
+      return updated;
     });
-    if (!updated) throw internal("failed to update issue");
-
-    // Update repo closed-issue counter on state transitions
-    if (current.state !== state) {
-      if (current.state === "open" && state === "closed") {
-        await dbIncrementRepoClosedIssueCount(this.sql, { id: repository.id });
-      }
-      if (current.state === "closed" && state === "open") {
-        await dbDecrementRepoClosedIssueCount(this.sql, { id: repository.id });
-      }
-    }
-
-    if (req.assignees !== undefined) {
-      await this.replaceAssignees(updated.id, req.assignees);
-    }
-    if (req.labels !== undefined) {
-      await this.replaceLabels(updated.id, repository.id, req.labels);
-    }
 
     return this.mapIssue(updated);
   }
@@ -743,24 +748,19 @@ export class IssueService {
   // Internal helpers -- assignees
   // -------------------------------------------------------------------------
 
-  private async replaceAssignees(issueId: string, usernames: string[]): Promise<void> {
+  private async replaceAssignees(tx: Pick<Sql, "unsafe">, issueId: string, usernames: string[]): Promise<void> {
     const normalized = normalizeAssigneeUsernames(usernames);
 
-    await dbDeleteIssueAssignees(this.sql, { issueId });
+    await dbDeleteIssueAssignees(tx, { issueId });
 
     for (const username of normalized) {
-      const user = await dbGetUserByLowerUsername(this.sql, { lowerUsername: username });
+      const user = await dbGetUserByLowerUsername(tx, { lowerUsername: username });
       if (!user) {
         throw validationFailed({ resource: "Issue", field: "assignees", code: "invalid" });
       }
 
-      const result = await Result.tryPromise(() =>
-        dbAddIssueAssignee(this.sql, { issueId, userId: user.id }),
-      );
-      if (Result.isError(result)) {
-        if (isUniqueViolation(result.error)) continue;
-        throw internal("failed to update issue assignees");
-      }
+      const added = await dbAddIssueAssignee(tx, { issueId, userId: user.id });
+      if (!added) throw internal("failed to update issue assignees");
     }
   }
 
@@ -768,13 +768,13 @@ export class IssueService {
   // Internal helpers -- labels
   // -------------------------------------------------------------------------
 
-  private async replaceLabels(issueId: string, repositoryId: string, names: string[]): Promise<void> {
-    await dbDeleteIssueLabels(this.sql, { issueId });
+  private async replaceLabels(tx: Pick<Sql, "unsafe">, issueId: string, repositoryId: string, names: string[]): Promise<void> {
+    await dbDeleteIssueLabels(tx, { issueId });
     if (names.length === 0) return;
 
     const normalized = normalizeLabelNames(names);
 
-    const labels = await dbListLabelsByNames(this.sql, {
+    const labels = await dbListLabelsByNames(tx, {
       repositoryId,
       names: normalized,
     });
@@ -783,7 +783,7 @@ export class IssueService {
     }
 
     const labelIds = labels.map((l) => l.id);
-    await dbAddIssueLabels(this.sql, { issueId, labelIds });
+    await dbAddIssueLabels(tx, { issueId, labelIds });
   }
 
   // -------------------------------------------------------------------------
@@ -971,14 +971,4 @@ function highestRepoPermission(...permissions: string[]): string {
     }
   }
   return best;
-}
-
-// ---------------------------------------------------------------------------
-// Error classification helpers
-// ---------------------------------------------------------------------------
-
-function isUniqueViolation(err: unknown): boolean {
-  if (!err) return false;
-  const msg = String(err).toLowerCase();
-  return msg.includes("23505") || msg.includes("duplicate key") || msg.includes("unique");
 }

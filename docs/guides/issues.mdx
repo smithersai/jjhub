@@ -103,10 +103,13 @@ jjhub issue list --json number,title,state
 
 ```bash
 # Edit an issue's title and body
-jjhub issue edit 42 -t "Updated title" -b "Updated description"
+jjhub issue edit 42 --title "Updated title" --body "Updated description"
 
-# Add an assignee
-jjhub issue edit 42 -a bob
+# Replace the assignee list with bob
+jjhub issue edit 42 --assignee bob
+
+# Replace the label list with an existing label
+jjhub issue edit 42 --label bug
 
 # Close an issue
 jjhub issue close 42
@@ -114,6 +117,8 @@ jjhub issue close 42
 # Close with a comment
 jjhub issue close 42 --comment "Fixed in LR #15"
 ```
+
+Issue creation and edits apply the issue, assignees, labels and repository counters together. If the server rejects an unknown assignee or label, the other changes roll back.
 
 ## Labels
 

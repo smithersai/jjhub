@@ -29,7 +29,7 @@ export interface CreateIssueRow {
     updatedAt: Date;
 }
 
-export async function createIssue(sql: Sql, args: CreateIssueArgs): Promise<CreateIssueRow | null> {
+export async function createIssue(sql: Pick<Sql, "unsafe">, args: CreateIssueArgs): Promise<CreateIssueRow | null> {
     const rows = await sql.unsafe(createIssueQuery, [args.repositoryId, args.title, args.body, args.authorId, args.milestoneId]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -262,7 +262,7 @@ export interface UpdateIssueRow {
     updatedAt: Date;
 }
 
-export async function updateIssue(sql: Sql, args: UpdateIssueArgs): Promise<UpdateIssueRow | null> {
+export async function updateIssue(sql: Pick<Sql, "unsafe">, args: UpdateIssueArgs): Promise<UpdateIssueRow | null> {
     const rows = await sql.unsafe(updateIssueQuery, [args.title, args.body, args.state, args.milestoneId, args.closedAt, args.id]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -301,7 +301,7 @@ export interface AddIssueAssigneeRow {
     createdAt: Date;
 }
 
-export async function addIssueAssignee(sql: Sql, args: AddIssueAssigneeArgs): Promise<AddIssueAssigneeRow | null> {
+export async function addIssueAssignee(sql: Pick<Sql, "unsafe">, args: AddIssueAssigneeArgs): Promise<AddIssueAssigneeRow | null> {
     const rows = await sql.unsafe(addIssueAssigneeQuery, [args.issueId, args.userId]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -322,7 +322,7 @@ export interface DeleteIssueAssigneesArgs {
     issueId: string;
 }
 
-export async function deleteIssueAssignees(sql: Sql, args: DeleteIssueAssigneesArgs): Promise<void> {
+export async function deleteIssueAssignees(sql: Pick<Sql, "unsafe">, args: DeleteIssueAssigneesArgs): Promise<void> {
     await sql.unsafe(deleteIssueAssigneesQuery, [args.issueId]);
 }
 
@@ -334,7 +334,7 @@ export interface DeleteIssueLabelsArgs {
     issueId: string;
 }
 
-export async function deleteIssueLabels(sql: Sql, args: DeleteIssueLabelsArgs): Promise<void> {
+export async function deleteIssueLabels(sql: Pick<Sql, "unsafe">, args: DeleteIssueLabelsArgs): Promise<void> {
     await sql.unsafe(deleteIssueLabelsQuery, [args.issueId]);
 }
 
@@ -722,7 +722,7 @@ export interface IncrementRepoIssueCountArgs {
     id: string;
 }
 
-export async function incrementRepoIssueCount(sql: Sql, args: IncrementRepoIssueCountArgs): Promise<void> {
+export async function incrementRepoIssueCount(sql: Pick<Sql, "unsafe">, args: IncrementRepoIssueCountArgs): Promise<void> {
     await sql.unsafe(incrementRepoIssueCountQuery, [args.id]);
 }
 
@@ -736,7 +736,7 @@ export interface IncrementRepoClosedIssueCountArgs {
     id: string;
 }
 
-export async function incrementRepoClosedIssueCount(sql: Sql, args: IncrementRepoClosedIssueCountArgs): Promise<void> {
+export async function incrementRepoClosedIssueCount(sql: Pick<Sql, "unsafe">, args: IncrementRepoClosedIssueCountArgs): Promise<void> {
     await sql.unsafe(incrementRepoClosedIssueCountQuery, [args.id]);
 }
 
@@ -750,7 +750,7 @@ export interface DecrementRepoClosedIssueCountArgs {
     id: string;
 }
 
-export async function decrementRepoClosedIssueCount(sql: Sql, args: DecrementRepoClosedIssueCountArgs): Promise<void> {
+export async function decrementRepoClosedIssueCount(sql: Pick<Sql, "unsafe">, args: DecrementRepoClosedIssueCountArgs): Promise<void> {
     await sql.unsafe(decrementRepoClosedIssueCountQuery, [args.id]);
 }
 

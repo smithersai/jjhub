@@ -278,7 +278,7 @@ export interface GetUserByLowerUsernameRow {
     updatedAt: Date;
 }
 
-export async function getUserByLowerUsername(sql: Sql, args: GetUserByLowerUsernameArgs): Promise<GetUserByLowerUsernameRow | null> {
+export async function getUserByLowerUsername(sql: Pick<Sql, "unsafe">, args: GetUserByLowerUsernameArgs): Promise<GetUserByLowerUsernameRow | null> {
     const rows = await sql.unsafe(getUserByLowerUsernameQuery, [args.lowerUsername]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
