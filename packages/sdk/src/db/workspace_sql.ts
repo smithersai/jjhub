@@ -427,6 +427,63 @@ export async function updateWorkspaceExecutionInfo(sql: Sql, args: UpdateWorkspa
     };
 }
 
+export const softDeleteWorkspaceQuery = `-- name: SoftDeleteWorkspace :one
+UPDATE workspaces
+SET deleted_at = COALESCE(deleted_at, NOW()),
+    status = 'stopped',
+    updated_at = NOW()
+WHERE id = $1
+RETURNING id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, last_accessed_at, deleted_at, created_at, updated_at`;
+
+export interface SoftDeleteWorkspaceArgs {
+    id: string;
+}
+
+export interface SoftDeleteWorkspaceRow {
+    id: string;
+    repositoryId: string;
+    userId: string;
+    name: string;
+    isFork: boolean;
+    parentWorkspaceId: string;
+    sourceSnapshotId: string;
+    freestyleVmId: string;
+    status: string;
+    lastActivityAt: Date;
+    idleTimeoutSecs: number;
+    suspendedAt: Date | null;
+    lastAccessedAt: Date | null;
+    deletedAt: Date | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export async function softDeleteWorkspace(sql: Sql, args: SoftDeleteWorkspaceArgs): Promise<SoftDeleteWorkspaceRow | null> {
+    const rows = await sql.unsafe(softDeleteWorkspaceQuery, [args.id]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0],
+        repositoryId: row[1],
+        userId: row[2],
+        name: row[3],
+        isFork: row[4],
+        parentWorkspaceId: row[5],
+        sourceSnapshotId: row[6],
+        freestyleVmId: row[7],
+        status: row[8],
+        lastActivityAt: row[9],
+        idleTimeoutSecs: row[10],
+        suspendedAt: row[11],
+        lastAccessedAt: row[12],
+        deletedAt: row[13],
+        createdAt: row[14],
+        updatedAt: row[15]
+    };
+}
+
 export const updateWorkspaceSessionSSHConnectionInfoQuery = `-- name: UpdateWorkspaceSessionSSHConnectionInfo :one
 UPDATE workspace_sessions
 SET ssh_connection_info = $2,

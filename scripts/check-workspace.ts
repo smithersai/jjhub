@@ -54,6 +54,21 @@ try {
     assert(!(await sdk.listIdleWorkspaces(sql)).some(row => row.id === id));
     await sql`UPDATE workspaces SET status = 'pending', vm_id = '', updated_at = NOW() - INTERVAL '1 day' WHERE id = ${id}`;
     assert(!(await sdk.listStalePendingWorkspaces(sql, stale)).some(row => row.id === id));
+
+    // Stopping a workspace keeps it visible. Explicit deletion preserves a tombstone.
+    const replacement = await sdk.createWorkspace(sql, {
+      ...owner, name: "replacement", status: "stopped", isFork: false, parentWorkspaceId: "", sourceSnapshotId: "",
+    });
+    assert(replacement);
+    const key = { id: replacement.id };
+    assert.equal((await sdk.getWorkspace(sql, key))?.status, "stopped");
+    await sdk.updateWorkspaceExecutionInfo(sql, { ...key, freestyleVmId: "vm-new", status: "running" });
+    const deleted = await sdk.softDeleteWorkspace(sql, key);
+    assert(deleted?.deletedAt);
+    assert.equal(deleted.status, "stopped");
+    assert.equal(deleted.freestyleVmId, "vm-new");
+    assert.equal(await server.getWorkspace(sql, key), null);
+    assert.deepEqual((await server.getWorkspaceIncludingDeleted(sql, key))?.deletedAt, deleted.deletedAt);
   } finally {
     try { await sql`ROLLBACK`; } finally { sql.release(); }
   }

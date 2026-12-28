@@ -20,6 +20,7 @@ import {
   countWorkspacesByRepo as dbCountWorkspacesByRepo,
   updateWorkspaceStatus as dbUpdateWorkspaceStatus,
   updateWorkspaceExecutionInfo as dbUpdateWorkspaceExecutionInfo,
+  softDeleteWorkspace as dbSoftDeleteWorkspace,
   touchWorkspaceActivity as dbTouchWorkspaceActivity,
   listIdleWorkspaces as dbListIdleWorkspaces,
   listStalePendingWorkspaces as dbListStalePendingWorkspaces,
@@ -1017,10 +1018,7 @@ export class WorkspaceService {
       }
     }
 
-    await dbUpdateWorkspaceStatus(this.sql, {
-      id: workspace.id,
-      status: "stopped",
-    });
+    await dbSoftDeleteWorkspace(this.sql, { id: workspace.id });
     this.notifyWorkspace(workspace.id, "stopped");
   }
 

@@ -61,6 +61,9 @@ describe("CLI: Workspaces", () => {
     const body = jsonParse<{ id: string; status: string }>(result);
     expect(body.id).toBe(workspaceID);
     expect(body.status).toBe("suspended");
+
+    const visible = await cli(["workspace", "view", workspaceID], { repo: repoSlug, json: true });
+    expect(jsonParse(visible)).toMatchObject({ id: workspaceID, status: "suspended" });
   });
 
   test("jjhub workspace resume resumes a workspace", async () => {
@@ -74,12 +77,19 @@ describe("CLI: Workspaces", () => {
     expect(body.status).toBe("running");
   });
 
-  test("jjhub workspace delete deletes a workspace", async () => {
+  test("jjhub workspace delete removes the workspace from the owner's list and view", async () => {
     const result = await cli(
       ["workspace", "delete", workspaceID, "--yes"],
       { repo: repoSlug, json: true },
     );
 
     expect(result.exitCode).toBe(0);
+
+    const owner = { repo: repoSlug, json: true };
+    expect(jsonParse(await cli(["workspace", "list"], owner))).toEqual([]);
+    const hidden = await cli(["workspace", "view", workspaceID], owner);
+    expect(hidden.exitCode).not.toBe(0);
+    expect(hidden.stderr).toContain("404");
+    expect(hidden.stderr).toContain("workspace not found");
   });
 });
