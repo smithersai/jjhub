@@ -13,14 +13,25 @@
 
 import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
 
+type Rows<T = any> = T[] & { readonly count: number };
+
+// PostgreSQL reports the number of rows changed even without RETURNING.
+// Keep that metadata off the enumerable keys and preserve the array shape.
+function withCount<T>(rows: T[], affectedRows?: number): Rows<T> {
+  return Object.defineProperty(rows, "count", {
+    value: Math.max(rows.length, affectedRows ?? 0),
+    configurable: true,
+  }) as Rows<T>;
+}
+
 /**
  * Result object returned by `sql.unsafe(query, params)`.
  * Must have a `.values()` method that returns rows as arrays.
  */
 interface UnsafeResult {
-  values(): Promise<any[][]>;
-  then: Promise<any[]>["then"];
-  catch: Promise<any[]>["catch"];
+  values(): Promise<Rows<any[]>>;
+  then: Promise<Rows>["then"];
+  catch: Promise<Rows>["catch"];
   [Symbol.asyncIterator]?: any;
 }
 
@@ -31,7 +42,7 @@ interface UnsafeResult {
 interface PGLiteQuery {
   unsafe(query: string, params?: any[]): UnsafeResult;
   // Tagged template support for raw queries (e.g. sql`SELECT 1`)
-  (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>;
+  (strings: TemplateStringsArray, ...values: unknown[]): Promise<Rows>;
 }
 
 export interface PGLiteAsSql extends PGLiteQuery {
@@ -63,30 +74,30 @@ function createUnsafeResult(
   }
 
   const result: UnsafeResult = {
-    values(): Promise<any[][]> {
+    values(): Promise<Rows<any[]>> {
       return getResult().then((res: any) => {
         // PGLite returns { rows: Record<string, any>[], fields: { name }[] }
         // We need rows as arrays of values in column order.
         if (!res.rows || res.rows.length === 0) {
-          return [];
+          return withCount([], res.affectedRows);
         }
 
         const fields = res.fields as { name: string }[];
 
-        return res.rows.map((row: Record<string, any>) =>
+        return withCount(res.rows.map((row: Record<string, any>) =>
           fields.map((f) => row[f.name]),
-        );
+        ), res.affectedRows);
       });
     },
     // Allow awaiting the result directly — returns rows as objects (like postgres.js)
     then(onFulfilled, onRejected) {
       return getResult()
-        .then((res: any) => res.rows ?? [])
+        .then((res: any) => withCount(res.rows ?? [], res.affectedRows))
         .then(onFulfilled, onRejected);
     },
     catch(onRejected) {
       return getResult()
-        .then((res: any) => res.rows ?? [])
+        .then((res: any) => withCount(res.rows ?? [], res.affectedRows))
         .catch(onRejected);
     },
   };
@@ -116,9 +127,9 @@ function createQueryAdapter(db: Pick<PGlite, "query">): PGLiteQuery {
   const adapter = function taggedTemplate(
     strings: TemplateStringsArray,
     ...values: unknown[]
-  ): Promise<any[]> {
+  ): Promise<Rows> {
     const { query, params } = buildTaggedQuery(strings, values);
-    return db.query(query, params).then((res: any) => res.rows ?? []);
+    return db.query(query, params).then((res: any) => withCount(res.rows ?? [], res.affectedRows));
   } as PGLiteQuery;
 
   // Attach the unsafe() method that sqlc uses
