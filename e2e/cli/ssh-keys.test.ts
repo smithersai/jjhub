@@ -113,6 +113,7 @@ describe("CLI: SSH Key Management", () => {
       ["ssh-key", "list"],
       { json: true },
     );
+    expect(listResult.exitCode).toBe(0);
     if (listResult.exitCode === 0) {
       const keys = JSON.parse(listResult.stdout) as Array<{ id: number }>;
       const found = keys.find((k) => k.id === added.id);
@@ -127,6 +128,13 @@ describe("CLI: SSH Key Management", () => {
     );
 
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("404");
+  });
+
+  test("jjhub ssh-key delete rejects partially numeric IDs", async () => {
+    const result = await cli(["ssh-key", "delete", "12x", "--yes"], { json: true });
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("invalid SSH key id");
   });
 
   test("jjhub ssh-key list fails without auth", async () => {
@@ -147,5 +155,6 @@ describe("CLI: SSH Key Management", () => {
     );
 
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("403");
   });
 });

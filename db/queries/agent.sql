@@ -228,3 +228,28 @@ FROM agent_messages
 WHERE session_id = $1 AND id > @after_id
 ORDER BY id ASC
 LIMIT @max_results;
+
+-- name: TouchAgentSessionForAppend :one
+-- Take the lock in a separate statement so the next sequence calculation
+-- sees any concurrent append that committed while we were waiting.
+UPDATE agent_sessions
+SET updated_at = clock_timestamp()
+WHERE id = $1 AND repository_id = $2 AND deleted_at IS NULL
+RETURNING id;
+
+-- name: ListAgentMessagesWithParts :many
+-- Page messages, keeping all parts of each message together and in order.
+SELECT m.id, m.session_id, m.role, m.sequence, m.created_at,
+    COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+            'part_index', p.part_index, 'type', p.part_type, 'content', p.content
+        ) ORDER BY p.part_index)
+        FROM agent_parts p
+        WHERE p.message_id = m.id AND p.repository_id = m.repository_id AND p.session_id = m.session_id
+    ), '[]'::jsonb)::jsonb AS parts
+FROM agent_messages m
+JOIN agent_sessions s ON s.id = m.session_id AND s.repository_id = m.repository_id
+WHERE m.session_id = $1 AND m.repository_id = $2 AND s.deleted_at IS NULL
+ORDER BY m.sequence
+LIMIT sqlc.arg(page_size)
+OFFSET sqlc.arg(page_offset);

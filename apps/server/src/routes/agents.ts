@@ -1,309 +1,100 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
-  getUser,
   badRequest,
+  getUser,
   unauthorized,
-  writeError,
   writeJSON,
   writeRouteError,
 } from "@jjhub/sdk";
+import { requireTokenScope } from "../lib/token-scope";
+import { getServices } from "../services";
 
-// ---------------------------------------------------------------------------
-// Types
-// ---------------------------------------------------------------------------
+const sessions = "/api/repos/:owner/:repo/agent/sessions";
+const app = new Hono<{ Variables: { repositoryId: string; userId: string } }>();
 
-interface CreateAgentSessionRequest {
-  title: string;
-}
+app.onError((error, c) => writeRouteError(c, error));
 
-interface CreateAgentMessagePartRequest {
-  type: string;
-  content: unknown;
-}
-
-interface CreateAgentMessageRequest {
-  role: string;
-  parts: CreateAgentMessagePartRequest[];
-}
-
-// ---------------------------------------------------------------------------
-// Validation — matches Go's agent_sessions.go
-// ---------------------------------------------------------------------------
-
-const VALID_AGENT_MESSAGE_ROLES = new Set([
-  "user",
-  "assistant",
-  "system",
-  "tool",
-]);
-
-const VALID_AGENT_MESSAGE_PART_TYPES = new Set([
-  "text",
-  "tool_call",
-  "tool_result",
-]);
-
-function normalizeAgentMessageParts(
-  parts: CreateAgentMessagePartRequest[],
-): { normalized: any[]; error?: string } {
-  if (!parts || parts.length === 0) {
-    return { normalized: [], error: "parts are required" };
-  }
-
-  const normalized: any[] = [];
-  for (const part of parts) {
-    const partType = (part.type ?? "").trim();
-    if (!VALID_AGENT_MESSAGE_PART_TYPES.has(partType)) {
-      return { normalized: [], error: "invalid part type" };
-    }
-
-    const result = normalizeAgentMessagePartContent(partType, part.content);
-    if (result.error) {
-      return { normalized: [], error: result.error };
-    }
-
-    normalized.push({
-      partType,
-      content: result.content,
-    });
-  }
-
-  return { normalized };
-}
-
-function normalizeAgentMessagePartContent(
-  partType: string,
-  raw: unknown,
-): { content: unknown; error?: string } {
-  if (raw === undefined || raw === null) {
-    return { content: null, error: "part content is required" };
-  }
-
-  if (typeof raw === "string") {
-    if (partType !== "text") {
-      return {
-        content: null,
-        error: `part content must be an object for ${partType}`,
-      };
-    }
-    // Normalize bare string to { value: string } for text parts
-    return { content: { value: raw } };
-  }
-
-  // Already an object, pass through
-  return { content: raw };
-}
-
-// ---------------------------------------------------------------------------
-// Service stub — agent service not fully implemented in the SDK yet.
-// These stubs will be replaced when the agent service is added.
-// ---------------------------------------------------------------------------
-
-const service = {
-  createSession: async (_input: any): Promise<any> => ({}),
-  getSession: async (_sessionId: string): Promise<any> => ({}),
-  getSessionForRepo: async (
-    _sessionId: string,
-    _repoId: number,
-  ): Promise<void> => {},
-  listSessions: async (
-    _repositoryId: number,
-    _page: number,
-    _perPage: number,
-  ): Promise<{ items: any[]; total: number }> => ({ items: [], total: 0 }),
-  deleteSession: async (
-    _sessionId: string,
-    _userId: number,
-  ): Promise<void> => {},
-  appendMessage: async (
-    _sessionId: string,
-    _role: string,
-    _parts: any[],
-  ): Promise<any> => ({}),
-  listMessages: async (
-    _sessionId: string,
-    _page: number,
-    _perPage: number,
-  ): Promise<any[]> => [],
-  dispatchAgentRun: async (_input: any): Promise<any> => ({}),
-};
-
-// ---------------------------------------------------------------------------
-// Routes
-// ---------------------------------------------------------------------------
-
-const app = new Hono();
-
-// POST /api/repos/:owner/:repo/agent/sessions
-app.post("/api/repos/:owner/:repo/agent/sessions", async (c) => {
+app.use(`${sessions}/*`, async (c, next) => {
   const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
+  if (!user) throw unauthorized("authentication required");
+  const read = c.req.method === "GET" || c.req.method === "HEAD";
+  requireTokenScope(c, read ? "read:repository" : "write:repository");
+  const { owner, repo } = c.req.param();
+  const service = getServices().repo;
+  const repository = read
+    ? await service.getRepo(user, owner, repo)
+    : await service.getWritableRepo(user, owner, repo);
+  if (repository.isErr()) return writeRouteError(c, repository.error);
 
-  let body: CreateAgentSessionRequest;
+  c.set("repositoryId", String(repository.value.id));
+  c.set("userId", String(user.id));
+  await next();
+});
+
+function sessionID(c: Context) {
+  const id = c.req.param("id")?.trim();
+  if (!id) throw badRequest("session id is required");
+  if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(id)) {
+    throw badRequest("invalid session id");
+  }
+  return id;
+}
+
+function pagination(c: Context) {
+  const page = c.req.query("page") ?? "1";
+  const size = c.req.query("per_page") ?? "30";
+  const pageSize = Math.min(Number(size), 50);
+  const pageOffset = (Number(page) - 1) * pageSize;
+  if (!/^\d+$/.test(page) || !/^\d+$/.test(size) || pageSize < 1 ||
+      !Number.isSafeInteger(pageOffset) || pageOffset < 0) {
+    throw badRequest("invalid pagination");
+  }
+  return { pageSize: String(pageSize), pageOffset: String(pageOffset) };
+}
+
+async function readBody(c: Context) {
   try {
-    body = await c.req.json<CreateAgentSessionRequest>();
+    return await c.req.json<unknown>();
   } catch {
-    return writeError(c, badRequest("invalid request body"));
+    throw badRequest("invalid request body");
   }
+}
 
-  try {
-    const session = await service.createSession({
-      repositoryId: 0, // Will be set from repo context in real implementation
-      userId: user.id,
-      title: (body.title ?? "").trim(),
-    });
-    return writeJSON(c, 201, session);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
-
-// GET /api/repos/:owner/:repo/agent/sessions
-app.get("/api/repos/:owner/:repo/agent/sessions", async (c) => {
-  const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
-
-  const query = new URL(c.req.url).searchParams;
-  const page = parseInt(query.get("page") ?? "1", 10);
-  const perPage = Math.min(parseInt(query.get("per_page") ?? "30", 10), 50);
-
-  try {
-    const { items, total } = await service.listSessions(0, page, perPage);
-    c.header("X-Total-Count", String(total));
-    return writeJSON(c, 200, items);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
-
-// GET /api/repos/:owner/:repo/agent/sessions/:id
-app.get("/api/repos/:owner/:repo/agent/sessions/:id", async (c) => {
-  const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
-
-  const { id } = c.req.param();
-  if (!id.trim()) {
-    return writeError(c, badRequest("session id is required"));
-  }
-
-  try {
-    const session = await service.getSession(id);
-    return writeJSON(c, 200, session);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
-
-// DELETE /api/repos/:owner/:repo/agent/sessions/:id
-app.delete("/api/repos/:owner/:repo/agent/sessions/:id", async (c) => {
-  const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
-
-  const { id } = c.req.param();
-  if (!id.trim()) {
-    return writeError(c, badRequest("session id is required"));
-  }
-
-  try {
-    await service.deleteSession(id, user.id);
-    return c.body(null, 204);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
-
-// POST /api/repos/:owner/:repo/agent/sessions/:id/messages
-app.post("/api/repos/:owner/:repo/agent/sessions/:id/messages", async (c) => {
-  const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
-
-  const { id } = c.req.param();
-  if (!id.trim()) {
-    return writeError(c, badRequest("session id is required"));
-  }
-
-  let body: CreateAgentMessageRequest;
-  try {
-    body = await c.req.json<CreateAgentMessageRequest>();
-  } catch {
-    return writeError(c, badRequest("invalid request body"));
-  }
-
-  const role = (body.role ?? "").trim();
-  if (!VALID_AGENT_MESSAGE_ROLES.has(role)) {
-    return writeError(c, badRequest("invalid role"));
-  }
-
-  const { normalized, error: partsError } = normalizeAgentMessageParts(
-    body.parts,
+app.post(sessions, async (c) => {
+  const result = await getServices().agent.createSession(
+    c.var.repositoryId, c.var.userId, await readBody(c),
   );
-  if (partsError) {
-    return writeError(c, badRequest(partsError));
-  }
-
-  try {
-    const msg = await service.appendMessage(id, role, normalized);
-
-    // If the role is "user", dispatch an agent run
-    if (role === "user") {
-      try {
-        await service.dispatchAgentRun({
-          sessionId: id,
-          repositoryId: 0,
-          userId: user.id,
-          triggerMessageId: msg.id,
-        });
-      } catch (dispatchErr) {
-        return writeRouteError(c, dispatchErr);
-      }
-    }
-
-    return writeJSON(c, 201, msg);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
+  return result.isErr() ? writeRouteError(c, result.error) : writeJSON(c, 201, result.value);
 });
 
-// GET /api/repos/:owner/:repo/agent/sessions/:id/messages
-app.get("/api/repos/:owner/:repo/agent/sessions/:id/messages", async (c) => {
-  const user = getUser(c);
-  if (!user) {
-    return writeError(c, unauthorized("authentication required"));
-  }
-
-  const { id } = c.req.param();
-  if (!id.trim()) {
-    return writeError(c, badRequest("session id is required"));
-  }
-
-  const query = new URL(c.req.url).searchParams;
-  const page = parseInt(query.get("page") ?? "1", 10);
-  const perPage = Math.min(parseInt(query.get("per_page") ?? "30", 10), 50);
-
-  try {
-    const messages = await service.listMessages(id, page, perPage);
-    return writeJSON(c, 200, messages);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
+app.get(sessions, async (c) => {
+  const result = await getServices().agent.listSessions(c.var.repositoryId, pagination(c));
+  c.header("X-Total-Count", String(result.value.total));
+  return writeJSON(c, 200, result.value.items);
 });
 
-// GET /api/repos/:owner/:repo/agent/sessions/:id/stream (SSE placeholder)
-app.get("/api/repos/:owner/:repo/agent/sessions/:id/stream", async (c) => {
-  // SSE streaming requires a real PostgreSQL LISTEN/NOTIFY connection.
-  // This is a placeholder; Community Edition can implement via polling or
-  // alternative transport.
-  return writeJSON(c, 501, { message: "SSE streaming not implemented in Community Edition" });
+app.get(`${sessions}/:id`, async (c) => {
+  const result = await getServices().agent.getSession(c.var.repositoryId, sessionID(c));
+  return result.isErr() ? writeRouteError(c, result.error) : writeJSON(c, 200, result.value);
 });
+
+app.delete(`${sessions}/:id`, async (c) => {
+  const result = await getServices().agent.deleteSession(c.var.repositoryId, sessionID(c), c.var.userId);
+  return result.isErr() ? writeRouteError(c, result.error) : c.body(null, 204);
+});
+
+app.post(`${sessions}/:id/messages`, async (c) => {
+  const result = await getServices().agent.appendMessage(c.var.repositoryId, sessionID(c), await readBody(c));
+  return result.isErr() ? writeRouteError(c, result.error) : writeJSON(c, 201, result.value);
+});
+
+app.get(`${sessions}/:id/messages`, async (c) => {
+  const result = await getServices().agent.listMessages(c.var.repositoryId, sessionID(c), pagination(c));
+  return result.isErr() ? writeRouteError(c, result.error) : writeJSON(c, 200, result.value);
+});
+
+app.get(`${sessions}/:id/stream`, (c) =>
+  writeJSON(c, 501, { message: "SSE streaming not implemented in Community Edition" }),
+);
 
 export default app;

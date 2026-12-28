@@ -2,6 +2,7 @@ import { Cli, z } from "incur";
 import { ApiError, api, buildCloneUrl, resolveRepoRef } from "../client.js";
 import { resolveAuthToken } from "../auth-state.js";
 import { loadConfig } from "../config.js";
+import { deployKey } from "./ssh-key.js";
 import {
   formatRepoCreate,
   formatRepoList,
@@ -92,6 +93,7 @@ function writeCloneLogs(result: { stderr: string; stdout: string }): void {
 export const repo = Cli.create("repo", {
   description: "Manage repositories",
 })
+  .command(deployKey)
   .command("create", {
     description: "Create a new repository",
     args: z.object({

@@ -1,4 +1,5 @@
-import { Hono } from "hono";
+import { Hono, type MiddlewareHandler } from "hono";
+import { requireTokenScope } from "../lib/token-scope";
 import {
   APIError,
   unauthorized,
@@ -7,6 +8,7 @@ import {
   writeError,
   writeJSON,
   writeRouteError,
+  getAuthInfo,
   getUser,
   type AuthUser,
 } from "@jjhub/sdk";
@@ -345,6 +347,17 @@ function isValidAvatarURL(raw: string): boolean {
 // Require authenticated user helper
 // ---------------------------------------------------------------------------
 
+function requireUserScope(scope: "read:user" | "write:user"): MiddlewareHandler {
+  return async (c, next) => {
+    try {
+      requireTokenScope(c, scope);
+    } catch (err) {
+      return writeRouteError(c, err);
+    }
+    return next();
+  };
+}
+
 function requireUser(c: any): AuthUser | null {
   const user = getUser(c);
   if (!user) return null;
@@ -558,7 +571,7 @@ app.get("/api/user/starred", async (c) => {
 // --- Tokens ---
 
 // GET /api/user/tokens — matches Go's GetUserTokens
-app.get("/api/user/tokens", async (c) => {
+app.get("/api/user/tokens", requireUserScope("read:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -572,7 +585,7 @@ app.get("/api/user/tokens", async (c) => {
 });
 
 // POST /api/user/tokens — matches Go's PostUserToken
-app.post("/api/user/tokens", async (c) => {
+app.post("/api/user/tokens", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -583,7 +596,10 @@ app.post("/api/user/tokens", async (c) => {
     return writeError(c, body);
   }
 
-  const result = await getServices().user.createToken(user.id, body);
+  const auth = getAuthInfo(c);
+  const result = await getServices().user.createToken(
+    user.id, body, auth?.isTokenAuth ? auth.rawScopes : undefined,
+  );
   if (Result.isError(result)) {
     return writeRouteError(c, result.error);
   }
@@ -591,15 +607,15 @@ app.post("/api/user/tokens", async (c) => {
 });
 
 // DELETE /api/user/tokens/:id — matches Go's DeleteUserToken
-app.delete("/api/user/tokens/:id", async (c) => {
+app.delete("/api/user/tokens/:id", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
   }
 
   const rawId = c.req.param("id");
-  const tokenID = parseInt(rawId, 10);
-  if (isNaN(tokenID) || tokenID <= 0) {
+  const tokenID = Number(rawId);
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(tokenID) || tokenID <= 0) {
     return writeError(c, badRequest("invalid token id"));
   }
 
@@ -648,7 +664,7 @@ app.delete("/api/user/sessions/:id", async (c) => {
 // --- Emails ---
 
 // GET /api/user/emails — matches Go's GetUserEmails
-app.get("/api/user/emails", async (c) => {
+app.get("/api/user/emails", requireUserScope("read:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -662,7 +678,7 @@ app.get("/api/user/emails", async (c) => {
 });
 
 // POST /api/user/emails — matches Go's PostUserEmail
-app.post("/api/user/emails", async (c) => {
+app.post("/api/user/emails", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -681,15 +697,15 @@ app.post("/api/user/emails", async (c) => {
 });
 
 // DELETE /api/user/emails/:id — matches Go's DeleteUserEmail
-app.delete("/api/user/emails/:id", async (c) => {
+app.delete("/api/user/emails/:id", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
   }
 
   const rawId = c.req.param("id");
-  const emailID = parseInt(rawId, 10);
-  if (isNaN(emailID) || emailID <= 0) {
+  const emailID = Number(rawId);
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(emailID) || emailID <= 0) {
     return writeError(c, badRequest("invalid email id"));
   }
 
@@ -701,35 +717,46 @@ app.delete("/api/user/emails/:id", async (c) => {
 });
 
 // POST /api/user/emails/:id/verify — matches Go's PostUserEmailVerify
-app.post("/api/user/emails/:id/verify", async (c) => {
+app.post("/api/user/emails/:id/verify", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
   }
 
   const rawId = c.req.param("id");
-  const emailID = parseInt(rawId, 10);
-  if (isNaN(emailID) || emailID <= 0) {
+  const emailID = Number(rawId);
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(emailID) || emailID <= 0) {
     return writeError(c, badRequest("invalid email id"));
   }
 
-  // Email verification not yet implemented in the SDK; keep stub.
-  return writeRouteError(c, new APIError(501, "not implemented"));
+  const raw = await c.req.text();
+  const service = getServices().user;
+  if (!raw) {
+    const result = await service.requestEmailVerification(user.id, emailID);
+    if (Result.isError(result)) return writeRouteError(c, result.error);
+    return c.body(null, 204);
+  }
+
+  const body = await decodeJSONBody<{ code: string }>(c);
+  if (body instanceof APIError) return writeError(c, body);
+  const result = await service.confirmEmailVerification(user.id, body?.code, emailID);
+  if (Result.isError(result)) return writeRouteError(c, result.error);
+  return c.body(null, 204);
 });
 
 // POST /api/user/emails/verify-token — matches Go's PostUserEmailVerifyToken
-app.post("/api/user/emails/verify-token", async (c) => {
+app.post("/api/user/emails/verify-token", requireUserScope("write:user"), async (c) => {
+  const user = requireUser(c);
+  if (!user) return writeError(c, unauthorized("authentication required"));
+
   const body = await decodeJSONBody<{ token: string }>(c);
   if (body instanceof APIError) {
     return writeError(c, body);
   }
 
-  if (!body.token || body.token === "") {
-    return writeError(c, badRequest("token is required"));
-  }
-
-  // Email token verification not yet implemented in the SDK; keep stub.
-  return writeRouteError(c, new APIError(501, "not implemented"));
+  const result = await getServices().user.confirmEmailVerification(user.id, body?.token);
+  if (Result.isError(result)) return writeRouteError(c, result.error);
+  return c.body(null, 204);
 });
 
 // --- Avatar ---
@@ -832,7 +859,7 @@ app.delete("/api/user/connections/:id", async (c) => {
 
 // --- SSH Keys ---
 
-app.get("/api/user/keys", async (c) => {
+app.get("/api/user/keys", requireUserScope("read:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -844,7 +871,24 @@ app.get("/api/user/keys", async (c) => {
   return writeJSON(c, 200, result.value);
 });
 
-app.post("/api/user/keys", async (c) => {
+app.get("/api/user/keys/:id", requireUserScope("read:user"), async (c) => {
+  const user = requireUser(c);
+  if (!user) {
+    return writeError(c, unauthorized("authentication required"));
+  }
+  const rawId = c.req.param("id");
+  const keyID = Number(rawId);
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(keyID) || keyID <= 0) {
+    return writeError(c, badRequest("invalid key id"));
+  }
+  const result = await getServices().user.getSSHKeyByIDForUser(user.id, keyID);
+  if (Result.isError(result)) {
+    return writeRouteError(c, result.error);
+  }
+  return writeJSON(c, 200, result.value);
+});
+
+app.post("/api/user/keys", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
@@ -853,6 +897,9 @@ app.post("/api/user/keys", async (c) => {
   if (body instanceof APIError) {
     return writeError(c, body);
   }
+  if (!body || typeof body.title !== "string" || typeof body.key !== "string") {
+    return writeError(c, badRequest("title and key are required"));
+  }
   const result = await getServices().user.createSSHKey(user.id, body);
   if (Result.isError(result)) {
     return writeRouteError(c, result.error);
@@ -860,14 +907,14 @@ app.post("/api/user/keys", async (c) => {
   return writeJSON(c, 201, result.value);
 });
 
-app.delete("/api/user/keys/:id", async (c) => {
+app.delete("/api/user/keys/:id", requireUserScope("write:user"), async (c) => {
   const user = requireUser(c);
   if (!user) {
     return writeError(c, unauthorized("authentication required"));
   }
   const rawId = c.req.param("id");
-  const keyID = parseInt(rawId, 10);
-  if (isNaN(keyID) || keyID <= 0) {
+  const keyID = Number(rawId);
+  if (!/^\d+$/.test(rawId) || !Number.isSafeInteger(keyID) || keyID <= 0) {
     return writeError(c, badRequest("invalid key id"));
   }
   const result = await getServices().user.deleteSSHKey(user.id, keyID);

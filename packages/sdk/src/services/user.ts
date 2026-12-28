@@ -1,6 +1,8 @@
 import { Result } from "better-result";
 import type { Sql } from "postgres";
 import crypto from "node:crypto";
+import { normalizeTokenScope } from "./auth";
+import { isValidDeliveryAddress, verificationHash } from "../lib/email-verification";
 
 import {
   getUserByID,
@@ -32,6 +34,7 @@ import {
   getSSHKeyByFingerprint,
   deleteSSHKey,
 } from "../db/ssh_keys_sql";
+import { parseSSHPublicKey } from "../lib/ssh-public-key";
 import {
   listUserAccessTokens,
   createAccessToken,
@@ -681,10 +684,11 @@ export class UserService {
 
   async createToken(
     userID: number,
-    req: CreateTokenRequest
+    req: CreateTokenRequest,
+    parentScopes?: string,
   ): Promise<Result<CreateTokenResult, APIError>> {
     // Validate name
-    const name = req.name?.trim() ?? "";
+    const name = typeof req?.name === "string" ? req.name.trim() : "";
     if (name === "") {
       return Result.err(
         validationFailed({
@@ -696,7 +700,7 @@ export class UserService {
     }
 
     // Validate scopes
-    if (!req.scopes || req.scopes.length === 0) {
+    if (!Array.isArray(req.scopes) || req.scopes.length === 0) {
       return Result.err(
         validationFailed({
           resource: "AccessToken",
@@ -714,6 +718,18 @@ export class UserService {
         return Result.err(err);
       }
       return Result.err(internal("failed to validate scopes"));
+    }
+
+    // Personal tokens may delegate only their own permissions. Sessions have
+    // no parent token, but still require the user's own admin privileges below.
+    if (parentScopes !== undefined) {
+      const granted = new Set(parentScopes.split(/[,\s]+/).map(normalizeTokenScope));
+      const allowed = normalizedScopes.every(scope =>
+        granted.has(scope) || (scope.startsWith("read:") && granted.has(scope.replace("read:", "write:")))
+      );
+      if (!granted.has("all") && !allowed) {
+        return Result.err(forbidden("requested scopes exceed token permissions"));
+      }
     }
 
     // Check privileged scopes
@@ -838,7 +854,7 @@ export class UserService {
     userID: number,
     req: AddEmailRequest
   ): Promise<Result<EmailResponse, APIError>> {
-    const email = req.email?.trim() ?? "";
+    const email = typeof req?.email === "string" ? req.email.trim() : "";
     if (email === "") {
       return Result.err(
         validationFailed({
@@ -850,7 +866,7 @@ export class UserService {
     }
 
     // Basic email format validation
-    if (!email.includes("@") || email.length < 3) {
+    if (!isValidDeliveryAddress(email)) {
       return Result.err(
         validationFailed({
           resource: "Email",
@@ -890,6 +906,45 @@ export class UserService {
     }
   }
 
+  async requestEmailVerification(userID: number, emailID: number): Promise<Result<void, APIError>> {
+    const rows = await this.sql`
+      INSERT INTO email_verification_requests (email_id)
+      SELECT id FROM email_addresses
+      WHERE user_id = ${userID} AND id = ${emailID} AND NOT is_activated
+      ON CONFLICT (email_id) DO UPDATE SET requested_at = NOW()
+      RETURNING email_id
+    `;
+    if (!rows.length) return Result.err(notFound("unverified email not found"));
+    return Result.ok(undefined);
+  }
+
+  async confirmEmailVerification(
+    userID: number, code: string, emailID?: number,
+  ): Promise<Result<void, APIError>> {
+    if (typeof code !== "string" || !code.trim()) {
+      return Result.err(badRequest("verification code is required"));
+    }
+    // Match the account, address, purpose, lifetime and current incarnation of
+    // the address. Consuming the code and activating the address are atomic.
+    const rows = await this.sql`
+      WITH consumed AS (
+        UPDATE email_verification_tokens t SET used_at = NOW()
+        FROM email_addresses e
+        WHERE t.token_hash = ${verificationHash(code.trim())}
+          AND t.user_id = ${userID} AND t.token_type = 'verify'
+          AND t.used_at IS NULL AND t.expires_at > NOW()
+          AND e.user_id = t.user_id AND e.email = t.email
+          AND e.id = COALESCE(${emailID ?? null}::bigint, e.id)
+          AND e.created_at <= t.created_at AND NOT e.is_activated
+        RETURNING e.id
+      )
+      UPDATE email_addresses SET is_activated = TRUE, updated_at = NOW()
+      WHERE id IN (SELECT id FROM consumed) RETURNING id
+    `;
+    if (!rows.length) return Result.err(badRequest("invalid or expired verification code"));
+    return Result.ok(undefined);
+  }
+
   async deleteEmail(
     userID: number,
     emailID: number
@@ -902,7 +957,7 @@ export class UserService {
     const existing = await getEmailByID(this.sql, {
       id: String(emailID),
     });
-    if (!existing || existing.userId !== String(userID)) {
+    if (!existing || String(existing.userId) !== String(userID)) {
       return Result.err(notFound("email not found"));
     }
 
@@ -1385,47 +1440,6 @@ function splitScopes(raw: string): string[] {
 }
 
 /**
- * Normalize a raw scope string to its canonical form.
- * Matches Go's middleware.NormalizeTokenScope exactly — same aliases, same output.
- */
-function normalizeTokenScope(raw: string): string {
-  const scope = raw.trim().toLowerCase();
-  if (scope === "") return "";
-
-  switch (scope) {
-    case "all":
-      return "all";
-    case "admin":
-      return "admin";
-    case "read:admin":
-    case "admin:read":
-      return "read:admin";
-    case "write:admin":
-    case "admin:write":
-      return "write:admin";
-    case "repo":
-    case "repository":
-    case "write:repository":
-      return "write:repository";
-    case "read:repository":
-      return "read:repository";
-    case "org":
-    case "organization":
-    case "write:organization":
-      return "write:organization";
-    case "read:organization":
-      return "read:organization";
-    case "user":
-    case "write:user":
-      return "write:user";
-    case "read:user":
-      return "read:user";
-    default:
-      return "";
-  }
-}
-
-/**
  * Normalize and validate an array of requested scopes.
  * Matches Go's normalizeAndValidateRequestedScopes — returns per-index
  * validation errors, deduplicates, and sorts.
@@ -1436,7 +1450,8 @@ function normalizeAndValidateScopes(scopes: string[]): string[] {
   const validationErrors: FieldError[] = [];
 
   for (let i = 0; i < scopes.length; i++) {
-    const scope = normalizeTokenScope(scopes[i]!);
+    const raw = scopes[i];
+    const scope = typeof raw === "string" ? normalizeTokenScope(raw) : "";
     if (scope === "") {
       validationErrors.push({
         resource: "AccessToken",
@@ -1466,58 +1481,4 @@ function containsPrivilegedScope(scopes: string[]): boolean {
 
 function randomHex(bytesLen: number): string {
   return crypto.randomBytes(bytesLen).toString("hex");
-}
-
-// ---------------------------------------------------------------------------
-// SSH key parsing helpers
-// ---------------------------------------------------------------------------
-
-/**
- * Parse an SSH public key from authorized_keys format.
- * Returns the key type, fingerprint, and canonical key representation.
- * This is a minimal parser for the common SSH key formats.
- */
-function parseSSHPublicKey(raw: string): {
-  keyType: string;
-  fingerprint: string;
-  canonicalKey: string;
-} {
-  const trimmed = raw.trim();
-  const parts = trimmed.split(/\s+/);
-  if (parts.length < 2) {
-    throw new Error("invalid ssh key format");
-  }
-
-  const keyType = parts[0]!;
-  const keyData = parts[1]!;
-
-  // Validate that the key data is valid base64
-  const keyBytes = Buffer.from(keyData, "base64");
-  if (keyBytes.length === 0) {
-    throw new Error("invalid ssh key data");
-  }
-
-  // Validate key type
-  const validKeyTypes = [
-    "ssh-rsa",
-    "ssh-ed25519",
-    "ecdsa-sha2-nistp256",
-    "ecdsa-sha2-nistp384",
-    "ecdsa-sha2-nistp521",
-    "sk-ssh-ed25519@openssh.com",
-    "sk-ecdsa-sha2-nistp256@openssh.com",
-  ];
-  if (!validKeyTypes.includes(keyType)) {
-    throw new Error("unsupported key type");
-  }
-
-  // Compute SHA256 fingerprint
-  const hash = crypto.createHash("sha256").update(keyBytes).digest("base64");
-  // Remove trailing '=' padding to match OpenSSH format
-  const fingerprint = "SHA256:" + hash.replace(/=+$/, "");
-
-  // Canonical form is keyType + space + base64 data (no comment)
-  const canonicalKey = keyType + " " + keyData;
-
-  return { keyType, fingerprint, canonicalKey };
 }

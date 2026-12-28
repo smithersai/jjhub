@@ -14,6 +14,7 @@ import {
 import { Result } from "better-result";
 import { getServices } from "../services";
 import { requireTokenScope } from "../lib/token-scope";
+import deployKeys from "./deploy-keys";
 
 // ---------------------------------------------------------------------------
 // Types — mirrors Go structs in internal/routes/repos.go & internal/services/repo.go
@@ -158,6 +159,7 @@ async function decodeJSONBody<T>(c: { req: { json: () => Promise<T> } }): Promis
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+app.route("/api/repos/:owner/:repo/keys", deployKeys);
 
 // ---- POST /api/user/repos ----
 app.post("/api/user/repos", async (c) => {

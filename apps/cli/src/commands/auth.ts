@@ -595,6 +595,75 @@ const claude = Cli.create("claude", {
     },
   });
 
+const tokens = Cli.create("token", {
+  description: "Print the active token or manage personal access tokens",
+})
+  .command("print", {
+    description: "Print the authentication token",
+    args: z.object({ unexpected: z.never().optional() }),
+    options: z.object({
+      hostname: z
+        .string()
+        .optional()
+        .describe("Hostname or API URL to inspect"),
+    }),
+    async run(c) {
+      const authToken = requireAuthToken({ hostname: c.options.hostname });
+      if (shouldReturnStructuredOutput(c)) {
+        return {
+          host: authToken.host,
+          source: formatTokenSource(authToken.source),
+          token: authToken.token,
+        };
+      }
+      process.stderr.write(
+        `Token source: ${formatTokenSource(authToken.source)} (${authToken.host})\n`,
+      );
+      process.stdout.write(`${authToken.token}\n`);
+      return undefined;
+    },
+  })
+  .command("list", {
+    description: "List token metadata without revealing credentials",
+    async run() {
+      const rows = await api<Array<{
+        id: number; name: string; scopes: string[]; token_last_eight: string;
+      }>>("GET", "/api/user/tokens");
+      return rows.map(({ id, name, scopes, token_last_eight }) => ({
+        id, name, scopes, token_last_eight,
+      }));
+    },
+  })
+  .command("create", {
+    description: "Create a personal access token and show its value once",
+    args: z.object({ name: z.string().trim().min(1).optional() }),
+    options: z.object({
+      name: z.string().trim().min(1).optional().describe("Token name"),
+      scopes: z.string().describe("Comma-separated scopes"),
+    }),
+    async run(c) {
+      const name = c.args.name ?? c.options.name;
+      if (!name || (c.args.name && c.options.name)) {
+        throw new Error("Specify a token name once, as an argument or with --name.");
+      }
+      const scopes = c.options.scopes.split(",").map((s) => s.trim());
+      if (scopes.some((s) => !s)) throw new Error("Each scope must be nonempty.");
+      return api("POST", "/api/user/tokens", { name, scopes });
+    },
+  })
+  .command("delete", {
+    description: "Revoke a personal access token",
+    args: z.object({ id: z.string().regex(/^[1-9]\d*$/).describe("Token ID") }),
+    options: z.object({ yes: z.boolean().default(false).describe("Confirm revocation") }),
+    async run(c) {
+      const id = Number(c.args.id);
+      if (!Number.isSafeInteger(id)) throw new Error("Invalid token ID.");
+      if (!c.options.yes) throw new Error("Confirm token deletion with --yes.");
+      await api("DELETE", `/api/user/tokens/${id}`);
+      return { status: "deleted", id };
+    },
+  });
+
 export const auth = Cli.create("auth", {
   description: "Manage authentication (login, logout, token)",
 })
@@ -668,31 +737,14 @@ export const auth = Cli.create("auth", {
         .describe("Hostname or API URL to inspect"),
     }),
     async run(c) {
-      return getAuthStatus(fetch, { hostname: c.options.hostname });
-    },
-  })
-  .command("token", {
-    description: "Print the authentication token",
-    options: z.object({
-      hostname: z
-        .string()
-        .optional()
-        .describe("Hostname or API URL to inspect"),
-    }),
-    async run(c) {
-      const authToken = requireAuthToken({ hostname: c.options.hostname });
-      if (shouldReturnStructuredOutput(c)) {
-        return {
-          host: authToken.host,
-          source: formatTokenSource(authToken.source),
-          token: authToken.token,
-        };
+      const status = await getAuthStatus(fetch, { hostname: c.options.hostname });
+      // Plain status also reports a clean, logged-out installation. Credentials
+      // supplied by the caller or found in storage must pass verification.
+      if (!status.logged_in && (status.token_set || process.env.JJHUB_TOKEN !== undefined)) {
+        throw new Error(status.message);
       }
-      process.stderr.write(
-        `Token source: ${formatTokenSource(authToken.source)} (${authToken.host})\n`,
-      );
-      process.stdout.write(`${authToken.token}\n`);
-      return undefined;
+      return status;
     },
   })
+  .command(tokens)
   .command(claude);

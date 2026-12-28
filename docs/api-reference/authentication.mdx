@@ -167,7 +167,7 @@ jjhub auth token create --name "My Token" --scopes "read:repository,write:reposi
 Via API:
 
 ```bash
-curl -X POST https://api.jjhub.tech/tokens \
+curl -X POST https://api.jjhub.tech/api/user/tokens \
   -H "Authorization: Bearer jjhub_existing_token" \
   -H "Content-Type: application/json" \
   -d '{"name": "My Token", "scopes": ["read:repository", "write:repository"]}'

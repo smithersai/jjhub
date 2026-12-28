@@ -124,6 +124,8 @@ Use a descriptive title so you can identify the key later -- for example, the na
 
 ## Adding Your SSH Key via API
 
+Use an API token with `write:user` to add or delete SSH keys. A token with `read:user` can list and inspect your keys. The write scope includes read access.
+
 You can also register SSH keys through the JJHub API directly:
 
 ```bash
@@ -141,8 +143,8 @@ curl -X POST https://api.jjhub.tech/api/user/keys \
 ```json
 {
   "id": 1,
-  "title": "MacBook Pro",
-  "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5...",
+  "name": "MacBook Pro",
+  "key_type": "ssh-ed25519",
   "fingerprint": "SHA256:abc123...",
   "created_at": "2026-03-06T12:00:00Z"
 }
@@ -152,6 +154,7 @@ curl -X POST https://api.jjhub.tech/api/user/keys \
 
 - `400` -- Missing required fields (`title`, `key`)
 - `401` -- Not authenticated
+- `403` -- Token lacks the required user scope
 - `409` -- Key already exists on your account
 - `422` -- Invalid SSH public key format or unsupported key type
 
@@ -184,8 +187,8 @@ curl https://api.jjhub.tech/api/user/keys \
 [
   {
     "id": 1,
-    "title": "MacBook Pro",
-    "key": "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5...",
+    "name": "MacBook Pro",
+    "key_type": "ssh-ed25519",
     "fingerprint": "SHA256:abc123...",
     "created_at": "2026-02-15T10:00:00Z"
   }
@@ -200,7 +203,7 @@ curl https://api.jjhub.tech/api/user/keys \
 jjhub ssh-key delete 1
 ```
 
-The positional argument is the key ID, which you can find from `jjhub ssh-key list`.
+The positional argument is the key ID, which you can find from `jjhub ssh-key list`. Deletion takes effect immediately. Scripts may also pass `--yes`.
 
 ### Via API
 

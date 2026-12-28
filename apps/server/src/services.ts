@@ -8,6 +8,7 @@
 
 import { getDb, getBlobStore } from "@jjhub/sdk";
 import {
+  AgentService,
   AdminService,
   UserService,
   RepoService,
@@ -37,6 +38,7 @@ import {
 // ---------------------------------------------------------------------------
 
 export interface Services {
+  agent: AgentService;
   admin: AdminService;
   user: UserService;
   repo: RepoService;
@@ -87,6 +89,7 @@ export function initServices(): void {
   }
 
   services = {
+    agent: new AgentService(db),
     admin: new AdminService(db),
     user: new UserService(db),
     repo: new RepoService(db),

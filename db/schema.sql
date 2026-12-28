@@ -153,6 +153,12 @@ CREATE UNIQUE INDEX uq_email_addresses_primary_per_user
     ON email_addresses (user_id)
     WHERE is_primary = TRUE;
 
+-- Queue only the address ID. The delivery worker generates a code at handoff.
+CREATE TABLE IF NOT EXISTS email_verification_requests (
+    email_id       BIGINT PRIMARY KEY REFERENCES email_addresses(id) ON DELETE CASCADE,
+    requested_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
 -- Email verification / reset tokens
 CREATE TABLE IF NOT EXISTS email_verification_tokens (
     id            BIGSERIAL PRIMARY KEY,

@@ -1,5 +1,13 @@
 import { Result } from "better-result";
 import type { Sql } from "postgres";
+import { parseSSHPublicKey } from "../lib/ssh-public-key";
+import {
+  createDeployKey,
+  deleteDeployKey,
+  getDeployKeyByID,
+  listDeployKeysByRepo,
+  type GetDeployKeyByIDRow,
+} from "../db/deploy_keys_sql";
 
 import {
   createRepo,
@@ -95,6 +103,19 @@ export interface RepoActor {
   username: string;
   isAdmin: boolean;
 }
+
+function deployKeyResponse(key: GetDeployKeyByIDRow) {
+  return {
+    id: Number(key.id),
+    title: key.title,
+    key: key.publicKey,
+    fingerprint: key.keyFingerprint,
+    read_only: key.readOnly,
+    created_at: key.createdAt instanceof Date ? key.createdAt.toISOString() : String(key.createdAt),
+  };
+}
+
+type DeployKey = ReturnType<typeof deployKeyResponse>;
 
 // ---------------------------------------------------------------------------
 // Permission rank helper — matches Go's highestRepoPermission
@@ -334,6 +355,88 @@ export class RepoService {
       return Result.err(forbidden("permission denied"));
     }
     return repository;
+  }
+
+  // ---- Deploy keys ----
+
+  private async deployKeyRepo(actor: RepoActor | null, owner: string, repo: string) {
+    if (!actor) return Result.err(unauthorized("authentication required"));
+    const repository = await this.resolveRepoByOwnerAndName(owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    const admin = await this.canAdminRepo(repository.value, actor.id);
+    if (Result.isError(admin)) return Result.err(admin.error);
+    if (!admin.value) return Result.err(forbidden("repository admin permission required"));
+    return Result.ok(repository.value.id);
+  }
+
+  async listDeployKeys(
+    actor: RepoActor | null, owner: string, repo: string
+  ): Promise<Result<DeployKey[], APIError>> {
+    const repository = await this.deployKeyRepo(actor, owner, repo);
+    if (repository.isErr()) return Result.err(repository.error);
+    const rows = await listDeployKeysByRepo(this.sql, { repositoryId: repository.value });
+    return Result.ok(rows.map(deployKeyResponse));
+  }
+
+  async getDeployKey(
+    actor: RepoActor | null, owner: string, repo: string, id: number
+  ): Promise<Result<DeployKey, APIError>> {
+    const repository = await this.deployKeyRepo(actor, owner, repo);
+    if (repository.isErr()) return Result.err(repository.error);
+    if (!Number.isSafeInteger(id) || id <= 0) return Result.err(badRequest("invalid deploy key id"));
+    const key = await getDeployKeyByID(this.sql, { id: String(id) });
+    if (!key || key.repositoryId !== repository.value) {
+      return Result.err(notFound("deploy key not found"));
+    }
+    return Result.ok(deployKeyResponse(key));
+  }
+
+  async createDeployKey(
+    actor: RepoActor | null, owner: string, repo: string,
+    input: { title: string; key: string; read_only?: boolean },
+  ): Promise<Result<DeployKey, APIError>> {
+    const repository = await this.deployKeyRepo(actor, owner, repo);
+    if (repository.isErr()) return Result.err(repository.error);
+    const title = typeof input?.title === "string" ? input.title.trim() : "";
+    if (!title || typeof input?.key !== "string" || !input.key.trim()) {
+      return Result.err(badRequest("title and key are required"));
+    }
+    if (title.length > 255 || title.includes("\0")) {
+      return Result.err(validationFailed({ resource: "DeployKey", field: "title", code: "invalid" }));
+    }
+    if (input.read_only !== undefined && typeof input.read_only !== "boolean") {
+      return Result.err(validationFailed({ resource: "DeployKey", field: "read_only", code: "invalid" }));
+    }
+    let parsed;
+    try {
+      parsed = parseSSHPublicKey(input.key);
+    } catch {
+      return Result.err(validationFailed({ resource: "DeployKey", field: "key", code: "invalid" }));
+    }
+
+    try {
+      const row = await createDeployKey(this.sql, {
+        repositoryId: repository.value,
+        title,
+        keyFingerprint: parsed.fingerprint,
+        publicKey: parsed.canonicalKey,
+        readOnly: input.read_only ?? true,
+      });
+      if (!row) return Result.err(internal("failed to create deploy key"));
+      return Result.ok(deployKeyResponse(row));
+    } catch (err) {
+      if (isUniqueViolation(err)) return Result.err(conflict("deploy key already registered"));
+      return Result.err(internal("failed to create deploy key"));
+    }
+  }
+
+  async deleteDeployKey(
+    actor: RepoActor | null, owner: string, repo: string, id: number
+  ): Promise<Result<void, APIError>> {
+    const key = await this.getDeployKey(actor, owner, repo, id);
+    if (key.isErr()) return Result.err(key.error);
+    await deleteDeployKey(this.sql, { id: String(id) });
+    return Result.ok(undefined);
   }
 
   // ---- Topics ----

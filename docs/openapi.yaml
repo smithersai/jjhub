@@ -3439,7 +3439,7 @@ paths:
                     description: Opaque cursor for fetching the next page. Null when there are no more results.
     post:
       summary: POST /repos/{owner}/{repo}/agent/sessions/{id}/messages
-      description: Append a message to an agent session. Posting a `user` message dispatches a cloud VM-backed agent run.
+      description: Append a message to an agent session. Community Edition stores the transcript only. Hosted agents dispatch a cloud VM-backed run for a user message.
       operationId: post_repos__owner___repo__agent_sessions__id__messages
       tags:
         - Agent

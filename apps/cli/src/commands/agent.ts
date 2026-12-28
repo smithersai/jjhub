@@ -32,7 +32,7 @@ function createRemoteSessionCommands(base: ReturnType<typeof Cli.create>) {
       },
     })
     .command("run", {
-      description: "Start a remote agent session and run a prompt",
+      description: "Create a remote agent session and post the first message",
       args: z.object({
         prompt: z.string().describe("Prompt to send to the remote agent"),
       }),

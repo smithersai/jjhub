@@ -26,7 +26,7 @@ By default, both `jjhub` and `jjhub agent` run locally, auto-detect the current 
 
 ### jjhub agent session
 
-Manage remote JJHub agent sessions.
+Manage remote JJHub agent sessions. Community Edition stores messages on the configured server. Creating a session or posting a message does not start a model or a VM. See the [session guide](/guides/ai-agents#session-api) for a transcript example.
 
 Legacy compatibility aliases remain available: `jjhub agent list`, `jjhub agent view`, `jjhub agent run`, and `jjhub agent chat`.
 
@@ -61,7 +61,7 @@ List remote agent sessions
 
 ### jjhub agent session run
 
-Start a new remote agent session and run a prompt
+Create a remote agent session and post the first message
 
 #### Arguments
 
@@ -177,11 +177,27 @@ Log out of JJHub
 
 ### jjhub auth status
 
-Show authentication status
+Check the configured identity against the server. JSON includes `username` and its legacy alias `user`. A clean installation without credentials reports `logged_in: false`. An explicitly empty `JJHUB_TOKEN` disables fallback to stored credentials. Empty, rejected or unverifiable credentials produce a nonzero status.
 
 ### jjhub auth token
 
-Print the authentication token
+The bare command and `jjhub auth token print` print the active credential. Keep their output out of logs. Use the following commands to manage personal access tokens.
+
+```bash
+jjhub auth token list
+jjhub auth token create build --scopes "read:user,read:repository"
+jjhub auth token delete 7 --yes
+```
+
+List returns metadata only. Creation accepts a positional name or `--name` and shows the new credential once. Use the ID from the list when revoking a token. Listing needs `read:user`, and creation and deletion need `write:user`. A new token must stay within its caller's scopes.
+
+## jjhub user view
+
+Run `jjhub user view` to inspect the signed-in account or `jjhub user view alice` for a public profile.
+
+## jjhub email
+
+Use `jjhub email add alice@example.com` and `jjhub email list` to find the address ID. Run `jjhub email verify 5` to queue a verification request. Submit the emailed code with `jjhub email verify 5 --code-stdin` through a pipe. Remove a nonprimary address with `jjhub email remove 5`.
 
 ## jjhub beta
 
@@ -984,6 +1000,20 @@ Create a new repository
 
 Supply the exact repository as `jjhub repo delete OWNER/REPO` or `jjhub repo delete --repo OWNER/REPO --yes`. The option form requires confirmation. The command never infers a deletion target from the working directory.
 
+### jjhub repo deploy-key
+
+Repository owners and administrators can add, list and revoke [deploy keys](/guides/deploy-keys).
+Use `--read-only` for a key that should only clone and pull. Omitting this flag grants write access.
+
+```bash
+jjhub repo deploy-key add -R owner/repo --title "CI" --key "$(cat ci.pub)" --read-only
+jjhub repo deploy-key list -R owner/repo
+jjhub repo deploy-key delete -R owner/repo 1
+```
+
+Use the ID returned by `list` to delete a key. `--repo`, `-t` and `-k` are aliases for
+`-R`, `--title` and `--key`, respectively.
+
 ### jjhub repo list
 
 List your repositories
@@ -1052,7 +1082,7 @@ View a workflow run
 
 ## jjhub search
 
-Search repos, issues, and code
+Search repos, issues, code, and users. Use `--page` to select a page. For example, `jjhub search repos framework --page 2 --per-page 5` requests the next five matches after the first five.
 
 ### jjhub search code
 
@@ -1068,7 +1098,9 @@ Search code
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
+| `--page` | `number` | `1` | Page number |
 | `--limit` | `number` | `30` | Maximum number of results (max 100) |
+| `--per-page` | `number` |  | Override `--limit` with a page size from 1 to 100 |
 
 ### jjhub search issues
 
@@ -1084,7 +1116,9 @@ Search issues
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
+| `--page` | `number` | `1` | Page number |
 | `--limit` | `number` | `30` | Maximum number of results (max 100) |
+| `--per-page` | `number` |  | Override `--limit` with a page size from 1 to 100 |
 
 ### jjhub search repos
 
@@ -1100,7 +1134,27 @@ Search repositories
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
+| `--page` | `number` | `1` | Page number |
 | `--limit` | `number` | `30` | Maximum number of results (max 100) |
+| `--per-page` | `number` |  | Override `--limit` with a page size from 1 to 100 |
+
+### jjhub search users
+
+Search users
+
+#### Arguments
+
+| Name | Type | Required | Description |
+|------|------|----------|-------------|
+| `query` | `string` | yes | Search query |
+
+#### Options
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--page` | `number` | `1` | Page number |
+| `--limit` | `number` | `30` | Maximum number of results (max 100) |
+| `--per-page` | `number` |  | Override `--limit` with a page size from 1 to 100 |
 
 ## jjhub secret
 
@@ -1161,12 +1215,12 @@ Add an SSH key
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--title` | `string` |  | Key title |
-| `--key` | `string` |  | Public key content |
+| `-t, --title` | `string` |  | Key title |
+| `-k, --key` | `string` |  | Public key content |
 
 ### jjhub ssh-key delete
 
-Delete an SSH key
+Delete an SSH key immediately. Scripts may pass `--yes`.
 
 #### Arguments
 

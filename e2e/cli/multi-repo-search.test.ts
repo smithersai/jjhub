@@ -95,5 +95,14 @@ describe("CLI: Multi-Repo Search", () => {
 
     const body = jsonParse<{ items: Array<{ name: string }> }>(result);
     expect(body.items.length).toBeLessThanOrEqual(2);
+    expect(body.items).toHaveLength(2);
+    const page = await cli(
+      ["search", "repos", searchTag, "--per-page", "2", "--page", "2"],
+      { json: true },
+    );
+    const next = jsonParse<{ items: Array<{ name: string }> }>(page);
+    expect(next.items).toHaveLength(1);
+    expect([...body.items, ...next.items].map((item) => item.name).sort())
+      .toEqual([repo1Name, repo2Name, repo3Name].sort());
   });
 });

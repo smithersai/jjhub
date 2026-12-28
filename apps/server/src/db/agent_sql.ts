@@ -972,3 +972,72 @@ export async function listAgentMessagesAfterID(sql: Sql, args: ListAgentMessages
     }));
 }
 
+export const touchAgentSessionForAppendQuery = `-- name: TouchAgentSessionForAppend :one
+UPDATE agent_sessions
+SET updated_at = clock_timestamp()
+WHERE id = $1 AND repository_id = $2 AND deleted_at IS NULL
+RETURNING id`;
+
+export interface TouchAgentSessionForAppendArgs {
+    id: string;
+    repositoryId: string;
+}
+
+export interface TouchAgentSessionForAppendRow {
+    id: string;
+}
+
+export async function touchAgentSessionForAppend(sql: Sql, args: TouchAgentSessionForAppendArgs): Promise<TouchAgentSessionForAppendRow | null> {
+    const rows = await sql.unsafe(touchAgentSessionForAppendQuery, [args.id, args.repositoryId]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0]
+    };
+}
+
+export const listAgentMessagesWithPartsQuery = `-- name: ListAgentMessagesWithParts :many
+SELECT m.id, m.session_id, m.role, m.sequence, m.created_at,
+    COALESCE((
+        SELECT jsonb_agg(jsonb_build_object(
+            'part_index', p.part_index, 'type', p.part_type, 'content', p.content
+        ) ORDER BY p.part_index)
+        FROM agent_parts p
+        WHERE p.message_id = m.id AND p.repository_id = m.repository_id AND p.session_id = m.session_id
+    ), '[]'::jsonb)::jsonb AS parts
+FROM agent_messages m
+JOIN agent_sessions s ON s.id = m.session_id AND s.repository_id = m.repository_id
+WHERE m.session_id = $1 AND m.repository_id = $2 AND s.deleted_at IS NULL
+ORDER BY m.sequence
+LIMIT $4
+OFFSET $3`;
+
+export interface ListAgentMessagesWithPartsArgs {
+    sessionId: string;
+    repositoryId: string;
+    pageOffset: string;
+    pageSize: string;
+}
+
+export interface ListAgentMessagesWithPartsRow {
+    id: string;
+    sessionId: string;
+    role: string;
+    sequence: string;
+    createdAt: Date;
+    parts: any;
+}
+
+export async function listAgentMessagesWithParts(sql: Sql, args: ListAgentMessagesWithPartsArgs): Promise<ListAgentMessagesWithPartsRow[]> {
+    return (await sql.unsafe(listAgentMessagesWithPartsQuery, [args.sessionId, args.repositoryId, args.pageOffset, args.pageSize]).values()).map(row => ({
+        id: row[0],
+        sessionId: row[1],
+        role: row[2],
+        sequence: row[3],
+        createdAt: row[4],
+        parts: row[5]
+    }));
+}
+

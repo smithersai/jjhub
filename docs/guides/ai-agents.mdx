@@ -86,11 +86,32 @@ Agent responses stream in real-time via SSE (Server-Sent Events) backed by Postg
 
 ## Session API
 
-The current public agent API is session-based:
+### Community Edition
 
-- `POST /api/repos/:owner/:repo/agent/sessions` creates an agent session
-- `POST /api/repos/:owner/:repo/agent/sessions/:id/messages` appends a message
-- posting a **user** message dispatches a cloud VM-backed agent run
-- `GET /api/repos/:owner/:repo/agent/sessions/:id/stream` streams assistant output and terminal `done` events over SSE
+The configured JJHub server stores session metadata, messages and ordered message parts in its database. Posting a prompt does not invoke a model, launch a VM or stream a response. An `active` session can receive more messages. The `/stream` endpoint returns HTTP 501.
 
-The public session API is what the current UI and E2E coverage exercise. Higher-level workspace forking and snapshot-driven agent flows are part of the broader product direction, but the shipped API surface today is the session model above.
+Sign in to your Community Edition server and use a repository where you have write access. For example, replace `alice/demo` with your repository and run the following commands.
+
+```bash
+jjhub agent session run "Review the setup steps" --title "Setup review" --repo alice/demo --format json
+jjhub agent session list --repo alice/demo --format json
+```
+
+Copy the returned session UUID into `session_id` to append a second message and check the stored transcript.
+
+```bash
+session_id="REPLACE_WITH_SESSION_UUID"
+jjhub agent session chat "$session_id" "Check the examples too" --repo alice/demo --format json
+jjhub agent session view "$session_id" --repo alice/demo --format json
+jjhub api "/api/repos/alice/demo/agent/sessions/$session_id/messages" --format json
+```
+
+The session should report `message_count` of 2. The messages appear in sequence order, starting at 0. Both session and message lists accept `page` and `per_page`, with 30 results by default and a maximum of 50.
+
+Authenticated repository readers can see transcripts, including on public repositories. Keep sensitive data out of messages. Access tokens need `read:repository` for reads and `write:repository` for changes. A token cannot grant access beyond its owner's repository permissions. If a session cannot be found, check the repository slug and session UUID.
+
+To remove your test session from the API, run `jjhub api "/api/repos/alice/demo/agent/sessions/$session_id" --method DELETE`. Only its creator with repository write access can do this. Deletion hides the transcript and prevents new messages, while the database retains the records for synchronization.
+
+### Cloud
+
+On a deployment configured for hosted agents, posting a user message to `POST /api/repos/:owner/:repo/agent/sessions/:id/messages` dispatches a cloud VM-backed run. The `GET /api/repos/:owner/:repo/agent/sessions/:id/stream` endpoint streams assistant output and terminal `done` events over SSE.

@@ -121,6 +121,8 @@ The positional argument is the deploy key ID, which you can find from `jjhub rep
 
 ## Managing Deploy Keys via API
 
+Only repository owners and administrators can manage deploy keys. API tokens also need `read:repository` to list or inspect keys and `write:repository` to add or delete them. The write scope includes read access.
+
 ### List Deploy Keys
 
 ```bash
@@ -154,6 +156,8 @@ Returns a single deploy key object.
 
 ### Add a Deploy Key
 
+The API defaults to read-only access when `read_only` is omitted. To grant write access, explicitly send `"read_only": false`. The `repo deploy-key add` command sets this field to `false` unless you pass `--read-only`.
+
 ```bash
 curl -X POST https://api.jjhub.tech/api/repos/owner/repo/keys \
   -H "Authorization: token jjhub_your_token" \
@@ -184,7 +188,7 @@ curl -X POST https://api.jjhub.tech/api/repos/owner/repo/keys \
 - `401` -- Not authenticated
 - `403` -- Insufficient permissions (requires admin or owner access to the repository)
 - `409` -- Key already exists on this repository
-- `422` -- Invalid SSH public key format
+- `422` -- Invalid SSH public key format, title, or `read_only` value
 
 ### Delete a Deploy Key
 

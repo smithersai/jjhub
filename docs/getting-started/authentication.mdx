@@ -198,7 +198,9 @@ jjhub auth status
 jjhub auth token
 ```
 
-Useful for piping into other tools or debugging.
+This prints the active secret. Use `jjhub auth token list` to see names, IDs and scopes safely.
+
+Use `jjhub auth token create build --scopes "read:repository"` to create a scoped token. Save the value securely at creation time. Revoke it with `jjhub auth token delete <id> --yes`.
 
 ## Log Out
 
@@ -456,7 +458,7 @@ However, a **verified email is required** for certain features:
 jjhub email add alice@example.com
 ```
 
-This sends a verification email to the address with a verification code. The email is added to your account in an **unverified** state until you complete verification.
+The address starts **unverified**. Keep its ID for the verification step.
 
 **API equivalent:**
 
@@ -471,19 +473,30 @@ curl -X POST https://api.jjhub.tech/api/user/emails \
 {
   "id": 1,
   "email": "alice@example.com",
-  "verified": false,
-  "primary": false,
+  "is_activated": false,
+  "is_primary": false,
   "created_at": "2026-03-06T12:00:00Z"
 }
 ```
 
 ### Verify an Email
 
-After adding an email, you receive a verification email with a code. Complete verification with the CLI or by clicking the link in the email:
+Request a code with `jjhub email verify <id>`. A result of `queued` means the server accepted the request. Delivery depends on your instance's mail worker. After receiving the email, submit its code within 15 minutes. Each code works once.
 
 ```bash
-jjhub email verify <id> --code <code>
+# In Bash, keep the code out of command history and process arguments.
+read -rs code
+printf '%s\n' "$code" | jjhub email verify 1 --code-stdin
+unset code
 ```
+
+The CLI also accepts `--code <code>` for direct input. Use `jjhub email list` to check that `is_activated` is true.
+
+#### Self-hosted delivery
+
+For existing PostgreSQL installations, apply the `CREATE TABLE IF NOT EXISTS email_verification_requests` statement from `db/schema.sql` before upgrading the API. New databases include this table. It holds address IDs and timestamps. Deleting the address cancels its pending request.
+
+On a trusted host with the server database settings and a configured `/usr/sbin/sendmail`, run `bun scripts/deliver-email-verifications.ts` to process pending requests once. Schedule this command for recurring delivery. The API never starts it automatically. A failed handoff exits nonzero and leaves the request queued. Fix the mail transport and rerun the command. The worker requires PostgreSQL and stores only a hash of each code.
 
 **API equivalent:**
 
@@ -516,15 +529,15 @@ curl https://api.jjhub.tech/api/user/emails \
   {
     "id": 1,
     "email": "alice@example.com",
-    "verified": true,
-    "primary": true,
+    "is_activated": true,
+    "is_primary": true,
     "created_at": "2026-03-06T12:00:00Z"
   },
   {
     "id": 2,
     "email": "alice@work.com",
-    "verified": false,
-    "primary": false,
+    "is_activated": false,
+    "is_primary": false,
     "created_at": "2026-03-06T14:00:00Z"
   }
 ]
@@ -562,7 +575,7 @@ A successful deletion returns `204 No Content`.
 | `GET` | `/api/user/emails` | List all email addresses on your account |
 | `POST` | `/api/user/emails` | Add a new email address (body: `{"email": "..."}`) |
 | `DELETE` | `/api/user/emails/:id` | Remove an email address |
-| `POST` | `/api/user/emails/:id/verify` | Verify an email address (body: `{"code": "..."}`) |
+| `POST` | `/api/user/emails/:id/verify` | Queue a request with an empty body or submit `{"code": "..."}` to confirm the address |
 
 ### How Emails Relate to Notifications
 

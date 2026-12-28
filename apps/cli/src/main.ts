@@ -1,6 +1,7 @@
 #!/usr/bin/env bun
 import { Cli } from "incur";
 import { auth } from "./commands/auth.js";
+import { email, user } from "./commands/user.js";
 import { repo } from "./commands/repo.js";
 import { issue } from "./commands/issue.js";
 import { land, lr } from "./commands/land.js";
@@ -283,6 +284,15 @@ function rewriteCliArgv(argv: string[]): string[] {
   const withToon = rewriteExplicitToonFlag(withAliases);
   const withJsonFieldSelection = rewriteJsonFieldSelection(withToon);
   const withRepoCloneRewrite = rewriteRepoCloneArgv(withJsonFieldSelection);
+  // Incur cannot mount a group with a default handler. Keep the original
+  // bare token command pipeable without treating unknown actions as "print".
+  const index = findFirstCommandIndex(withRepoCloneRewrite);
+  if (index !== null && withRepoCloneRewrite[index] === "auth" && withRepoCloneRewrite[index + 1] === "token") {
+    const next = withRepoCloneRewrite[index + 2];
+    if (next === undefined || (next.startsWith("-") && !ROOT_TERMINAL_FLAGS.has(next))) {
+      withRepoCloneRewrite.splice(index + 2, 0, "print");
+    }
+  }
   const withDefaultAgent = shouldDefaultToAgent(withRepoCloneRewrite)
     ? [...withRepoCloneRewrite, "agent", "ask"]
     : withRepoCloneRewrite;
@@ -294,6 +304,8 @@ const cli = Cli.create("jjhub", {
   version: "0.1.0",
 })
   .command(auth)
+  .command(user)
+  .command(email)
   .command(repo)
   .command(issue)
   .command(land)

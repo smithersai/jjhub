@@ -127,7 +127,7 @@ export default function UserEmailsManager() {
             if (!response.ok && response.status !== 204) {
                 throw new Error(await readErrorMessage(response, "Failed to send verification email"));
             }
-            setNotice(`Verification email sent to ${email.email}.`);
+            setNotice(`Verification requested for ${email.email}.`);
         } catch (error) {
             setErrorMessage(error instanceof Error ? error.message : "Failed to send verification email");
         } finally {

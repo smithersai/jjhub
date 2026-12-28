@@ -55,6 +55,7 @@ export {
 } from "./lib/pagination";
 
 // Services
+export { AgentService } from "./services/agent";
 export { AdminService } from "./services/admin";
 export { createAuthService, normalizeTokenScope } from "./services/auth";
 export { UserService } from "./services/user";

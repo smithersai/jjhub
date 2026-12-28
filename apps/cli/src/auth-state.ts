@@ -26,6 +26,7 @@ export interface AuthStatusResult {
   host: string;
   token_set: boolean;
   user?: string;
+  username?: string;
   token_source?: AuthTokenSource;
   message: string;
 }
@@ -116,7 +117,9 @@ export function resolveAuthToken(
 ): ResolvedAuthToken | null {
   const target = resolveAuthTarget(options);
   const envToken = process.env.JJHUB_TOKEN?.trim();
-  if (envToken) {
+  // An explicit empty override must never silently select another credential.
+  if (envToken !== undefined) {
+    if (!envToken) return null;
     return {
       ...target,
       source: "env",
@@ -209,17 +212,19 @@ export async function getAuthStatus(
     });
     if (res.ok) {
       const user = (await res.json()) as { login?: string; username?: string };
-      const username = user.login ?? user.username;
+      const username = user.username ?? user.login;
+      if (typeof username !== "string" || !username.trim()) {
+        throw new Error("Missing username in /api/user response");
+      }
       return {
         logged_in: true,
         api_url: resolved.apiUrl,
         host: resolved.host,
         token_set: true,
         user: username,
+        username,
         token_source: resolved.source,
-        message: username
-          ? `Logged in to ${resolved.host} as ${username} via ${source}`
-          : `Logged in to ${resolved.host} via ${source}`,
+        message: `Logged in to ${resolved.host} as ${username} via ${source}`,
       };
     }
 
@@ -229,16 +234,18 @@ export async function getAuthStatus(
       host: resolved.host,
       token_set: true,
       token_source: resolved.source,
-      message: `Stored token for ${resolved.host} from ${source} is invalid or expired`,
+      message: res.status === 401
+        ? `Token for ${resolved.host} from ${source} is invalid or expired`
+        : `Could not verify token for ${resolved.host} (HTTP ${res.status})`,
     };
   } catch {
     return {
-      logged_in: true,
+      logged_in: false,
       api_url: resolved.apiUrl,
       host: resolved.host,
       token_set: true,
       token_source: resolved.source,
-      message: `Logged in to ${resolved.host} via ${source} (could not verify token due to network error)`,
+      message: `Could not verify token for ${resolved.host} via ${source}`,
     };
   }
 }
