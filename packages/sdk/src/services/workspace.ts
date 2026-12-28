@@ -7,7 +7,7 @@ import {
   conflict,
   badRequest,
 } from "../lib/errors";
-import type { ContainerSandboxClient } from "./container-sandbox";
+import type { ContainerSandboxClient, ContainerStatus } from "./container-sandbox";
 import {
   createSandboxAccessToken as dbCreateSandboxAccessToken,
 } from "../db/sandbox_access_tokens_sql";
@@ -154,6 +154,21 @@ export interface CreateWorkspaceSessionInput {
 // WorkspaceService
 // ---------------------------------------------------------------------------
 
+type WorkspaceSandbox = Pick<ContainerSandboxClient,
+  "getVM" | "startVM" | "suspendVM" | "createVM" | "deleteVM"
+>;
+
+// startVM waits for container health. getVM only observes it. Neither
+// guarantees a usable SSH binding when a stopped workspace starts again.
+function requireWorkspaceReady({ health, ports }: Pick<ContainerStatus, "health" | "ports">) {
+  if (health !== undefined && health !== "healthy") {
+    throw conflict(`workspace container is ${health}`);
+  }
+  if (!ports.some(p => p.containerPort === 22 && (p.protocol ?? "tcp") === "tcp" && p.hostPort > 0)) {
+    throw conflict("workspace container did not publish 22/tcp");
+  }
+}
+
 export class WorkspaceService {
   private sshHost: string;
   private username: string;
@@ -161,7 +176,7 @@ export class WorkspaceService {
 
   constructor(
     private readonly sql: Sql,
-    private readonly sandbox: ContainerSandboxClient | null,
+    private readonly sandbox: WorkspaceSandbox | null,
     options?: {
       sshHost?: string;
       username?: string;
@@ -357,7 +372,7 @@ export class WorkspaceService {
     // Check current container state
     const status = await this.sandbox.getVM(vmId);
     if (status.state === "running") {
-      // Already running, just update status if needed
+      requireWorkspaceReady(status);
       if (workspace.status !== "running") {
         await dbUpdateWorkspaceStatus(this.sql, {
           id: workspace.id,
@@ -366,8 +381,7 @@ export class WorkspaceService {
       }
       await dbTouchWorkspaceActivity(this.sql, { id: workspace.id });
     } else {
-      // Start the container
-      await this.sandbox.startVM(vmId);
+      requireWorkspaceReady(await this.sandbox.startVM(vmId));
       await dbUpdateWorkspaceStatus(this.sql, {
         id: workspace.id,
         status: "running",
@@ -644,8 +658,10 @@ export class WorkspaceService {
 
     // Ensure the container is running
     const vmStatus = await this.sandbox.getVM(vmId);
-    if (vmStatus.state !== "running") {
-      await this.sandbox.startVM(vmId);
+    if (vmStatus.state === "running") {
+      requireWorkspaceReady(vmStatus);
+    } else {
+      requireWorkspaceReady(await this.sandbox.startVM(vmId));
       await dbUpdateWorkspaceStatus(this.sql, {
         id: workspace.id,
         status: "running",
@@ -892,6 +908,7 @@ export class WorkspaceService {
     // VM exists — check its state
     const vmStatus = await this.sandbox.getVM(vmId);
     if (vmStatus.state === "running") {
+      requireWorkspaceReady(vmStatus);
       if (workspace.status !== "running") {
         await dbUpdateWorkspaceStatus(this.sql, {
           id: workspace.id,
@@ -905,9 +922,9 @@ export class WorkspaceService {
       return this.toWorkspaceResponse(reloaded ?? workspace);
     }
 
-    // VM exists but not running — start it
+    let started;
     try {
-      await this.sandbox.startVM(vmId);
+      started = await this.sandbox.startVM(vmId);
     } catch {
       // If start fails, reprovision
       await dbUpdateWorkspaceStatus(this.sql, {
@@ -917,6 +934,8 @@ export class WorkspaceService {
       this.notifyWorkspace(workspace.id, "failed");
       return this.provisionAndActivateWorkspace(workspace, input);
     }
+    // A running container with a broken binding must not be replaced.
+    requireWorkspaceReady(started);
 
     await dbUpdateWorkspaceStatus(this.sql, {
       id: workspace.id,

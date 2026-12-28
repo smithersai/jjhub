@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { closeDb, initDb } from "../packages/sdk/src/lib/db";
+import { checkWorkspaceSessions } from "./check-workspace-sessions";
 import * as server from "../apps/server/src/db/workspace_sql";
 import * as sdk from "../packages/sdk/src/db/workspace_sql";
 
@@ -41,6 +42,7 @@ try {
     assert.deepEqual((await sdk.listWorkspacesByRepo(sql, page)).map(row => row.id), [id]);
     assert.equal((await sdk.countWorkspacesByRepo(sql, owner))?.count, "1");
 
+    await checkWorkspaceSessions(sql, id);
     assert((await server.softDeleteWorkspace(sql, { id }))?.deletedAt);
     assert.equal(await server.getWorkspace(sql, { id }), null);
     assert.equal(await sdk.getWorkspace(sql, { id }), null, "SDK returned a deleted workspace");

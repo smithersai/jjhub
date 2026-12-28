@@ -21,7 +21,10 @@ jjhub workspace resume WORKSPACE_ID -R myorg/myrepo
 jjhub workspace delete WORKSPACE_ID -R myorg/myrepo --yes
 ```
 
-Create and resume return `running` once the container is ready. Suspend returns `suspended`. Save any work you need before deleting the workspace.
+Create and resume return `running` once the container is ready. If Docker
+reports a failing health check or has no published TCP binding for SSH on
+port 22, check the container before retrying resume. Suspend returns
+`suspended`. Save any work you need before deleting the workspace.
 
 ### Local container checks
 

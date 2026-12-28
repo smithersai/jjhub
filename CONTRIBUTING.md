@@ -218,7 +218,12 @@ The internal push endpoint rejects requests when the repo host token is unset.
 Before starting the CLI server, check both database clients with strict indexed access.
 PostgreSQL prepares the SDK statements, then the workspace probe creates a row with
 the server client, reads and updates it with the SDK, and checks that both clients
-hide it after deletion. The probe rolls back its transaction, including on failure.
+hide it after deletion. The probe opens two sessions on that workspace, checks
+that only the final close suspends it, then exercises cold and repeated resume.
+PostgreSQL stores the session state. A test double supplies container status
+and port bindings so the probe also covers failures that are hard to reproduce
+on a healthy Docker host. The separate CLI suite still uses Docker.
+The probe rolls back its transaction, including on failure.
 Use the same disposable local PostgreSQL service as above. Leave
 `JJHUB_DATABASE_URL` unset and set `JJHUB_DB_PASSWORD` for that service if needed.
 
