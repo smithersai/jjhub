@@ -76,8 +76,9 @@ describe("CLI: Repo Settings", () => {
       { repo: repoSlug, json: true },
     );
 
-    const body = jsonParse<{ archived: boolean }>(result);
+    const body = jsonParse<{ archived: boolean; is_archived: boolean }>(result);
     expect(body.archived).toBe(true);
+    expect(body.is_archived).toBe(body.archived);
   });
 
   test("jjhub repo unarchive unarchives the repository", async () => {
@@ -97,8 +98,9 @@ describe("CLI: Repo Settings", () => {
       { repo: repoSlug, json: true },
     );
 
-    const body = jsonParse<{ archived: boolean }>(result);
+    const body = jsonParse<{ archived: boolean; is_archived: boolean }>(result);
     expect(body.archived).toBe(false);
+    expect(body.is_archived).toBe(body.archived);
   });
 
   test("jjhub repo star stars the repository", async () => {

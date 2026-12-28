@@ -55,6 +55,42 @@ describe("CLI: Repository Transfer", () => {
     expect(oldResult.exitCode).not.toBe(0);
   });
 
+  test("rejects ambiguous destinations and preserves the repository ID on a confirmed --to transfer", async () => {
+    const name = uniqueName("cli-xfer-args");
+    const slug = `${OWNER}/${name}`;
+    const created = jsonParse<{ id: number }>(await cli(["repo", "create", name], { json: true }));
+    expect(created.id).toBeGreaterThan(0);
+    const ambiguous = await cli(
+      ["repo", "transfer", slug, "--new-owner", ORG, "--to", ORG, "--yes"],
+      { json: true },
+    );
+    expect(ambiguous.exitCode).not.toBe(0);
+    expect(ambiguous.stderr).toContain("exactly one");
+    const moved = await cli(["repo", "transfer", slug, "--to", ORG, "--yes"], { json: true });
+    const body = jsonParse<{ id: number; owner: string }>(moved);
+    expect(body.id).toBe(created.id);
+    expect(body.owner).toBe(ORG);
+  });
+
+  test("a destination name collision leaves both repositories under their original owners", async () => {
+    const name = uniqueName("cli-xfer-collision");
+    const source = jsonParse<{ id: number }>(await cli(["repo", "create", name], { json: true }));
+    const destination = jsonParse<{ id: number }>(
+      await cli(["repo", "create", name, "--org", ORG], { json: true }),
+    );
+    expect(source.id).not.toBe(destination.id);
+    const moved = await cli(
+      ["repo", "transfer", `${OWNER}/${name}`, "--new-owner", ORG, "--yes"],
+      { json: true },
+    );
+    expect(moved.exitCode).not.toBe(0);
+    expect(moved.stderr).toContain("already has a repository");
+    for (const [owner, id] of [[OWNER, source.id], [ORG, destination.id]] as const) {
+      const view = await cli(["repo", "view", `${owner}/${name}`], { json: true });
+      expect(jsonParse<{ id: number }>(view).id).toBe(id);
+    }
+  });
+
   test("jjhub repo transfer to nonexistent owner fails", async () => {
     const repoName = uniqueName("cli-xfer-bad");
 
@@ -84,7 +120,9 @@ describe("CLI: Repository Transfer", () => {
       { json: true },
     );
 
-    // Without --yes in non-interactive mode, should fail or abort
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("--yes");
+    const view = await cli(["repo", "view", `${OWNER}/${repoName}`], { json: true });
+    expect(jsonParse<{ owner: string }>(view).owner).toBe(OWNER);
   });
 });
