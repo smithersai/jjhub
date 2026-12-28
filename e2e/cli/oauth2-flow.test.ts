@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER } from "./helpers";
+import { cli, jsonParse, uniqueName, READ_TOKEN, OWNER } from "./helpers";
 
 describe("CLI: OAuth2 Application Management", () => {
   let appId = 0;
@@ -80,6 +80,25 @@ describe("CLI: OAuth2 Application Management", () => {
       redirect_uris: string[];
     };
     expect(body.redirect_uris.length).toBeGreaterThanOrEqual(2);
+  });
+
+  for (const uri of ["bad-url", "https://example.com/#fragment", "https://example.com,user"]) {
+    test(`reject invalid redirect replacement ${uri}`, async () => {
+      const path = `/api/oauth2/applications/${appId}`;
+      const invalid = await cli(["api", path, "-X", "PATCH", "-f", `redirect_uris=${uri}`], { json: true });
+      expect(invalid.exitCode).not.toBe(0);
+    });
+  }
+
+  test("both routes keep redirects owner-scoped and preserve the last valid list", async () => {
+    const path = `/api/oauth2/applications/${appId}`;
+    const other = await cli(["api", path], { token: READ_TOKEN, json: true });
+    expect(other.exitCode).not.toBe(0);
+    const app = jsonParse<{ client_id: string; redirect_uris: string[] }>(await cli(["api", path], { json: true }));
+    expect(app.client_id).toBe(clientId);
+    expect(app.redirect_uris).toEqual(["https://example.com/callback", "https://staging.example.com/callback"]);
+    expect(app).not.toHaveProperty("client_secret");
+    expect(app).not.toHaveProperty("client_secret_hash");
   });
 
   test("delete OAuth2 application", async () => {

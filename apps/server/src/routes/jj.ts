@@ -1,8 +1,6 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import {
-  forbidden,
-  getAuthInfo,
   getUser,
   parsePagination as parseStatusPagination,
   repoOwnerAndName,
@@ -10,6 +8,7 @@ import {
   writeRouteError,
 } from "@jjhub/sdk";
 import { getServices } from "../services";
+import { requireTokenScope } from "../lib/token-scope";
 
 // ---------------------------------------------------------------------------
 // Types — mirrors Go structs in internal/routes/jj_vcs.go & internal/repohost/client.go
@@ -320,19 +319,10 @@ app.get("/api/repos/:owner/:repo/operations", async (c) => {
 
 // ================================ Commit Statuses ================================
 
-function requireStatusScope(c: Context, write: boolean) {
-  const auth = getAuthInfo(c);
-  if (!auth?.isTokenAuth) return;
-  const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
-  if (scopes.some(scope => ["all", "repo", "repository", "write:repository"].includes(scope))) return;
-  if (!write && scopes.includes("read:repository")) return;
-  throw forbidden("insufficient repository scope");
-}
-
 // ---- POST /api/repos/:owner/:repo/statuses/:sha ----
 app.post("/api/repos/:owner/:repo/statuses/:sha", async (c) => {
   try {
-    requireStatusScope(c, true);
+    requireTokenScope(c, "write:repository");
     const { owner, repo } = repoOwnerAndName(c);
     const sha = requireStringParam(c, "sha", "sha is required");
     const services = getServices();
@@ -350,7 +340,7 @@ app.post("/api/repos/:owner/:repo/statuses/:sha", async (c) => {
 
 async function listCommitStatuses(c: Context) {
   try {
-    requireStatusScope(c, false);
+    requireTokenScope(c, "read:repository");
     const { owner, repo } = repoOwnerAndName(c);
     const matchChange = c.req.param("ref") !== undefined;
     const ref = requireStringParam(c, matchChange ? "ref" : "sha", "ref is required");

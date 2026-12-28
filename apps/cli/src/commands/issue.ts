@@ -226,6 +226,7 @@ export const issue = Cli.create("issue", {
       body: z.string().optional().describe("New body"),
       assignee: z.string().optional().describe("Replace assignees with this username"),
       label: z.string().optional().describe("Replace labels with this label name"),
+      "add-label": z.string().trim().min(1).optional().describe("Attach a label without replacing existing labels"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
@@ -237,7 +238,15 @@ export const issue = Cli.create("issue", {
         if (c.options.body !== undefined) patch.body = c.options.body;
         if (c.options.assignee !== undefined) patch.assignees = [c.options.assignee];
         if (c.options.label !== undefined) patch.labels = [c.options.label];
-        const issue = await api<IssueRecord>("PATCH", `/api/repos/${owner}/${repo}/issues/${number}`, patch);
+        const url = `/api/repos/${owner}/${repo}/issues/${number}`;
+        const addition = c.options["add-label"];
+        if (addition && Object.keys(patch).length > 0) {
+          throw new Error("Use --add-label separately from replacement edits");
+        }
+        if (addition) await api("POST", `${url}/labels`, { labels: [addition] });
+        const issue = addition
+          ? await api<IssueRecord>("GET", url)
+          : await api<IssueRecord>("PATCH", url, patch);
         if (shouldReturnStructuredOutput(c)) {
           return issue;
         }

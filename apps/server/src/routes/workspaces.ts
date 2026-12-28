@@ -2,8 +2,6 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import {
   type SSEEvent,
-  forbidden,
-  getAuthInfo,
   getUser,
   internal,
   repoOwnerAndName,
@@ -13,6 +11,7 @@ import {
   sseStreamWithInitial,
 } from "@jjhub/sdk";
 import { getServices } from "../services";
+import { requireTokenScope } from "../lib/token-scope";
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -69,13 +68,7 @@ function routeParam(c: Context, key: string, _message: string): string | null {
 async function workspaceAccess(c: Context, access: "read" | "write") {
   const actor = getUser(c);
   if (!actor) throw unauthorized("authentication required");
-  const auth = getAuthInfo(c);
-  if (auth?.isTokenAuth) {
-    const allowed = ["all", "repo", "repository", "write:repository"];
-    if (access === "read") allowed.push("read:repository");
-    const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
-    if (!scopes.some(scope => allowed.includes(scope))) throw forbidden("insufficient repository scope");
-  }
+  requireTokenScope(c, `${access}:repository`);
 
   const { owner, repo } = repoOwnerAndName(c);
   const service = getServices().repo;

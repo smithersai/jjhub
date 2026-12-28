@@ -2,8 +2,6 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import {
   badRequest,
-  forbidden,
-  getAuthInfo,
   getUser,
   writeRouteError,
   type SSEEvent,
@@ -13,6 +11,7 @@ import {
 } from "@jjhub/sdk";
 import { Result } from "better-result";
 import { getServices } from "../services";
+import { requireTokenScope } from "../lib/token-scope";
 
 // ---------------------------------------------------------------------------
 // Workflow response types
@@ -84,13 +83,7 @@ async function resolveRepoId(c: Context): Promise<string> {
   const owner = (c.req.param("owner") ?? "").trim();
   const repo = (c.req.param("repo") ?? "").trim();
   const write = c.req.method !== "GET" && c.req.method !== "HEAD";
-  const auth = getAuthInfo(c);
-  if (auth?.isTokenAuth) {
-    const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
-    const allowed = ["all", "repo", "repository", "write:repository"];
-    if (!write) allowed.push("read:repository");
-    if (!scopes.some(scope => allowed.includes(scope))) throw forbidden("insufficient repository scope");
-  }
+  requireTokenScope(c, write ? "write:repository" : "read:repository");
   const actor = getUser(c) ?? null;
   const service = getServices().repo;
   const result = write

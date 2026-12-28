@@ -14,8 +14,9 @@ describe("CLI: Bulk Operations", () => {
     jsonParse(result);
   });
 
-  test("create 10 issues in sequence", async () => {
-    for (let i = 1; i <= ISSUE_COUNT; i++) {
+  // Each CLI invocation keeps the normal test deadline and pacing budget.
+  for (let i = 1; i <= ISSUE_COUNT; i++) {
+    test(`create issue ${i} of ${ISSUE_COUNT} in sequence`, async () => {
       const result = await cli(
         ["issue", "create", "--title", `Bulk issue ${i}`, "--body", `Body for issue ${i}`],
         { repo: repoSlug, json: true },
@@ -24,8 +25,8 @@ describe("CLI: Bulk Operations", () => {
       const body = jsonParse<{ number: number; title: string }>(result);
       expect(body.number).toBe(i);
       expect(body.title).toBe(`Bulk issue ${i}`);
-    }
-  });
+    });
+  }
 
   test("list all issues returns correct count", async () => {
     const result = await cli(
@@ -61,17 +62,18 @@ describe("CLI: Bulk Operations", () => {
     }
   });
 
-  test("close multiple issues and verify state", async () => {
-    // Close issues 1 through 5
-    for (let i = 1; i <= 5; i++) {
+  for (let i = 1; i <= 5; i++) {
+    test(`close issue ${i} of 5`, async () => {
       const result = await cli(
         ["issue", "close", String(i)],
         { repo: repoSlug, json: true },
       );
       const body = jsonParse<{ number: number; state: string }>(result);
       expect(body.state).toBe("closed");
-    }
+    });
+  }
 
+  test("verify state after closing five issues", async () => {
     // List only open issues
     const openResult = await cli(
       ["issue", "list", "--state", "open"],
@@ -95,24 +97,23 @@ describe("CLI: Bulk Operations", () => {
     }
   });
 
-  test("create multiple labels and assign to issue", async () => {
-    const labels = ["bug", "enhancement", "documentation"];
-    for (const label of labels) {
-      await cli(
+  const labels = ["bug", "enhancement", "documentation"];
+  for (const label of labels) {
+    test(`create and attach ${label} to issue 6`, async () => {
+      const created = await cli(
         ["label", "create", label, "--color", "0075ca"],
         { repo: repoSlug, json: true },
       );
-    }
-
-    // Assign all labels to issue 6
-    for (const label of labels) {
-      await cli(
+      expect(jsonParse<{ name: string }>(created).name).toBe(label);
+      const attached = await cli(
         ["issue", "edit", "6", "--add-label", label],
         { repo: repoSlug, json: true },
       );
-    }
+      expect(jsonParse<{ number: number }>(attached).number).toBe(6);
+    });
+  }
 
-    // Verify issue has all labels
+  test("adding labels preserves all previous labels", async () => {
     const viewResult = await cli(
       ["issue", "view", "6"],
       { repo: repoSlug, json: true },

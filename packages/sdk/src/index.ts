@@ -56,7 +56,7 @@ export {
 
 // Services
 export { AdminService } from "./services/admin";
-export { createAuthService } from "./services/auth";
+export { createAuthService, normalizeTokenScope } from "./services/auth";
 export { UserService } from "./services/user";
 export { RepoService } from "./services/repo";
 export { IssueService } from "./services/issue";

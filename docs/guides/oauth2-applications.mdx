@@ -35,10 +35,17 @@ Confidential clients authenticate with a `client_secret` during the token exchan
 
 ### Via API
 
+The application owner needs `read:user` to list registrations and `write:user`
+to manage them. Use `PATCH /api/oauth2/applications/{id}` with a
+`redirect_uris` array to replace the callbacks. The CLI also accepts
+`/api/user/applications/oauth2` with comma-separated callbacks from a single
+`-f redirect_uris=...` argument. The CLI route defaults to confidential clients.
+Specify `confidential` explicitly in JSON when using the canonical endpoint.
+
 Create an OAuth2 application by sending a POST request:
 
 ```bash
-curl -X POST https://api.jjhub.tech/api/user/oauth2/applications \
+curl -X POST https://api.jjhub.tech/api/oauth2/applications \
   -H "Authorization: Bearer jjhub_your_token" \
   -H "Content-Type: application/json" \
   -d '{
@@ -70,7 +77,7 @@ The `client_secret` is shown once at creation time. Store it securely. If you lo
 For a public client (such as a mobile app or SPA), set `confidential` to `false`:
 
 ```bash
-curl -X POST https://api.jjhub.tech/api/user/oauth2/applications \
+curl -X POST https://api.jjhub.tech/api/oauth2/applications \
   -H "Authorization: Bearer jjhub_your_token" \
   -H "Content-Type: application/json" \
   -d '{
@@ -310,7 +317,7 @@ Your application should handle `401 Unauthorized` responses gracefully by direct
 ### List Your Applications
 
 ```bash
-curl https://api.jjhub.tech/api/user/oauth2/applications \
+curl https://api.jjhub.tech/api/oauth2/applications \
   -H "Authorization: Bearer jjhub_your_token"
 ```
 
@@ -334,14 +341,14 @@ curl https://api.jjhub.tech/api/user/oauth2/applications \
 ### Get a Single Application
 
 ```bash
-curl https://api.jjhub.tech/api/user/oauth2/applications/1 \
+curl https://api.jjhub.tech/api/oauth2/applications/1 \
   -H "Authorization: Bearer jjhub_your_token"
 ```
 
 ### Update an Application
 
 ```bash
-curl -X PATCH https://api.jjhub.tech/api/user/oauth2/applications/1 \
+curl -X PATCH https://api.jjhub.tech/api/oauth2/applications/1 \
   -H "Authorization: Bearer jjhub_your_token" \
   -H "Content-Type: application/json" \
   -d '{
@@ -361,7 +368,7 @@ Updating the registered scopes does not retroactively change existing user grant
 If your client secret is compromised, regenerate it immediately:
 
 ```bash
-curl -X POST https://api.jjhub.tech/api/user/oauth2/applications/1/secret \
+curl -X POST https://api.jjhub.tech/api/oauth2/applications/1/secret \
   -H "Authorization: Bearer jjhub_your_token"
 ```
 
@@ -378,7 +385,7 @@ The previous client secret is invalidated immediately. Update your application's
 ### Delete an Application
 
 ```bash
-curl -X DELETE https://api.jjhub.tech/api/user/oauth2/applications/1 \
+curl -X DELETE https://api.jjhub.tech/api/oauth2/applications/1 \
   -H "Authorization: Bearer jjhub_your_token"
 ```
 
@@ -430,12 +437,12 @@ Your application should handle these error responses:
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
-| `GET` | `/api/user/oauth2/applications` | List your OAuth2 applications |
-| `POST` | `/api/user/oauth2/applications` | Register a new OAuth2 application |
-| `GET` | `/api/user/oauth2/applications/:id` | Get an application |
-| `PATCH` | `/api/user/oauth2/applications/:id` | Update an application |
-| `DELETE` | `/api/user/oauth2/applications/:id` | Delete an application |
-| `POST` | `/api/user/oauth2/applications/:id/secret` | Regenerate client secret |
+| `GET` | `/api/oauth2/applications` | List your OAuth2 applications |
+| `POST` | `/api/oauth2/applications` | Register a new OAuth2 application |
+| `GET` | `/api/oauth2/applications/:id` | Get an application |
+| `PATCH` | `/api/oauth2/applications/:id` | Update an application |
+| `DELETE` | `/api/oauth2/applications/:id` | Delete an application |
+| `POST` | `/api/oauth2/applications/:id/secret` | Regenerate client secret |
 
 ### Authorization and Token Exchange
 

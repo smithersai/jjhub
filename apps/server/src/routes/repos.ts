@@ -13,6 +13,7 @@ import {
 } from "@jjhub/sdk";
 import { Result } from "better-result";
 import { getServices } from "../services";
+import { requireTokenScope } from "../lib/token-scope";
 
 // ---------------------------------------------------------------------------
 // Types — mirrors Go structs in internal/routes/repos.go & internal/services/repo.go
@@ -161,6 +162,7 @@ const app = new Hono();
 // ---- POST /api/user/repos ----
 app.post("/api/user/repos", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("not authenticated"));
@@ -190,6 +192,7 @@ app.post("/api/user/repos", async (c) => {
 // ---- POST /api/orgs/:org/repos ----
 app.post("/api/orgs/:org/repos", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -245,6 +248,7 @@ app.get("/api/repos/:owner/:repo", async (c) => {
 // ---- PATCH /api/repos/:owner/:repo ----
 app.patch("/api/repos/:owner/:repo", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -280,6 +284,7 @@ app.patch("/api/repos/:owner/:repo", async (c) => {
 // ---- DELETE /api/repos/:owner/:repo ----
 app.delete("/api/repos/:owner/:repo", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -325,6 +330,7 @@ app.get("/api/repos/:owner/:repo/topics", async (c) => {
 // ---- PUT /api/repos/:owner/:repo/topics ----
 app.put("/api/repos/:owner/:repo/topics", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -385,6 +391,7 @@ app.get("/api/repos/:owner/:repo/stargazers", async (c) => {
 // ---- PUT /api/user/starred/:owner/:repo ----
 app.put("/api/user/starred/:owner/:repo", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -409,6 +416,7 @@ app.put("/api/user/starred/:owner/:repo", async (c) => {
 // ---- DELETE /api/user/starred/:owner/:repo ----
 app.delete("/api/user/starred/:owner/:repo", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -433,6 +441,7 @@ app.delete("/api/user/starred/:owner/:repo", async (c) => {
 // ---- POST /api/repos/:owner/:repo/forks ----
 app.post("/api/repos/:owner/:repo/forks", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -507,6 +516,7 @@ app.get("/api/repos/:owner/:repo/git/commits/:sha", async (c) => {
 // ---- POST /api/repos/:owner/:repo/archive ----
 app.post("/api/repos/:owner/:repo/archive", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -531,6 +541,7 @@ app.post("/api/repos/:owner/:repo/archive", async (c) => {
 // ---- POST /api/repos/:owner/:repo/unarchive ----
 app.post("/api/repos/:owner/:repo/unarchive", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));
@@ -555,6 +566,7 @@ app.post("/api/repos/:owner/:repo/unarchive", async (c) => {
 // ---- POST /api/repos/:owner/:repo/transfer ----
 app.post("/api/repos/:owner/:repo/transfer", async (c) => {
   try {
+    requireTokenScope(c, "write:repository");
     const user = getUser(c);
     if (!user) {
       return writeRouteError(c, unauthorized("authentication required"));

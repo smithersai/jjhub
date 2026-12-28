@@ -238,6 +238,32 @@ function constantTimeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
+function validateRedirectUris(uris: string[]) {
+  if (!Array.isArray(uris) || uris.length === 0) {
+    throw validationFailed({
+      resource: "OAuth2Application",
+      field: "redirect_uris",
+      code: "missing_field",
+    });
+  }
+  for (let i = 0; i < uris.length; i++) {
+    try {
+      const raw = uris[i];
+      if (typeof raw !== "string") throw new Error("invalid redirect URI");
+      const parsed = new URL(raw);
+      if (!parsed.protocol || !parsed.host || parsed.hash || parsed.username || parsed.password) {
+        throw new Error("missing scheme or host");
+      }
+    } catch {
+      throw validationFailed({
+        resource: "OAuth2Application",
+        field: `redirect_uris[${i}]`,
+        code: "invalid",
+      });
+    }
+  }
+}
+
 /** Convert a DB application row to API response (omitting secret hash). */
 function toOAuth2ApplicationResponse(
   app: CreateOAuth2ApplicationRow
@@ -299,27 +325,7 @@ export class OAuth2Service {
       });
     }
 
-    if (!req.redirect_uris || req.redirect_uris.length === 0) {
-      throw validationFailed({
-        resource: "OAuth2Application",
-        field: "redirect_uris",
-        code: "missing_field",
-      });
-    }
-    for (let i = 0; i < req.redirect_uris.length; i++) {
-      try {
-        const parsed = new URL(req.redirect_uris[i]!);
-        if (!parsed.protocol || !parsed.host) {
-          throw new Error("missing scheme or host");
-        }
-      } catch {
-        throw validationFailed({
-          resource: "OAuth2Application",
-          field: `redirect_uris[${i}]`,
-          code: "invalid",
-        });
-      }
-    }
+    validateRedirectUris(req.redirect_uris);
 
     if (req.confidential === undefined || req.confidential === null) {
       throw validationFailed({
@@ -384,6 +390,21 @@ export class OAuth2Service {
       throw notFound("oauth2 application not found");
     }
     return toOAuth2ApplicationResponse(app);
+  }
+
+  async updateRedirectUris(appID: number, ownerID: number, uris: string[]): Promise<OAuth2ApplicationResponse> {
+    validateRedirectUris(uris);
+    const current = await this.getApplication(appID, ownerID);
+    const updated = await updateOAuth2Application(this.sql, {
+      id: String(appID),
+      ownerId: String(ownerID),
+      name: current.name,
+      redirectUris: uris,
+      scopes: current.scopes,
+      confidential: current.confidential,
+    });
+    if (!updated) throw notFound("oauth2 application not found");
+    return toOAuth2ApplicationResponse(updated);
   }
 
   // -----------------------------------------------------------------------

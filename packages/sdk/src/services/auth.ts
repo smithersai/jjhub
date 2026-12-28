@@ -183,7 +183,7 @@ const SCOPE_ADMIN = "admin";
 const SCOPE_READ_ADMIN = "read:admin";
 const SCOPE_WRITE_ADMIN = "write:admin";
 
-function normalizeTokenScope(raw: string): string {
+export function normalizeTokenScope(raw: string): string {
   const scope = raw.trim().toLowerCase();
   if (scope === "") return "";
 
