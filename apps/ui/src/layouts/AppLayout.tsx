@@ -132,9 +132,9 @@ export default function AppLayout(props: AppLayoutProps) {
                     navigate('/', { replace: true });
                 }
             } else {
-                // Auth failed — clear any stale token
-                const hadToken = getStoredToken() !== null;
-                if (hadToken) {
+                // Only a 401 proves the token is bad. Keep it through rate limits
+                // and server errors so the next load can retry with it.
+                if (res.status === 401 && getStoredToken() !== null) {
                     clearLocalAuth();
                 }
                 setUser(null);

@@ -321,7 +321,12 @@ export function App({ initialRepo }: AppProps) {
       }
 
       // Notifications shortcut (Shift+N) from any non-input screen
-      if (input === "N" && !inputActiveScreens.has(currentScreen.name)) {
+      // except the diff viewer, where N means "previous file".
+      if (
+        input === "N" &&
+        currentScreen.name !== "diff" &&
+        !inputActiveScreens.has(currentScreen.name)
+      ) {
         navigate("notifications");
         return;
       }
@@ -393,7 +398,7 @@ export function App({ initialRepo }: AppProps) {
 
       {/* Screen content (hidden when command palette is open) */}
       {!showCommandPalette && (
-        <ErrorBoundary context={SCREEN_LABELS[name] ?? name}>
+        <ErrorBoundary context={SCREEN_LABELS[name] ?? name} resetKey={currentScreen}>
           {name === "dashboard" && <Dashboard onNavigate={navigate} />}
 
           {name === "repo" && (

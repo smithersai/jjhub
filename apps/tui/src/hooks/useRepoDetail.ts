@@ -20,7 +20,11 @@ export function useRepoDetail(context: RepoContext): UseRepoDetailResult {
     }, []);
 
     useEffect(() => {
-        if (!context.owner || !context.repo) return;
+        if (!context.owner || !context.repo) {
+            setError(new Error("Repository owner and name are required"));
+            setLoading(false);
+            return;
+        }
 
         let cancelled = false;
         setLoading(true);

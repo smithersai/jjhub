@@ -64,8 +64,8 @@ jj describe -m "Add feature X"
 # Create a new change on top of the current one
 jj new -m "Follow-up improvement"
 
-# Push to JJHub
-jj git push
+# Push both changes to JJHub (creates a bookmark at the current change)
+jj git push --change @
 ```
 
 See the [jj Concepts Guide](/cli-reference/jj-concepts) for a full introduction to working with Jujutsu.

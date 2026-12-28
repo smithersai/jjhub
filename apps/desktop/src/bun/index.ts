@@ -17,12 +17,18 @@ process.env.JJHUB_DB_MODE = "pglite";
 process.env.JJHUB_PORT = "4000";
 
 const DAEMON_URL = "http://localhost:4000";
+// Bundled by the `copy` entries in electrobun.config.ts
+const LOADING_URL = "views://mainview/index.html";
 const APP_VERSION = "0.0.1";
 
 // ---------------------------------------------------------------------------
 // 2. Start the JJHub daemon in-process
 // ---------------------------------------------------------------------------
 let serverCleanup: (() => Promise<void>) | undefined;
+// False until the daemon has started; windows show the loading view until then.
+let daemonReady = false;
+// Page chosen from the tray during boot, opened once the daemon is ready.
+let pendingPath = "";
 
 async function startDaemon(): Promise<void> {
   try {
@@ -38,11 +44,16 @@ async function startDaemon(): Promise<void> {
     }
 
     console.log(`JJHub daemon running at ${DAEMON_URL}`);
+  } catch (err) {
+    console.error("Failed to start JJHub daemon:", err);
+    throw err;
+  }
 
+  try {
     // Configure the UI transport to use IPC (direct in-process calls)
     configureTransport({ mode: "ipc" });
   } catch (err) {
-    console.error("Failed to start JJHub daemon:", err);
+    console.error("Failed to configure the UI transport:", err);
   }
 }
 
@@ -54,10 +65,10 @@ let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
 // Preload script injected into every webview to signal IPC mode to the SolidJS app
 const PRELOAD_SCRIPT = `window.__JJHUB_TRANSPORT = "ipc";`;
 
-function createWindow(): void {
+function createWindow(url = daemonReady ? DAEMON_URL : LOADING_URL): void {
   mainWindow = new BrowserWindow({
     title: "JJHub",
-    url: DAEMON_URL,
+    url,
     frame: {
       width: 1280,
       height: 860,
@@ -81,35 +92,21 @@ function showWindow(): void {
 }
 
 function navigateMainWindow(path: string): void {
+  if (!daemonReady) {
+    pendingPath = path;
+    showWindow();
+    return;
+  }
+
   if (mainWindow) {
     try {
       mainWindow.webview.loadURL(`${DAEMON_URL}${path}`);
       mainWindow.show();
     } catch {
-      mainWindow = new BrowserWindow({
-        title: "JJHub",
-        url: `${DAEMON_URL}${path}`,
-        frame: {
-          width: 1280,
-          height: 860,
-          x: 100,
-          y: 100,
-        },
-        preload: PRELOAD_SCRIPT,
-      });
+      createWindow(`${DAEMON_URL}${path}`);
     }
   } else {
-    mainWindow = new BrowserWindow({
-      title: "JJHub",
-      url: `${DAEMON_URL}${path}`,
-      frame: {
-        width: 1280,
-        height: 860,
-        x: 100,
-        y: 100,
-      },
-      preload: PRELOAD_SCRIPT,
-    });
+    createWindow(`${DAEMON_URL}${path}`);
   }
 }
 
@@ -212,7 +209,7 @@ function buildTrayMenu(syncState: SyncState): MenuItemConfig[] {
       type: "normal",
       label: "Force Sync",
       action: "force-sync",
-      enabled: syncState.status !== SyncStatus.Syncing,
+      enabled: daemonReady && syncState.status !== SyncStatus.Syncing,
     },
     { type: "separator" },
 
@@ -304,11 +301,7 @@ tray.on("tray-clicked", (event: any) => {
 // ---------------------------------------------------------------------------
 // 5. Sync monitor integration
 // ---------------------------------------------------------------------------
-startSyncMonitor(DAEMON_URL, (syncState) => {
-  updateTray(syncState);
-});
-
-// Set initial tray menu
+// Set the initial tray menu; main() starts the monitor once the daemon is ready.
 updateTray(currentState());
 
 // ---------------------------------------------------------------------------
@@ -344,8 +337,24 @@ process.on("SIGTERM", gracefulShutdown);
 // 7. Boot sequence
 // ---------------------------------------------------------------------------
 async function main(): Promise<void> {
-  await startDaemon();
   createWindow();
+  try {
+    await startDaemon();
+  } catch (err) {
+    await Utils.showMessageBox({
+      type: "error",
+      title: "JJHub could not start",
+      message: "The JJHub daemon failed to start.",
+      detail: err instanceof Error ? err.message : String(err),
+      buttons: ["Quit"],
+    });
+    throw err;
+  }
+
+  daemonReady = true;
+  updateTray(currentState());
+  startSyncMonitor(DAEMON_URL, updateTray);
+  navigateMainWindow(pendingPath);
   console.log("JJHub desktop app started! Look for the tray icon in your menu bar.");
 }
 

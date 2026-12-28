@@ -8,6 +8,7 @@ import {
   createWorkflowArtifactHelpers,
   getWorkflowArtifactClient,
   setWorkflowArtifactClient,
+  type JJHubWorkflowCtx,
   type WorkflowArtifactClient,
 } from "./artifacts";
 import { createWorkflowCacheHelpers } from "./cache";
@@ -168,6 +169,35 @@ describe("packages/workflow JJHub wrappers", () => {
     ]);
   });
 
+  test("JJHubWorkflowCtx exposes cache to extracted build functions", () => {
+    const schemas = { buildResult: z.object({ ok: z.boolean() }) };
+    const workflowApi = createSmithers(schemas, {
+      dbPath: createTempDbPath(),
+      journalMode: "MEMORY",
+    });
+
+    function build(ctx: JJHubWorkflowCtx<typeof schemas>) {
+      return workflowApi.Workflow({
+        name: "ci",
+        children: workflowApi.Task({
+          id: "build",
+          output: "buildResult",
+          cache: ctx.cache.restore("deps", "bun.lock"),
+          children: "Run the build",
+        }),
+      });
+    }
+
+    const rendered = workflowApi.smithers(build).build({ runId: "run-123" } as any);
+    const typedRendered = rendered as ReactElement<WorkflowElementProps>;
+
+    expect(typedRendered.props.children.props.cache).toEqual({
+      action: "restore",
+      key: "deps",
+      hash_files: ["bun.lock"],
+    });
+  });
+
   test("artifact helpers delegate to the runtime client", async () => {
     const calls: Array<{ method: string; args: unknown[] }> = [];
     const client: WorkflowArtifactClient = {
@@ -221,14 +251,14 @@ describe("packages/workflow JJHub wrappers", () => {
     ]);
   });
 
-  test("artifact helpers fail closed when no runtime client is installed", () => {
+  test("artifact helpers fail closed when no runtime client is installed", async () => {
     setWorkflowArtifactClient(undefined);
     const artifacts = createWorkflowArtifactHelpers();
 
-    expect(() => artifacts.upload("report.txt", "dist/report.txt")).toThrow(
+    await expect(artifacts.upload("report.txt", "dist/report.txt")).rejects.toThrow(
       "artifacts.upload is unavailable in this runtime",
     );
-    expect(() => artifacts.download("report.txt", "tmp/report.txt")).toThrow(
+    await expect(artifacts.download("report.txt", "tmp/report.txt")).rejects.toThrow(
       "artifacts.download is unavailable in this runtime",
     );
   });

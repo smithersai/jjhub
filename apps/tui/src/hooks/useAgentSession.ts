@@ -103,6 +103,7 @@ export function useAgentSession(context: RepoContext): UseAgentSessionResult {
                 }
 
                 const decoder = new TextDecoder();
+                let buffer = "";
                 let assistantContent = "";
                 const assistantId = `stream-${Date.now()}`;
 
@@ -119,11 +120,12 @@ export function useAgentSession(context: RepoContext): UseAgentSessionResult {
 
                 while (true) {
                     const { done, value } = await reader.read();
-                    if (done) break;
-
-                    const chunk = decoder.decode(value, { stream: true });
-                    const lines = chunk.split("\n");
-                    for (const line of lines) {
+                    buffer += done ? decoder.decode() : decoder.decode(value, { stream: true });
+                    const lines = buffer.split("\n");
+                    // Hold back the incomplete last line until the rest of it arrives.
+                    buffer = done ? "" : (lines.pop() ?? "");
+                    for (const rawLine of lines) {
+                        const line = rawLine.replace(/\r$/, "");
                         if (line.startsWith("data: ")) {
                             const data = line.slice(6);
                             if (data === "[DONE]") continue;
@@ -151,6 +153,8 @@ export function useAgentSession(context: RepoContext): UseAgentSessionResult {
                             }
                         }
                     }
+
+                    if (done) break;
                 }
             } catch (err) {
                 if (controller.signal.aborted) return;

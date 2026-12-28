@@ -3,7 +3,8 @@
   "private": true,
   "scripts": {
     "dev": "mintlify dev",
-    "build": "mintlify validate"
+    "build": "mintlify validate",
+    "test": "node --test tests/examples.test.mjs"
   },
   "devDependencies": {
     "mintlify": "^4"

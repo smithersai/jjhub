@@ -52,8 +52,8 @@ main
 jj new main -m "Feature base"
 jj new -m "Feature detail"
 
-# Push the whole stack
-jj git push --all
+# Push the whole stack (creates a bookmark at the tip; ancestors are included)
+jj git push --change @
 ```
 
 ## Landing Requests (not Pull Requests)

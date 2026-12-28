@@ -40,6 +40,54 @@ describe('createAuthenticatedEventSource', () => {
         vi.restoreAllMocks();
     });
 
+    it('discards an event truncated by a clean end of stream', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(new Response(JSON.stringify({ ticket: 'ticket-1' }), { status: 200 }))
+            .mockResolvedValueOnce(sseResponse('id: 6\ndata: {"id":6}\n\n', 'id: 7\ndata: {"id":'))
+            .mockResolvedValueOnce(new Response(JSON.stringify({ ticket: 'ticket-2' }), { status: 200 }))
+            .mockResolvedValueOnce(sseResponse('id: 8\ndata: {"id":8}\n\n'));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const payloads: string[] = [];
+        await new Promise<void>((resolve) => {
+            const client = createAuthenticatedEventSource('/api/notifications', {
+                headers: { Authorization: 'token jjhub_explicit_token' },
+            });
+            client.addEventListener('message', (event) => {
+                payloads.push(event.data);
+                if (event.lastEventId === '8') {
+                    client.close();
+                    resolve();
+                }
+            });
+        });
+
+        expect(payloads).toEqual(['{"id":6}', '{"id":8}']);
+        const [, reconnectInit] = fetchMock.mock.calls[3] as [string, RequestInit];
+        expect(new Headers(reconnectInit.headers).get('Last-Event-ID')).toBe('6');
+    });
+
+    it('stops dispatching buffered events once a listener closes the client', async () => {
+        const fetchMock = vi.fn()
+            .mockResolvedValueOnce(new Response(JSON.stringify({ ticket: 'ticket-1' }), { status: 200 }))
+            .mockResolvedValueOnce(sseResponse('data: first\n\ndata: second\n\n'));
+        vi.stubGlobal('fetch', fetchMock);
+
+        const payloads: string[] = [];
+        await new Promise<void>((resolve) => {
+            const client = createAuthenticatedEventSource('/api/notifications', {
+                headers: { Authorization: 'token jjhub_explicit_token' },
+            });
+            client.addEventListener('message', (event) => {
+                payloads.push(event.data);
+                client.close();
+                resolve();
+            });
+        });
+
+        expect(payloads).toEqual(['first']);
+    });
+
     it('exchanges a stored token for an SSE ticket and keeps the PAT out of the stream URL', async () => {
         const rawToken = 'jjhub_0123456789abcdef0123456789abcdef01234567';
         window.localStorage.setItem('jjhub_token', rawToken);

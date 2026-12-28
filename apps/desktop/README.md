@@ -60,17 +60,21 @@ apps/desktop/
   electrobun.config.ts  -- ElectroBun build configuration
 ```
 
-The main process (`src/bun/index.ts`) does three things on startup:
+The main process (`src/bun/index.ts`) does four things on startup:
 
 1. Sets `JJHUB_DB_MODE=pglite` and `JJHUB_PORT=4000`
-2. Dynamically imports `@jjhub/server` to boot the Hono-based daemon
-3. Creates a `BrowserWindow` pointing at `http://localhost:4000`
+2. Opens a `BrowserWindow` on the bundled loading screen
+3. Dynamically imports `@jjhub/server` to boot the Hono-based daemon
+4. Points the window at `http://localhost:4000` and starts the sync monitor
+
+If the daemon fails to start, the app shows an error dialog and exits. Pages
+chosen from the tray during boot open once the daemon is ready.
 
 ## Check the sync menu
 
-From the repository root, run `bun test apps/desktop/test/sync-status.test.ts`.
-These loopback tests exercise the monitor without opening a window or
-connecting to a remote repository.
+From the repository root, run `bun test apps/desktop/test`. The tests use
+loopback or stubbed requests and a stubbed native layer, so they never open a
+window or connect to a remote repository.
 
 Every ten seconds the monitor reads `sync_status` and `pending_count` from
 [`GET /api/daemon/status`](../server/src/routes/daemon.ts). A reachable daemon

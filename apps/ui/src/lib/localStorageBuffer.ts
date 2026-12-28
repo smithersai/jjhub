@@ -61,13 +61,12 @@ export function queueBufferedWrite(storageKey: string, content: string, dirtyKey
 
     const timeout = window.setTimeout(() => {
         pendingWrites.delete(storageKey);
-        const didWrite = writeEntry(storageKey, {
+        writeEntry(storageKey, {
             content,
             updatedAt: Date.now(),
         });
-        if (didWrite) {
-            setDirtyFile(dirtyKey, true);
-        }
+        // The edit is unsaved whether or not the draft could be stored.
+        setDirtyFile(dirtyKey, true);
     }, debounceMs);
 
     pendingWrites.set(storageKey, timeout);

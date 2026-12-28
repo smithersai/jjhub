@@ -274,24 +274,17 @@ class FetchSSEClient implements SSEClient {
                 buffer += decoder.decode(value, { stream: true });
                 buffer = this.processBuffer(buffer);
             }
-
-            buffer += decoder.decode();
-            buffer = this.processBuffer(buffer);
-            if (buffer.length > 0) {
-                this.processLine(buffer.replace(/\r$/, ''));
-            }
-            this.flushEvent();
-        } catch (error) {
-            this.resetPendingEvent();
-            throw error;
         } finally {
+            // An event is complete only after a blank line. Drop anything else so
+            // the reconnect resumes from the last complete event.
+            this.resetPendingEvent();
             reader.releaseLock();
         }
     }
 
     private processBuffer(buffer: string): string {
         let remaining = buffer;
-        while (true) {
+        while (!this.closed) {
             const newlineIndex = remaining.indexOf('\n');
             if (newlineIndex === -1) {
                 return remaining;
@@ -301,6 +294,8 @@ class FetchSSEClient implements SSEClient {
             remaining = remaining.slice(newlineIndex + 1);
             this.processLine(rawLine.replace(/\r$/, ''));
         }
+
+        return remaining;
     }
 
     private processLine(line: string): void {

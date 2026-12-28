@@ -207,7 +207,7 @@ export function definePreview(config: PreviewConfig): PreviewDefinition {
   validateServices(config.services);
 
   if (
-    !config.start &&
+    !config.start?.trim() &&
     !config.setup
   ) {
     throw new Error(

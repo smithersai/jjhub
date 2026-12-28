@@ -98,9 +98,11 @@ function AgentSessionListView({
 }) {
   const [selectedIndex, setSelectedIndex] = React.useState(0);
 
-  useInput((input) => {
-    if (input === "d" && items.length > 0) {
-      const item = items[selectedIndex];
+  useInput((input, key) => {
+    // Ctrl+D is List's page down, not delete.
+    if (input === "d" && !key.ctrl && items.length > 0) {
+      // List clamps its selection the same way when items shrink.
+      const item = items[Math.min(selectedIndex, items.length - 1)];
       if (item) onDelete(item);
     }
   });

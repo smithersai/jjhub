@@ -47,6 +47,9 @@ const state: SyncState = {
 let pollTimer: ReturnType<typeof setInterval> | null = null;
 let callback: SyncStatusCallback | null = null;
 let daemonBaseUrl = "http://localhost:4000";
+// Identifies the newest request; responses to older ones are discarded.
+let latestRequest = 0;
+let forceSyncInFlight = false;
 
 const POLL_INTERVAL_MS = 10_000; // 10 seconds
 
@@ -109,7 +112,8 @@ export function startSyncMonitor(
   checkSync(daemonUrl);
 
   pollTimer = setInterval(() => {
-    checkSync(daemonUrl);
+    // A force sync refreshes the status itself once it finishes.
+    if (!forceSyncInFlight) checkSync(daemonUrl);
   }, POLL_INTERVAL_MS);
 }
 
@@ -120,10 +124,16 @@ export function stopSyncMonitor(): void {
     pollTimer = null;
   }
   callback = null;
+  // Ignore responses that arrive after the monitor stops.
+  latestRequest++;
+  forceSyncInFlight = false;
 }
 
 /** Trigger an immediate sync attempt. */
 export function forceSyncNow(): void {
+  if (forceSyncInFlight) return;
+  forceSyncInFlight = true;
+  const request = ++latestRequest;
   const url = daemonBaseUrl;
   state.status = SyncStatus.Syncing;
   state.lastError = null;
@@ -135,14 +145,16 @@ export function forceSyncNow(): void {
     body: "{}",
   })
     .then((res) => {
+      if (request !== latestRequest) return;
       if (!res.ok) {
+        forceSyncInFlight = false;
         updateState(SyncStatus.Error, state.pendingCount, `Sync returned ${res.status}`);
         return;
       }
-      return checkSync(url);
+      return checkSync(url, request);
     })
     .catch((err) => {
-      updateState(SyncStatus.Offline, state.pendingCount, String(err));
+      if (settle(request)) updateState(SyncStatus.Offline, state.pendingCount, String(err));
     });
 }
 
@@ -150,14 +162,26 @@ export function forceSyncNow(): void {
 // Internal
 // ---------------------------------------------------------------------------
 
-async function checkSync(daemonUrl: string): Promise<void> {
+/** Finish a request; returns false if a newer one has replaced it. */
+function settle(request: number): boolean {
+  if (request !== latestRequest) return false;
+  forceSyncInFlight = false;
+  return true;
+}
+
+async function checkSync(
+  daemonUrl: string,
+  request = ++latestRequest,
+): Promise<void> {
   try {
     const res = await fetch(`${daemonUrl}/api/daemon/status`, {
       signal: AbortSignal.timeout(5_000),
     });
 
     if (!res.ok) {
-      updateState(SyncStatus.Error, 0, `Daemon status returned ${res.status}`);
+      if (settle(request)) {
+        updateState(SyncStatus.Error, 0, `Daemon status returned ${res.status}`);
+      }
       return;
     }
 
@@ -169,6 +193,8 @@ async function checkSync(daemonUrl: string): Promise<void> {
       unreadNotifications?: number;
       recentRepos?: Array<{ fullName: string; lastAccessed: string }>;
     };
+
+    if (!settle(request)) return;
 
     const pending = body.pending_count ?? body.pendingSyncCount ?? 0;
     const status = body.sync_status ?? (pending > 0 ? SyncStatus.Syncing : SyncStatus.Online);
@@ -200,7 +226,7 @@ async function checkSync(daemonUrl: string): Promise<void> {
     state.recentRepos = repos;
     updateState(status, pending, body.error ?? null, menuChanged);
   } catch (err) {
-    updateState(SyncStatus.Offline, 0, String(err));
+    if (settle(request)) updateState(SyncStatus.Offline, 0, String(err));
   }
 }
 

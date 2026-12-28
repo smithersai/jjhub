@@ -27,7 +27,11 @@ let highlighterPromise: Promise<DiffHighlighter> | null = null;
 
 export function getDiffHighlighter(): Promise<DiffHighlighter> {
     if (!highlighterPromise) {
-        highlighterPromise = getDiffViewHighlighter([...DIFF_LANGUAGES]) as unknown as Promise<DiffHighlighter>;
+        highlighterPromise = (getDiffViewHighlighter([...DIFF_LANGUAGES]) as unknown as Promise<DiffHighlighter>)
+            .catch((error: unknown) => {
+                highlighterPromise = null;
+                throw error;
+            });
     }
     return highlighterPromise;
 }

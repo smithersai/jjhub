@@ -29,12 +29,15 @@ export function List({
   emptyMessage = "No items",
   emptyHint,
 }: ListProps) {
-  const [selectedIndex, setSelectedIndex] = useState(0);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const [rawSelectedIndex, setSelectedIndex] = useState(0);
+  const [rawScrollOffset, setScrollOffset] = useState(0);
+  // Items can shrink (filters, deletes), so clamp to what is there now.
+  const selectedIndex = Math.max(0, Math.min(rawSelectedIndex, items.length - 1));
+  const scrollOffset = Math.min(rawScrollOffset, Math.max(0, items.length - maxVisible));
 
   useInput(
     (input, key) => {
-      if (!active) return;
+      if (!active || items.length === 0) return;
 
       if (input === "j" || key.downArrow) {
         const next = Math.min(selectedIndex + 1, items.length - 1);

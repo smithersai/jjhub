@@ -16,7 +16,7 @@ import {
   createWorkflowArtifactHelpers,
   type JJHubWorkflowCtx,
 } from "./artifacts";
-import { createWorkflowCacheHelpers, type WorkflowCacheDescriptor, type WorkflowCacheHelpers } from "./cache";
+import { createWorkflowCacheHelpers, type WorkflowCacheDescriptor } from "./cache";
 import type { TriggerDescriptor } from "./triggers";
 
 // ── JJHub-extended props ────────────────────────────────────────────────────
@@ -54,7 +54,7 @@ export type CreateJJHubSmithersApi<Schema> = Omit<
   Workflow: (props: JJHubWorkflowProps) => React.ReactElement;
   Task: <Row>(props: JJHubTaskProps<Row>) => React.ReactElement;
   smithers: (
-    build: (ctx: JJHubWorkflowCtx<Schema> & { cache: WorkflowCacheHelpers }) => React.ReactElement,
+    build: (ctx: JJHubWorkflowCtx<Schema>) => React.ReactElement,
     opts?: SmithersWorkflowOptions,
   ) => SmithersWorkflow<Schema>;
 };
@@ -86,7 +86,7 @@ export function createSmithers<
   }
 
   function smithers(
-    build: (ctx: JJHubWorkflowCtx<Schemas> & { cache: WorkflowCacheHelpers }) => React.ReactElement,
+    build: (ctx: JJHubWorkflowCtx<Schemas>) => React.ReactElement,
     workflowOpts?: SmithersWorkflowOptions,
   ): SmithersWorkflow<Schemas> {
     return base.smithers((ctx) => build({

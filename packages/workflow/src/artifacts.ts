@@ -1,4 +1,5 @@
 import type { SmithersCtx } from "smithers-orchestrator";
+import type { WorkflowCacheHelpers } from "./cache";
 
 export type WorkflowArtifactRecord = {
   id?: number;
@@ -29,6 +30,7 @@ type GlobalWithWorkflowArtifacts = typeof globalThis & {
 
 export type JJHubWorkflowCtx<Schema = Record<string, unknown>> = SmithersCtx<Schema> & {
   artifacts: WorkflowArtifactClient;
+  cache: WorkflowCacheHelpers;
 };
 
 export function setWorkflowArtifactClient(client?: WorkflowArtifactClient): void {
@@ -41,14 +43,14 @@ export function getWorkflowArtifactClient(): WorkflowArtifactClient | undefined 
 
 export function createWorkflowArtifactHelpers(): WorkflowArtifactClient {
   return {
-    upload(name, path, options) {
+    async upload(name, path, options) {
       const client = getWorkflowArtifactClient();
       if (!client) {
         throw new Error("artifacts.upload is unavailable in this runtime");
       }
       return client.upload(name, path, options);
     },
-    download(name, path) {
+    async download(name, path) {
       const client = getWorkflowArtifactClient();
       if (!client) {
         throw new Error("artifacts.download is unavailable in this runtime");

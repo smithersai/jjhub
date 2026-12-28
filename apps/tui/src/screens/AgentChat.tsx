@@ -122,6 +122,10 @@ export function AgentChat({ owner, name, sessionId, mode, onNavigate }: AgentCha
       if (input === "i") {
         setFocus("input");
       }
+      // App leaves q to this screen because it also has a text input.
+      if (input === "q") {
+        onNavigate("__back__");
+      }
     },
     { isActive: focus === "history" },
   );
@@ -164,6 +168,7 @@ export function AgentChat({ owner, name, sessionId, mode, onNavigate }: AgentCha
             maxVisible={16}
             active={focus === "history"}
             showScrollbar={true}
+            stickToEnd
           >
             {messageElements}
           </ScrollView>

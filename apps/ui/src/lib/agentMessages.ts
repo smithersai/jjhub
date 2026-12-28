@@ -77,6 +77,22 @@ function renderPartContent(content: unknown): string {
     }
 }
 
+/** Tool arguments are arbitrary keys, so objects are never unwrapped like message content. */
+function renderToolArguments(args: unknown): string {
+    let value = args;
+    if (typeof args === "string") {
+        try {
+            value = JSON.parse(args);
+        } catch {
+            return renderPartContent(args);
+        }
+    }
+
+    return typeof value === "object" && value !== null && !Array.isArray(value)
+        ? JSON.stringify(value)
+        : renderPartContent(value);
+}
+
 function normalizeToolPart(part: AgentMessagePart): NormalizedAgentMessage {
     const content =
         typeof part.content === "object" && part.content !== null
@@ -100,12 +116,14 @@ function normalizeToolPart(part: AgentMessagePart): NormalizedAgentMessage {
         content.arguments ??
         content.output ??
         nestedFunction?.arguments ??
-        content;
+        part.content;
 
     return {
         type: part.type === "tool_result" ? "tool_result" : "tool_call",
         toolName,
-        text: renderPartContent(argsSource),
+        text: part.type === "tool_call" && argsSource !== part.content
+            ? renderToolArguments(argsSource)
+            : renderPartContent(argsSource),
     };
 }
 

@@ -3,6 +3,37 @@ import { describe, expect, it } from "vitest";
 import { normalizePersistedAgentMessage } from "./agentMessages";
 
 describe("normalizePersistedAgentMessage", () => {
+    it("renders tool results whose content is a plain string", () => {
+        expect(
+            normalizePersistedAgentMessage({
+                id: "sess-msg-4",
+                role: "tool",
+                created_at: "2026-03-12T00:00:00Z",
+                parts: [{ type: "tool_result", content: "done" }],
+            }),
+        ).toEqual({ type: "tool_result", toolName: "Tool Result", text: "done" });
+    });
+
+    it("keeps every tool call argument when one is named value", () => {
+        expect(
+            normalizePersistedAgentMessage({
+                id: "sess-msg-5",
+                role: "assistant",
+                created_at: "2026-03-12T00:00:00Z",
+                parts: [
+                    {
+                        type: "tool_call",
+                        content: { name: "set_flag", input: { path: "a.json", value: "true" } },
+                    },
+                ],
+            }),
+        ).toEqual({
+            type: "tool_call",
+            toolName: "set_flag",
+            text: "{\"path\":\"a.json\",\"value\":\"true\"}",
+        });
+    });
+
     it("renders persisted text parts from the current API shape", () => {
         expect(
             normalizePersistedAgentMessage({

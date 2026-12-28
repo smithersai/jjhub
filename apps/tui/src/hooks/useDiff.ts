@@ -254,6 +254,12 @@ function parseRawUnifiedDiff(raw: string): DiffFile[] {
         let oldPath: string | undefined;
         let newPath: string | undefined;
         let patchStart = 0;
+        // Binary files, pure renames and mode changes have no ---/+++ lines.
+        let renameFrom: string | undefined;
+        let renameTo: string | undefined;
+        let isNew = false;
+        let isDeleted = false;
+        let isBinary = false;
 
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i]!;
@@ -269,7 +275,24 @@ function parseRawUnifiedDiff(raw: string): DiffFile[] {
                 newPath = undefined;
                 patchStart = i + 1;
                 break;
+            } else if (line.startsWith("rename from ")) {
+                renameFrom = line.substring(12);
+            } else if (line.startsWith("rename to ")) {
+                renameTo = line.substring(10);
+            } else if (line.startsWith("new file mode ")) {
+                isNew = true;
+            } else if (line.startsWith("deleted file mode ")) {
+                isDeleted = true;
+            } else if (line.startsWith("Binary files ") || line === "GIT binary patch") {
+                isBinary = true;
+                break;
             }
+        }
+
+        if (patchStart === 0) {
+            const samePath = lines[0]!.match(/^a\/(.+) b\/\1$/)?.[1];
+            oldPath = isNew ? undefined : (renameFrom ?? oldPath ?? samePath);
+            newPath = isDeleted ? undefined : (renameTo ?? samePath);
         }
 
         const filePath = newPath ?? oldPath ?? "unknown";
@@ -297,7 +320,7 @@ function parseRawUnifiedDiff(raw: string): DiffFile[] {
             hunks,
             additions,
             deletions,
-            isBinary: false,
+            isBinary,
         });
     }
 

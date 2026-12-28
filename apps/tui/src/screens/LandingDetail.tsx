@@ -19,8 +19,9 @@ export function LandingDetail({ owner, name, lrId, onNavigate }: LandingDetailPr
   );
   const [copyFeedback, setCopyFeedback] = useState<string | null>(null);
 
-  useInput((input) => {
-    if (input === "d" && !loading && landing) {
+  useInput((input, key) => {
+    // Ctrl+D is ScrollView's page down.
+    if (input === "d" && !key.ctrl && !loading && landing) {
       onNavigate("diff", { owner, name, lrNumber: lrId });
     }
     // Clipboard support: 'y' copies LR URL

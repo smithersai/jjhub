@@ -71,7 +71,8 @@ export function IssueCreate({ owner, name, initialTitle, onNavigate }: IssueCrea
   // Global keybindings for the form
   useInput(
     (input, key) => {
-      if (key.return && key.ctrl) {
+      // Terminals normally send Ctrl+Enter as a plain Enter, so accept both.
+      if (key.return) {
         handleSubmit();
         return;
       }
@@ -175,7 +176,7 @@ export function IssueCreate({ owner, name, initialTitle, onNavigate }: IssueCrea
       <StatusBar
         bindings={[
           { key: "Tab", label: "switch field" },
-          { key: "Ctrl+Enter", label: "submit" },
+          { key: "Enter", label: "submit" },
           { key: "Esc", label: "cancel" },
         ]}
         left={`${owner}/${name}`}

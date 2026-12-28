@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tsx src/index.tsx",
     "build": "tsup src/index.tsx --format esm --dts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "tsx --test test/tui.test.tsx"
   },
   "dependencies": {
     "@jjhub/sdk": "workspace:*",

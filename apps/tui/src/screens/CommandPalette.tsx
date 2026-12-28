@@ -9,6 +9,8 @@ interface CommandDef {
   pattern: RegExp;
   /** Whether this command requires a repo context */
   needsRepo?: boolean;
+  /** The TUI has no screen for this command yet */
+  unavailable?: boolean;
 }
 
 const COMMANDS: CommandDef[] = [
@@ -19,11 +21,11 @@ const COMMANDS: CommandDef[] = [
   { command: "/issue new <title>", description: "Create a new issue", pattern: /^\/issue\s+new\s+(.+)$/, needsRepo: true },
   { command: "/landings", description: "List landing requests for current repo", pattern: /^\/landings?$/, needsRepo: true },
   { command: "/lr <number>", description: "Open a specific landing request", pattern: /^\/lr\s+(\d+)$/, needsRepo: true },
-  { command: "/lr new", description: "Create a new landing request", pattern: /^\/lr\s+new$/, needsRepo: true },
+  { command: "/lr new", description: "Create a new landing request", pattern: /^\/lr\s+new$/, needsRepo: true, unavailable: true },
   { command: "/changes", description: "List changes for current repo", pattern: /^\/changes?$/, needsRepo: true },
   { command: "/change <id>", description: "Open a specific change", pattern: /^\/change\s+(\S+)$/, needsRepo: true },
   { command: "/diff <id>", description: "View diff for a change", pattern: /^\/diff\s+(\S+)$/, needsRepo: true },
-  { command: "/bookmarks", description: "List bookmarks", pattern: /^\/bookmarks?$/, needsRepo: true },
+  { command: "/bookmarks", description: "List bookmarks", pattern: /^\/bookmarks?$/, needsRepo: true, unavailable: true },
   { command: "/search <query>", description: "Search repositories", pattern: /^\/search\s+(.+)$/ },
   { command: "/wiki", description: "List wiki pages", pattern: /^\/wiki$/, needsRepo: true },
   { command: "/wiki <slug>", description: "View a wiki page", pattern: /^\/wiki\s+(\S+)$/, needsRepo: true },
@@ -33,10 +35,10 @@ const COMMANDS: CommandDef[] = [
   { command: "/workspace", description: "List workspaces for current repo", pattern: /^\/workspace$/, needsRepo: true },
   { command: "/workspace ssh", description: "SSH into workspace", pattern: /^\/workspace\s+ssh$/, needsRepo: true },
   { command: "/workspace create", description: "Create a new workspace", pattern: /^\/workspace\s+create$/, needsRepo: true },
-  { command: "/labels", description: "List labels", pattern: /^\/labels?$/, needsRepo: true },
-  { command: "/milestones", description: "List milestones", pattern: /^\/milestones?$/, needsRepo: true },
+  { command: "/labels", description: "List labels", pattern: /^\/labels?$/, needsRepo: true, unavailable: true },
+  { command: "/milestones", description: "List milestones", pattern: /^\/milestones?$/, needsRepo: true, unavailable: true },
   { command: "/notifications", description: "View notifications", pattern: /^\/notifications?$/ },
-  { command: "/health", description: "Check API health", pattern: /^\/health$/ },
+  { command: "/health", description: "Check API health", pattern: /^\/health$/, unavailable: true },
   { command: "/quit", description: "Quit the application", pattern: /^\/q(uit)?$/ },
 ];
 
@@ -54,6 +56,7 @@ export interface CommandPaletteProps {
 
 export function CommandPalette({ onExecute, onCancel, repoContext }: CommandPaletteProps) {
   const [query, setQuery] = useState("/");
+  const [error, setError] = useState<string | null>(null);
 
   const filtered = useMemo(() => {
     if (!query) return COMMANDS;
@@ -76,6 +79,18 @@ export function CommandPalette({ onExecute, onCancel, repoContext }: CommandPale
     for (const cmd of COMMANDS) {
       const match = input.match(cmd.pattern);
       if (match) {
+        if (cmd.unavailable) {
+          setError(`${cmd.command} is not available in the TUI yet.`);
+          return;
+        }
+        if (cmd.needsRepo && !repoContext) {
+          setError(`${cmd.command} needs a repository. Open one first with /repo owner/name.`);
+          return;
+        }
+        if (cmd.command === "/repo <name>" && !/^[^/\s]+\/[^/\s]+$/.test(match[1]!)) {
+          setError("Use /repo owner/name to open a repository.");
+          return;
+        }
         const result = resolveCommand(cmd, match, repoContext);
         if (result) {
           onExecute(result);
@@ -118,13 +133,17 @@ export function CommandPalette({ onExecute, onCancel, repoContext }: CommandPale
       </InkBox>
       <Input
         value={query}
-        onChange={setQuery}
+        onChange={(value) => {
+          setError(null);
+          setQuery(value);
+        }}
         onSubmit={handleSubmit}
         onCancel={onCancel}
         placeholder="Type a command..."
         prompt="/ "
         active={true}
       />
+      {error && <Text color={theme.error}>{error}</Text>}
 
       {/* Filtered command list */}
       <InkBox flexDirection="column" paddingY={1}>

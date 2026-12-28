@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, expect, spyOn, test } from "bun:test";
 import {
   currentState,
   forceSyncNow,
@@ -138,6 +138,81 @@ test("force sync reports a refused request and refreshes status on success", asy
     expect(currentState().lastError).toBeNull();
   } finally {
     server.stop(true);
+  }
+});
+
+// Hold each request until the test answers it, and expose the poll callback.
+function holdRequests() {
+  const calls: Array<{
+    method: string;
+    answer: (body: Record<string, unknown>) => void;
+  }> = [];
+  let poll = () => {};
+  const fetchSpy = spyOn(globalThis, "fetch").mockImplementation(((
+    _url: string,
+    init?: RequestInit,
+  ) =>
+    new Promise<Response>((resolve) => {
+      calls.push({
+        method: init?.method ?? "GET",
+        answer: (body) => resolve(Response.json(body)),
+      });
+    })) as unknown as typeof fetch);
+  const intervalSpy = spyOn(globalThis, "setInterval").mockImplementation(((
+    callback: () => void,
+  ) => {
+    poll = callback;
+    return 0;
+  }) as unknown as typeof setInterval);
+  return {
+    calls,
+    tick: () => poll(),
+    restore() {
+      fetchSpy.mockRestore();
+      intervalSpy.mockRestore();
+    },
+  };
+}
+
+test("polls cannot replace a force sync in progress", async () => {
+  const held = holdRequests();
+  try {
+    startSyncMonitor("http://daemon.test", () => {});
+    forceSyncNow();
+    held.calls[0].answer({ sync_status: "online", pending_count: 9 });
+    await Bun.sleep(10);
+    expect(currentState().status).toBe(SyncStatus.Syncing);
+
+    held.tick();
+    forceSyncNow();
+    expect(held.calls.map((call) => call.method)).toEqual(["GET", "POST"]);
+
+    held.calls[1].answer({});
+    await waitFor(() => held.calls.length === 3);
+    held.calls[2].answer({ sync_status: "online", pending_count: 0 });
+    await waitFor(() => currentState().status === SyncStatus.Online);
+    held.tick();
+    expect(held.calls.length).toBe(4);
+  } finally {
+    held.restore();
+  }
+});
+
+test("an old poll cannot replace the refreshed queue count", async () => {
+  const held = holdRequests();
+  try {
+    startSyncMonitor("http://daemon.test", () => {});
+    forceSyncNow();
+    held.calls[1].answer({});
+    await waitFor(() => held.calls.length === 3);
+    held.calls[2].answer({ sync_status: "online", pending_count: 1 });
+    await waitFor(() => currentState().status === SyncStatus.Online);
+
+    held.calls[0].answer({ sync_status: "online", pending_count: 9 });
+    await Bun.sleep(10);
+    expect(currentState().pendingCount).toBe(1);
+  } finally {
+    held.restore();
   }
 });
 

@@ -56,6 +56,19 @@ describe("localStorageBuffer", () => {
         });
     });
 
+    it("marks the file dirty when the draft cannot be persisted", () => {
+        const key = buildLocalBufferKey({ owner: "alice", repo: "demo" }, "src/app.ts");
+        window.localStorage.setItem = () => {
+            throw new DOMException("Storage is full", "QuotaExceededError");
+        };
+
+        queueBufferedWrite(key, "draft", "src/app.ts", 0);
+        vi.runAllTimers();
+
+        expect(getBufferedContent(key)).toBeNull();
+        expect($dirtyFiles.get()).toEqual({ "src/app.ts": true });
+    });
+
     it("clears drafts and removes stale entries", () => {
         const key = buildLocalBufferKey({ owner: "alice", repo: "demo" }, "README.md");
 

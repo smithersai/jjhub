@@ -81,7 +81,7 @@ You can check your current rate limit status without consuming a rate limit slot
 ```bash
 curl -s -I https://api.jjhub.tech/api/user \
   -H "Authorization: Bearer jjhub_your_token" \
-  | grep X-RateLimit
+  | grep -i X-RateLimit
 ```
 
 ```

@@ -107,7 +107,7 @@ export function initGlobalErrorHandlers() {
                 fingerprint: ['asset-load-failure'],
             });
         }
-    });
+    }, true); // Resource load errors do not bubble, so listen in the capture phase.
 
     window.addEventListener('unhandledrejection', (event: PromiseRejectionEvent) => {
         const error = event.reason instanceof Error

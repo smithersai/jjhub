@@ -188,17 +188,22 @@ await fetchEventSource("https://api.jjhub.tech/api/events/stream?channels=notifi
 });
 ```
 
-For Node.js with the `eventsource` package:
+For Node.js with the `eventsource` package (version 3 or later):
 
 ```javascript
-import EventSource from "eventsource";
+import { EventSource } from "eventsource";
 
 const es = new EventSource(
   "https://api.jjhub.tech/api/events/stream?channels=landing_request.update&repo=alice/my-repo",
   {
-    headers: {
-      "Authorization": "Bearer jjhub_your_token_here",
-    },
+    fetch: (input, init) =>
+      fetch(input, {
+        ...init,
+        headers: {
+          ...init.headers,
+          "Authorization": "Bearer jjhub_your_token_here",
+        },
+      }),
   }
 );
 
