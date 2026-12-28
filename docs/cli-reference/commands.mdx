@@ -102,15 +102,15 @@ Make raw API calls to the JJHub server
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| `endpoint` | `string` | yes | API endpoint path (e.g. /repos/owner/name) |
+| `endpoint` | `string` | yes | API endpoint path (e.g. /api/repos/owner/name) |
 
 #### Options
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--method` | `string` | `GET` | HTTP method |
-| `--field` | `array` |  | Request body field (key=value) |
-| `--header` | `array` |  | Request header (key:value) |
+| `--method`, `-X` | `string` | `GET` | HTTP method |
+| `--field`, `-f` | `array` |  | Request body field (key=value) |
+| `--header`, `-H` | `array` |  | Request header (key:value) |
 
 ## jjhub artifact
 

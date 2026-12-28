@@ -3,6 +3,7 @@ import { requireAuthToken } from "../auth-state.js";
 
 export const apiCmd = Cli.create("api", {
   description: "Make raw API calls to the JJHub server",
+  alias: { method: "X", field: "f", header: "H" },
   args: z.object({
     endpoint: z.string().describe("API endpoint path (e.g. /repos/owner/name)"),
   }),
