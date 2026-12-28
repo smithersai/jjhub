@@ -28,6 +28,7 @@ interface PaletteItem {
     shortcutId?: string;
     category?: CommandCategory;
     action?: () => void;
+    prefix?: string;
 }
 
 // API response types matching the Go service layer
@@ -305,11 +306,26 @@ export default function CommandPalette() {
     };
 
     const prefixHelpItems = (): PaletteItem[] => [
-        { id: 'prefix-command', type: 'command', label: 'Use > for commands', sublabel: 'Run local JJHub actions', icon: Search, action: () => setQuery('>') },
-        { id: 'prefix-issue', type: 'command', label: 'Use # for issues', sublabel: 'Search issues across repositories', icon: CheckCircle2, action: () => setQuery('#') },
-        { id: 'prefix-user', type: 'command', label: 'Use @ for users', sublabel: 'Search people and profiles', icon: User, action: () => setQuery('@') },
-        { id: 'prefix-default', type: 'command', label: 'No prefix searches repos and code', sublabel: 'Open repositories and files', icon: FileCode, action: () => setQuery('') },
+        { id: 'prefix-command', type: 'command', label: 'Use > for commands', sublabel: 'Run local JJHub actions', icon: Search, prefix: '>' },
+        { id: 'prefix-issue', type: 'command', label: 'Use # for issues', sublabel: 'Search issues across repositories', icon: CheckCircle2, prefix: '#' },
+        { id: 'prefix-user', type: 'command', label: 'Use @ for users', sublabel: 'Search people and profiles', icon: User, prefix: '@' },
+        { id: 'prefix-default', type: 'command', label: 'No prefix searches repos and code', sublabel: 'Open repositories and files', icon: FileCode, prefix: '' },
     ];
+
+    function selectItem(item: PaletteItem) {
+        if (item.prefix !== undefined) {
+            setQuery(item.prefix);
+            inputRef?.focus();
+            inputRef?.setSelectionRange(item.prefix.length, item.prefix.length);
+            return;
+        }
+
+        if (item.action) {
+            item.action();
+            if (item.type === 'command') recordRecent(item.id);
+        }
+        toggleCommandPalette();
+    }
 
     /** Build items with recent commands first when query is empty */
     const recentItems = (): PaletteItem[] => {
@@ -413,9 +429,9 @@ export default function CommandPalette() {
         if (debounceTimer) clearTimeout(debounceTimer);
         if (abortController) abortController.abort();
 
-        // Commands are local-only, no API call needed
-        if (!q || q.startsWith('>') || q.startsWith('?')) {
-            setApiResults([]);
+        // Invalidate the previous query before the new debounce starts.
+        setApiResults([]);
+        if (!q || q.startsWith('>') || q.startsWith('?') || q === '#' || q === '@') {
             setLoading(false);
             return;
         }
@@ -556,13 +572,7 @@ export default function CommandPalette() {
             } else if (e.key === 'Enter') {
                 e.preventDefault();
                 const selected = displayedResults()[activeIndex()];
-                if (selected && selected.action) {
-                    recordRecent(selected.id);
-                    selected.action();
-                    toggleCommandPalette();
-                } else if (selected) {
-                    toggleCommandPalette();
-                }
+                if (selected) selectItem(selected);
             }
         };
 
@@ -611,13 +621,7 @@ export default function CommandPalette() {
                                 aria-selected={activeIndex() === i()}
                                 classList={{ active: activeIndex() === i() }}
                                 onMouseMove={() => setActiveIndex(i())}
-                                onClick={() => {
-                                    if (item.action) {
-                                        recordRecent(item.id);
-                                        item.action();
-                                    }
-                                    toggleCommandPalette();
-                                }}
+                                onClick={() => selectItem(item)}
                             >
                                 <item.icon size={14} class={`item-icon ${iconColorClass(item)}`} />
                                 <span class="item-label">
