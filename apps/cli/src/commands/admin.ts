@@ -1,5 +1,6 @@
 import { Cli, z } from "incur";
 import { api } from "../client.js";
+import { adminAlpha } from "./alpha.js";
 
 export const adminUser = Cli.create("user", {
   description: "Manage users (admin)",
@@ -80,7 +81,7 @@ export const adminWorkflow = Cli.create("workflow", {
       status: z
         .string()
         .optional()
-        .describe("Filter by status (running, success, failure, queued)"),
+        .describe("Filter by status (running, success, failure, queued, cancelled)"),
     }),
     async run(c) {
       const params = new URLSearchParams();
@@ -94,6 +95,7 @@ export const adminWorkflow = Cli.create("workflow", {
 export const admin = Cli.create("admin", {
   description: "Admin commands",
 })
+  .command(adminAlpha)
   .command(adminUser)
   .command(adminRunner)
   .command(adminWorkflow)

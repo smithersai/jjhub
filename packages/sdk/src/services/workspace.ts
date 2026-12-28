@@ -938,6 +938,7 @@ export class WorkspaceService {
     try {
       result = await this.sandbox.createVM({
         namePrefix: `jjhub-workspace`,
+        localImageId: process.env.JJHUB_WORKSPACE_IMAGE_ID,
         env: {
           JJHUB_REPO_OWNER: input.repoOwner,
           JJHUB_REPO_NAME: input.repoName,

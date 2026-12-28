@@ -133,17 +133,49 @@ const workflowRunOptions = z.object({
   repo: z.string().optional().describe("Repository (OWNER/REPO)"),
 });
 
+const workflowRunArgs = z.object({ id: z.coerce.number().int().positive().describe("Run ID") });
+
 const workflowRun = Cli.create("run", {
-  description: "Inspect an individual workflow run",
-}).command("view", {
-  description: "View a workflow run",
-  args: z.object({ id: z.coerce.number().int().positive().describe("Run ID") }),
-  options: workflowRunOptions,
-  async run(c) {
-    const { owner, repo } = resolveRepoRef(c.options.repo);
-    return api("GET", `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}`);
-  },
-});
+  description: "Inspect and manage an individual workflow run",
+})
+  .command("view", {
+    description: "View a workflow run",
+    args: workflowRunArgs,
+    options: workflowRunOptions,
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      return api("GET", `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}`);
+    },
+  })
+  .command("steps", {
+    description: "List the steps of a workflow run",
+    args: workflowRunArgs,
+    options: workflowRunOptions,
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      return api("GET", `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}/steps`);
+    },
+  })
+  .command("cancel", {
+    description: "Cancel an active workflow run",
+    args: workflowRunArgs,
+    options: workflowRunOptions,
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      const path = `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}`;
+      await api("POST", `${path}/cancel`);
+      return api("GET", path);
+    },
+  })
+  .command("rerun", {
+    description: "Create a new run using the original ref and inputs",
+    args: workflowRunArgs,
+    options: workflowRunOptions,
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      return api("POST", `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}/rerun`);
+    },
+  });
 
 export const workflow = Cli.create("workflow", {
   description: "Manage workflows",
@@ -167,19 +199,46 @@ export const workflow = Cli.create("workflow", {
       return api("GET", `/api/repos/${owner}/${repo}/actions/runs`);
     },
   })
-  .command("dispatch", {
-    description: "Trigger a workflow",
-    args: z.object({
-      id: z.coerce.number().describe("Workflow ID"),
-    }),
+  .command("register", {
+    description: "Register a repository workflow for manual dispatch and optional event triggers",
     options: z.object({
-      ref: z.string().default("main").describe("Git ref to run against"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+      name: z.string().trim().min(1).describe("Workflow name"),
+      path: z.string().trim().min(1).describe("File under .jjhub/workflows/"),
+      trigger: z.array(z.string()).default([]).describe("Trigger event, repeat for multiple events"),
     }),
     async run(c) {
       const { owner, repo } = resolveRepoRef(c.options.repo);
-      return api("POST", `/api/repos/${owner}/${repo}/workflows/${c.args.id}/dispatches`, {
+      return api("POST", `/api/repos/${owner}/${repo}/workflows`, {
+        name: c.options.name,
+        path: c.options.path,
+        triggers: c.options.trigger,
+      });
+    },
+  })
+  .command("dispatch", {
+    description: "Trigger a workflow",
+    args: z.object({
+      id: z.string().trim().min(1).describe("Workflow ID, name, or path"),
+    }),
+    options: z.object({
+      ref: z.string().trim().min(1).default("main").describe("Git ref to run against"),
+      repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+      input: z.array(z.string()).default([]).describe("KEY=VALUE input, repeat for multiple inputs"),
+    }),
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      const inputs = Object.fromEntries(c.options.input.map((entry) => {
+        const sep = entry.indexOf("=");
+        const key = entry.slice(0, sep).trim();
+        if (sep < 1 || !key) throw new Error("Workflow input must use KEY=VALUE");
+        return [key, entry.slice(sep + 1)];
+      }));
+      const id = encodeURIComponent(c.args.id);
+      if (id === "." || id === "..") throw new Error("Invalid workflow identifier");
+      return api("POST", `/api/repos/${owner}/${repo}/workflows/${id}/dispatches`, {
         ref: c.options.ref,
+        ...(c.options.input.length ? { inputs } : {}),
       });
     },
   })

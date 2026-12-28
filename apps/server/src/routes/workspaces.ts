@@ -2,7 +2,13 @@ import { Hono } from "hono";
 import type { Context } from "hono";
 import {
   type SSEEvent,
-  APIError,
+  forbidden,
+  getAuthInfo,
+  getUser,
+  internal,
+  repoOwnerAndName,
+  unauthorized,
+  writeRouteError,
   sseResponse,
   sseStreamWithInitial,
 } from "@jjhub/sdk";
@@ -58,11 +64,30 @@ function routeParam(c: Context, key: string, _message: string): string | null {
   return value;
 }
 
-function handleServiceError(c: Context, err: unknown) {
-  if (err instanceof APIError) {
-    return c.json({ message: err.message }, err.status as any);
+// SSH reads issue a credential and may start the container. They require the
+// same repository access as lifecycle mutations.
+async function workspaceAccess(c: Context, access: "read" | "write") {
+  const actor = getUser(c);
+  if (!actor) throw unauthorized("authentication required");
+  const auth = getAuthInfo(c);
+  if (auth?.isTokenAuth) {
+    const allowed = ["all", "repo", "repository", "write:repository"];
+    if (access === "read") allowed.push("read:repository");
+    const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
+    if (!scopes.some(scope => allowed.includes(scope))) throw forbidden("insufficient repository scope");
   }
-  return c.json({ message: "internal server error" }, 500);
+
+  const { owner, repo } = repoOwnerAndName(c);
+  const service = getServices().repo;
+  const result = access === "write"
+    ? await service.getWritableRepo(actor, owner, repo)
+    : await service.getRepo(actor, owner, repo);
+  if (result.isErr()) throw result.error;
+  const repositoryID = Number(result.value.id);
+  if (!Number.isSafeInteger(repositoryID) || !Number.isSafeInteger(actor.id)) {
+    throw internal("workspace identity is out of range");
+  }
+  return { repositoryID, userID: actor.id, owner, repo };
 }
 
 // ---------------------------------------------------------------------------
@@ -70,6 +95,7 @@ function handleServiceError(c: Context, err: unknown) {
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+app.onError((err, c) => writeRouteError(c, err));
 
 // ---------------------------------------------------------------------------
 // Workspaces CRUD
@@ -77,10 +103,7 @@ const app = new Hono();
 
 // POST /api/repos/:owner/:repo/workspaces — Create workspace
 app.post("/api/repos/:owner/:repo/workspaces", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
-  const owner = c.req.param("owner") ?? "";
-  const repo = c.req.param("repo") ?? "";
+  const { repositoryID, userID, owner, repo } = await workspaceAccess(c, "write");
 
   let body: { name?: string; snapshot_id?: string };
   try {
@@ -89,25 +112,20 @@ app.post("/api/repos/:owner/:repo/workspaces", async (c) => {
     return c.json({ message: "invalid request body" }, 400);
   }
 
-  try {
-    const workspace = await getServices().workspace.createWorkspace({
-      repositoryID,
-      userID,
-      repoOwner: owner,
-      repoName: repo,
-      name: body.name ?? "",
-      snapshotID: body.snapshot_id ?? "",
-    });
-    return c.json(workspace, 201);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  const workspace = await getServices().workspace.createWorkspace({
+    repositoryID,
+    userID,
+    repoOwner: owner,
+    repoName: repo,
+    name: body.name ?? "",
+    snapshotID: body.snapshot_id ?? "",
+  });
+  return c.json(workspace, 201);
 });
 
 // GET /api/repos/:owner/:repo/workspaces — List workspaces
 app.get("/api/repos/:owner/:repo/workspaces", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const pag = parsePagination(c);
   if ("error" in pag) return c.json({ message: pag.error }, 400);
@@ -125,8 +143,7 @@ app.get("/api/repos/:owner/:repo/workspaces", async (c) => {
 
 // GET /api/repos/:owner/:repo/workspaces/:id — Get workspace
 app.get("/api/repos/:owner/:repo/workspaces/:id", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
@@ -139,66 +156,50 @@ app.get("/api/repos/:owner/:repo/workspaces/:id", async (c) => {
 
 // GET /api/repos/:owner/:repo/workspaces/:id/ssh — Get workspace SSH connection info
 app.get("/api/repos/:owner/:repo/workspaces/:id/ssh", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
 
-  try {
-    const info = await getServices().workspace.getWorkspaceSSHConnectionInfo(
-      workspaceID,
-      repositoryID,
-      userID
-    );
-    if (!info) return c.json({ message: "workspace not found" }, 404);
+  const info = await getServices().workspace.getWorkspaceSSHConnectionInfo(
+    workspaceID,
+    repositoryID,
+    userID
+  );
+  if (!info) return c.json({ message: "workspace not found" }, 404);
 
-    return c.json(info, 200);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  return c.json(info, 200);
 });
 
 // POST /api/repos/:owner/:repo/workspaces/:id/suspend — Suspend workspace
 app.post("/api/repos/:owner/:repo/workspaces/:id/suspend", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
 
-  try {
-    const updated = await getServices().workspace.suspendWorkspace(workspaceID, repositoryID, userID);
-    if (!updated) return c.json({ message: "workspace not found" }, 404);
+  const updated = await getServices().workspace.suspendWorkspace(workspaceID, repositoryID, userID);
+  if (!updated) return c.json({ message: "workspace not found" }, 404);
 
-    return c.json(updated, 200);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  return c.json(updated, 200);
 });
 
 // POST /api/repos/:owner/:repo/workspaces/:id/resume — Resume workspace
 app.post("/api/repos/:owner/:repo/workspaces/:id/resume", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
 
-  try {
-    const updated = await getServices().workspace.resumeWorkspace(workspaceID, repositoryID, userID);
-    if (!updated) return c.json({ message: "workspace not found" }, 404);
+  const updated = await getServices().workspace.resumeWorkspace(workspaceID, repositoryID, userID);
+  if (!updated) return c.json({ message: "workspace not found" }, 404);
 
-    return c.json(updated, 200);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  return c.json(updated, 200);
 });
 
 // DELETE /api/repos/:owner/:repo/workspaces/:id — Delete workspace
 app.delete("/api/repos/:owner/:repo/workspaces/:id", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
@@ -209,8 +210,7 @@ app.delete("/api/repos/:owner/:repo/workspaces/:id", async (c) => {
 
 // POST /api/repos/:owner/:repo/workspaces/:id/fork — Fork workspace
 app.post("/api/repos/:owner/:repo/workspaces/:id/fork", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
@@ -222,23 +222,18 @@ app.post("/api/repos/:owner/:repo/workspaces/:id/fork", async (c) => {
     return c.json({ message: "invalid request body" }, 400);
   }
 
-  try {
-    const forked = await getServices().workspace.forkWorkspace({
-      repositoryID,
-      userID,
-      workspaceID,
-      name: body.name ?? "",
-    });
-    return c.json(forked, 201);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  const forked = await getServices().workspace.forkWorkspace({
+    repositoryID,
+    userID,
+    workspaceID,
+    name: body.name ?? "",
+  });
+  return c.json(forked, 201);
 });
 
 // POST /api/repos/:owner/:repo/workspaces/:id/snapshot — Create snapshot from workspace
 app.post("/api/repos/:owner/:repo/workspaces/:id/snapshot", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
@@ -250,17 +245,13 @@ app.post("/api/repos/:owner/:repo/workspaces/:id/snapshot", async (c) => {
     return c.json({ message: "invalid request body" }, 400);
   }
 
-  try {
-    const snapshot = await getServices().workspace.createWorkspaceSnapshot({
-      repositoryID,
-      userID,
-      workspaceID,
-      name: body.name ?? "",
-    });
-    return c.json(snapshot, 201);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  const snapshot = await getServices().workspace.createWorkspaceSnapshot({
+    repositoryID,
+    userID,
+    workspaceID,
+    name: body.name ?? "",
+  });
+  return c.json(snapshot, 201);
 });
 
 // ---------------------------------------------------------------------------
@@ -269,8 +260,7 @@ app.post("/api/repos/:owner/:repo/workspaces/:id/snapshot", async (c) => {
 
 // POST /api/repos/:owner/:repo/workspace-snapshots — Create snapshot (template endpoint)
 app.post("/api/repos/:owner/:repo/workspace-snapshots", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   let body: { workspace_id?: string; name?: string };
   try {
@@ -282,23 +272,18 @@ app.post("/api/repos/:owner/:repo/workspace-snapshots", async (c) => {
   const workspaceID = (body.workspace_id ?? "").trim();
   if (!workspaceID) return c.json({ message: "workspace_id is required" }, 400);
 
-  try {
-    const snapshot = await getServices().workspace.createWorkspaceSnapshot({
-      repositoryID,
-      userID,
-      workspaceID,
-      name: body.name ?? "",
-    });
-    return c.json(snapshot, 201);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  const snapshot = await getServices().workspace.createWorkspaceSnapshot({
+    repositoryID,
+    userID,
+    workspaceID,
+    name: body.name ?? "",
+  });
+  return c.json(snapshot, 201);
 });
 
 // GET /api/repos/:owner/:repo/workspace-snapshots/:id — Get snapshot
 app.get("/api/repos/:owner/:repo/workspace-snapshots/:id", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const snapshotID = routeParam(c, "id", "workspace snapshot id is required");
   if (!snapshotID) return c.json({ message: "workspace snapshot id is required" }, 400);
@@ -311,8 +296,7 @@ app.get("/api/repos/:owner/:repo/workspace-snapshots/:id", async (c) => {
 
 // GET /api/repos/:owner/:repo/workspace-snapshots — List snapshots
 app.get("/api/repos/:owner/:repo/workspace-snapshots", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const pag = parsePagination(c);
   if ("error" in pag) return c.json({ message: pag.error }, 400);
@@ -330,8 +314,7 @@ app.get("/api/repos/:owner/:repo/workspace-snapshots", async (c) => {
 
 // DELETE /api/repos/:owner/:repo/workspace-snapshots/:id — Delete snapshot
 app.delete("/api/repos/:owner/:repo/workspace-snapshots/:id", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const snapshotID = routeParam(c, "id", "workspace snapshot id is required");
   if (!snapshotID) return c.json({ message: "workspace snapshot id is required" }, 400);
@@ -346,10 +329,7 @@ app.delete("/api/repos/:owner/:repo/workspace-snapshots/:id", async (c) => {
 
 // POST /api/repos/:owner/:repo/workspace/sessions — Create session
 app.post("/api/repos/:owner/:repo/workspace/sessions", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
-  const owner = c.req.param("owner") ?? "";
-  const repo = c.req.param("repo") ?? "";
+  const { repositoryID, userID, owner, repo } = await workspaceAccess(c, "write");
 
   let body: { cols?: number; rows?: number; workspace_id?: string };
   try {
@@ -358,26 +338,21 @@ app.post("/api/repos/:owner/:repo/workspace/sessions", async (c) => {
     return c.json({ message: "invalid request body" }, 400);
   }
 
-  try {
-    const session = await getServices().workspace.createSession({
-      repositoryID,
-      userID,
-      cols: body.cols ?? 0,
-      rows: body.rows ?? 0,
-      repoOwner: owner,
-      repoName: repo,
-      workspaceID: body.workspace_id ?? "",
-    });
-    return c.json(session, 201);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  const session = await getServices().workspace.createSession({
+    repositoryID,
+    userID,
+    cols: body.cols ?? 0,
+    rows: body.rows ?? 0,
+    repoOwner: owner,
+    repoName: repo,
+    workspaceID: body.workspace_id ?? "",
+  });
+  return c.json(session, 201);
 });
 
 // GET /api/repos/:owner/:repo/workspace/sessions/:id — Get session
 app.get("/api/repos/:owner/:repo/workspace/sessions/:id", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const sessionID = routeParam(c, "id", "session id is required");
   if (!sessionID) return c.json({ message: "session id is required" }, 400);
@@ -390,8 +365,7 @@ app.get("/api/repos/:owner/:repo/workspace/sessions/:id", async (c) => {
 
 // GET /api/repos/:owner/:repo/workspace/sessions — List sessions
 app.get("/api/repos/:owner/:repo/workspace/sessions", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const pag = parsePagination(c);
   if ("error" in pag) return c.json({ message: pag.error }, 400);
@@ -409,26 +383,20 @@ app.get("/api/repos/:owner/:repo/workspace/sessions", async (c) => {
 
 // GET /api/repos/:owner/:repo/workspace/sessions/:id/ssh — Get session SSH connection info
 app.get("/api/repos/:owner/:repo/workspace/sessions/:id/ssh", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const sessionID = routeParam(c, "id", "session id is required");
   if (!sessionID) return c.json({ message: "session id is required" }, 400);
 
-  try {
-    const info = await getServices().workspace.getSSHConnectionInfo(sessionID, repositoryID, userID);
-    if (!info) return c.json({ message: "workspace session not found" }, 404);
+  const info = await getServices().workspace.getSSHConnectionInfo(sessionID, repositoryID, userID);
+  if (!info) return c.json({ message: "workspace session not found" }, 404);
 
-    return c.json(info, 200);
-  } catch (err) {
-    return handleServiceError(c, err);
-  }
+  return c.json(info, 200);
 });
 
 // POST /api/repos/:owner/:repo/workspace/sessions/:id/destroy — Destroy session
 app.post("/api/repos/:owner/:repo/workspace/sessions/:id/destroy", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "write");
 
   const sessionID = routeParam(c, "id", "session id is required");
   if (!sessionID) return c.json({ message: "session id is required" }, 400);
@@ -445,8 +413,7 @@ app.post("/api/repos/:owner/:repo/workspace/sessions/:id/destroy", async (c) => 
 // Streams workspace state changes via PostgreSQL LISTEN/NOTIFY.
 // Channel: workspace_status_{workspaceId} (dashes removed from UUID)
 app.get("/api/repos/:owner/:repo/workspaces/:id/stream", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const workspaceID = routeParam(c, "id", "workspace id is required");
   if (!workspaceID) return c.json({ message: "workspace id is required" }, 400);
@@ -485,8 +452,7 @@ app.get("/api/repos/:owner/:repo/workspaces/:id/stream", async (c) => {
 // Streams session state changes via PostgreSQL LISTEN/NOTIFY.
 // Channel: workspace_status_{sessionId} (dashes removed from UUID)
 app.get("/api/repos/:owner/:repo/workspace/sessions/:id/stream", async (c) => {
-  const repositoryID = 0; // TODO: from repo context middleware
-  const userID = 0; // TODO: from auth middleware
+  const { repositoryID, userID } = await workspaceAccess(c, "read");
 
   const sessionID = routeParam(c, "id", "session id is required");
   if (!sessionID) return c.json({ message: "session id is required" }, 400);

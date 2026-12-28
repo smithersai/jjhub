@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER } from "./helpers";
+import { cli, jsonParse, uniqueName, OWNER, READ_TOKEN } from "./helpers";
 
 describe("CLI: Workspaces", () => {
   const repoName = uniqueName("cli-workspaces");
@@ -41,6 +41,15 @@ describe("CLI: Workspaces", () => {
     const body = jsonParse<Array<{ id: string; name: string; status: string }>>(result);
     expect(Array.isArray(body)).toBe(true);
     expect(body.some((w) => w.id === workspaceID)).toBe(true);
+  });
+
+  test("workspace ownership is scoped to the authenticated user even on public repositories", async () => {
+    const other = { repo: repoSlug, token: READ_TOKEN, json: true };
+    expect(jsonParse(await cli(["workspace", "list"], other))).toEqual([]);
+    const hidden = await cli(["workspace", "view", workspaceID], other);
+    expect(hidden.exitCode).not.toBe(0);
+    expect(hidden.stderr).toContain("404");
+    expect(hidden.stderr).toContain("workspace not found");
   });
 
   test("jjhub workspace suspend suspends a workspace", async () => {

@@ -41,6 +41,7 @@ export interface TransferRepoRequest {
 export interface ForkRepoRequest {
   name?: string;
   description?: string;
+  organization?: string;
 }
 
 export interface ReplaceRepoTopicsRequest {
@@ -58,9 +59,12 @@ export interface RepoResponse {
   default_bookmark: string;
   topics: string[];
   is_archived: boolean;
+  archived: boolean;
   archived_at?: string;
   is_fork: boolean;
+  fork: boolean;
   fork_id?: number;
+  parent?: { full_name: string };
   num_stars: number;
   num_forks: number;
   num_watches: number;
@@ -101,7 +105,9 @@ export function mapRepoResponse(owner: string, repo: any, sshHost: string): Repo
     default_bookmark: repo.defaultBookmark ?? "main",
     topics: repo.topics ?? [],
     is_archived: repo.isArchived ?? false,
+    archived: repo.isArchived ?? false,
     is_fork: repo.isFork ?? false,
+    fork: repo.isFork ?? false,
     num_stars: Number(repo.numStars ?? 0),
     num_forks: Number(repo.numForks ?? 0),
     num_watches: Number(repo.numWatches ?? 0),
@@ -113,6 +119,9 @@ export function mapRepoResponse(owner: string, repo: any, sshHost: string): Repo
 
   if (repo.forkId != null) {
     resp.fork_id = Number(repo.forkId);
+    if (repo.parent) {
+      resp.parent = { full_name: `${repo.parent.owner}/${repo.parent.name}` };
+    }
   }
   if (repo.archivedAt != null) {
     resp.archived_at = repo.archivedAt instanceof Date ? repo.archivedAt.toISOString() : String(repo.archivedAt);
@@ -444,6 +453,12 @@ app.post("/api/repos/:owner/:repo/forks", async (c) => {
     } catch {
       return writeRouteError(c, badRequest("invalid request body"));
     }
+    if (!body || typeof body !== "object" || Array.isArray(body) ||
+        [body.name, body.description, body.organization].some(
+          (value) => value !== undefined && typeof value !== "string"
+        )) {
+      return writeRouteError(c, badRequest("invalid fork request"));
+    }
 
     const actor = actorFromUser(user)!;
     const result = await getServices().repo.forkRepo(
@@ -452,11 +467,12 @@ app.post("/api/repos/:owner/:repo/forks", async (c) => {
       repoName,
       body.name ?? "",
       body.description ?? "",
+      body.organization,
     );
     if (Result.isError(result)) {
       return writeRouteError(c, result.error);
     }
-    return writeJSON(c, 202, mapRepoResponse(user.username, result.value, SSH_HOST));
+    return writeJSON(c, 202, mapRepoResponse(result.value.owner, result.value, SSH_HOST));
   } catch (err) {
     return writeRouteError(c, err);
   }

@@ -3,7 +3,7 @@ import type { Sql } from "postgres";
 import { Result } from "better-result";
 
 import {
-  type APIError,
+  APIError,
   badRequest,
   conflict,
   internal,
@@ -15,6 +15,10 @@ import {
   createCommitStatus,
   type CreateCommitStatusRow,
   listLatestCommitStatuses,
+  registerWorkflowDefinition,
+  findWorkflowDefinitionsByIdentifier,
+  type GetWorkflowDefinitionRow,
+  type GetWorkflowRunRow,
   listWorkflowDefinitionsByRepo,
   getWorkflowDefinition,
   ensureWorkflowDefinitionReference,
@@ -23,8 +27,7 @@ import {
   getWorkflowRunByRunID,
   createWorkflowStep,
   createWorkflowTask,
-  cancelWorkflowRun,
-  cancelWorkflowTasks,
+  cancelActiveWorkflowRun,
   resumeWorkflowRun,
   resumeWorkflowTasks,
   resumeWorkflowSteps,
@@ -47,6 +50,14 @@ import {
   getWorkflowDefinitionNameByRunID,
 } from "../db/workflow_artifacts_sql";
 
+import { getBlobStore, type BlobStore } from "../lib/blob";
+import {
+  listWorkflowCaches,
+  listWorkflowCachesForClear,
+  deleteWorkflowCacheByID,
+  getWorkflowCacheStats,
+  type ListWorkflowCachesForClearArgs,
+} from "../db/workflow_caches_sql";
 import { getRepoByID } from "../db/repos_sql";
 import { getUserByID } from "../db/users_sql";
 import { getOrgByID } from "../db/orgs_sql";
@@ -659,7 +670,7 @@ export function validateDispatchInputs(
 
     // Merge default values with user-provided inputs
     const schemaInputs = dispatch.inputs ?? {};
-    const merged: Record<string, unknown> = {};
+    const merged: Record<string, unknown> = Object.create(null);
     for (const [key, def] of Object.entries(schemaInputs)) {
       const defaultVal = typeof def === "object" && def != null ? (def as Record<string, unknown>).default : undefined;
       if (defaultVal !== undefined) {
@@ -816,183 +827,135 @@ export class WorkflowService {
     return rows.map(mapCommitStatus);
   }
 
-  // ---- Definition reads ----
+  // ---- Workflow cache ----
 
-  async listWorkflowDefinitions(
-    repositoryId: string,
-    page: number,
-    perPage: number
-  ): Promise<
-    Result<
-      Array<{
-        id: number;
-        repository_id: number;
-        name: string;
-        path: string;
-        config: unknown;
-        is_active: boolean;
-        created_at: string;
-        updated_at: string;
-      }>,
-      APIError
-    >
-  > {
+  async listCaches(filters: ListWorkflowCachesForClearArgs, page: number, perPage: number) {
     const p = normalizePagination(page, perPage);
-    const offset = (p.page - 1) * p.perPage;
-
-    const rows = await listWorkflowDefinitionsByRepo(this.sql, {
-      repositoryId,
-      pageOffset: String(offset),
+    const rows = await listWorkflowCaches(this.sql, {
+      ...filters,
+      pageOffset: String((p.page - 1) * p.perPage),
       pageSize: String(p.perPage),
     });
-
-    return Result.ok(
-      rows.map((r) => ({
-        id: Number(r.id),
-        repository_id: Number(r.repositoryId),
-        name: r.name,
-        path: r.path,
-        config: r.config,
-        is_active: r.isActive,
-        created_at: toISO(r.createdAt),
-        updated_at: toISO(r.updatedAt),
-      }))
-    );
+    return rows.map((row) => ({
+      id: Number(row.id),
+      repository_id: Number(row.repositoryId),
+      workflow_run_id: row.workflowRunId == null ? null : Number(row.workflowRunId),
+      bookmark_name: row.bookmarkName,
+      cache_key: row.cacheKey,
+      cache_version: row.cacheVersion,
+      object_key: row.objectKey,
+      object_size_bytes: Number(row.objectSizeBytes),
+      compression: row.compression,
+      status: row.status,
+      hit_count: Number(row.hitCount),
+      last_hit_at: row.lastHitAt ? toISO(row.lastHitAt) : null,
+      finalized_at: row.finalizedAt ? toISO(row.finalizedAt) : null,
+      expires_at: toISO(row.expiresAt),
+      created_at: toISO(row.createdAt),
+      updated_at: toISO(row.updatedAt),
+    }));
   }
 
-  async getWorkflowDefinitionById(
-    repositoryId: string,
-    definitionId: string
-  ): Promise<
-    Result<
-      {
-        id: number;
-        repository_id: number;
-        name: string;
-        path: string;
-        config: unknown;
-        is_active: boolean;
-        created_at: string;
-        updated_at: string;
-      },
-      APIError
-    >
-  > {
-    const def = await getWorkflowDefinition(this.sql, {
-      id: definitionId,
-      repositoryId,
-    });
-    if (!def) return Result.err(notFound("workflow definition not found"));
+  async cacheStats(repositoryId: string) {
+    const row = await getWorkflowCacheStats(this.sql, { repositoryId });
+    if (!row) throw internal("failed to get workflow cache stats");
+    return {
+      cache_count: Number(row.cacheCount),
+      total_size_bytes: Number(row.totalSizeBytes),
+      repo_quota_bytes: 2 * 1024 ** 3,
+      archive_max_bytes: 1024 ** 3,
+      ttl_seconds: 7 * 24 * 60 * 60,
+      last_hit_at: row.lastHitAt ? toISO(row.lastHitAt) : null,
+      max_expires_at: row.maxExpiresAt ? toISO(row.maxExpiresAt) : null,
+    };
+  }
 
-    return Result.ok({
-      id: Number(def.id),
-      repository_id: Number(def.repositoryId),
-      name: def.name,
-      path: def.path,
-      config: def.config,
-      is_active: def.isActive,
-      created_at: toISO(def.createdAt),
-      updated_at: toISO(def.updatedAt),
+  async clearCaches(filters: ListWorkflowCachesForClearArgs, blobs: BlobStore = getBlobStore()) {
+    const rows = await listWorkflowCachesForClear(this.sql, filters);
+    let deleted_count = 0;
+    let deleted_bytes = 0;
+    for (const row of rows) {
+      // Leave the row available for retry on storage errors. Deleting an
+      // already absent object is safe, including after a concurrent clear.
+      await blobs.delete(row.objectKey);
+      const deleted = await deleteWorkflowCacheByID(this.sql, { id: row.id });
+      if (deleted) {
+        deleted_count++;
+        deleted_bytes += Number(deleted.objectSizeBytes);
+      }
+    }
+    return { deleted_count, deleted_bytes };
+  }
+
+  // ---- Definitions ----
+
+  async registerDefinition(repositoryId: string, body: unknown) {
+    if (!isRecord(body)) return Result.err(badRequest("invalid request body"));
+    const name = typeof body.name === "string" ? body.name.trim() : "";
+    const path = typeof body.path === "string" ? body.path.trim() : "";
+    if (!name || name.length > 255 || /[\x00-\x1f]/.test(name)) {
+      return Result.err(badRequest("invalid workflow name"));
+    }
+    if (!/^\.jjhub\/workflows\/(?:[\w.-]+\/)*[\w.-]+\.tsx?$/.test(path)
+      || path.split("/").some(part => part === "." || part === "..")) {
+      return Result.err(badRequest("expected a .ts or .tsx file under .jjhub/workflows/"));
+    }
+    const triggers = body.triggers === undefined ? [] : body.triggers;
+    const supported = ["push", "issue", "issues", "issue_comment", "landing_request", "release",
+      "workflow_run", "workflow_artifact", "workflow_dispatch"];
+    if (!Array.isArray(triggers) || triggers.some(trigger => !supported.includes(trigger))) {
+      return Result.err(badRequest("invalid workflow trigger"));
+    }
+    // A file registration queues one path-backed job. A previously loaded
+    // job graph and any configured event filters take precedence on conflict.
+    const on = Object.fromEntries([...triggers, "workflow_dispatch"].map(event => [event, {}]));
+    const config = { on, jobs: { [name]: { steps: [{ name, uses: `./${path}` }] } } };
+    const definition = await registerWorkflowDefinition(this.sql, { repositoryId, name, path, config });
+    if (!definition) return Result.err(internal("failed to register workflow"));
+    return Result.ok(mapDefinition(definition));
+  }
+
+  async listWorkflowDefinitions(repositoryId: string, page: number, perPage: number) {
+    const p = normalizePagination(page, perPage);
+    const rows = await listWorkflowDefinitionsByRepo(this.sql, {
+      repositoryId,
+      pageOffset: String((p.page - 1) * p.perPage),
+      pageSize: String(p.perPage),
     });
+    return Result.ok(rows.map(mapDefinition));
+  }
+
+  async getWorkflowDefinitionById(repositoryId: string, definitionId: string) {
+    const def = await getWorkflowDefinition(this.sql, { id: definitionId, repositoryId });
+    if (!def) return Result.err(notFound("workflow definition not found"));
+    return Result.ok(mapDefinition(def));
   }
 
   // ---- Run reads ----
 
-  async listWorkflowRunsByRepo(
-    repositoryId: string,
-    page: number,
-    perPage: number
-  ): Promise<
-    Result<
-      Array<{
-        id: number;
-        repository_id: number;
-        workflow_definition_id: number;
-        status: string;
-        trigger_event: string;
-        trigger_ref: string;
-        trigger_commit_sha: string;
-        started_at: string | null;
-        completed_at: string | null;
-        created_at: string;
-        updated_at: string;
-      }>,
-      APIError
-    >
-  > {
+  async listWorkflowRunsByRepo(repositoryId: string, page: number, perPage: number) {
     const p = normalizePagination(page, perPage);
-    const offset = (p.page - 1) * p.perPage;
-
     const rows = await listWorkflowRunsByRepo(this.sql, {
       repositoryId,
-      pageOffset: String(offset),
+      pageOffset: String((p.page - 1) * p.perPage),
       pageSize: String(p.perPage),
     });
-
     return Result.ok(rows.map(mapWorkflowRunRow));
   }
 
-  async listWorkflowRunsByDefinition(
-    repositoryId: string,
-    definitionId: string,
-    page: number,
-    perPage: number
-  ): Promise<
-    Result<
-      Array<{
-        id: number;
-        repository_id: number;
-        workflow_definition_id: number;
-        status: string;
-        trigger_event: string;
-        trigger_ref: string;
-        trigger_commit_sha: string;
-        started_at: string | null;
-        completed_at: string | null;
-        created_at: string;
-        updated_at: string;
-      }>,
-      APIError
-    >
-  > {
+  async listWorkflowRunsByDefinition(repositoryId: string, definitionId: string, page: number, perPage: number) {
     const p = normalizePagination(page, perPage);
-    const offset = (p.page - 1) * p.perPage;
-
     const rows = await listWorkflowRunsByDefinition(this.sql, {
       workflowDefinitionId: definitionId,
       repositoryId,
-      pageOffset: String(offset),
+      pageOffset: String((p.page - 1) * p.perPage),
       pageSize: String(p.perPage),
     });
-
     return Result.ok(rows.map(mapWorkflowRunRow));
   }
 
-  async getWorkflowRunById(
-    repositoryId: string,
-    runId: string
-  ): Promise<
-    Result<
-      {
-        id: number;
-        repository_id: number;
-        workflow_definition_id: number;
-        status: string;
-        trigger_event: string;
-        trigger_ref: string;
-        trigger_commit_sha: string;
-        started_at: string | null;
-        completed_at: string | null;
-        created_at: string;
-        updated_at: string;
-      },
-      APIError
-    >
-  > {
-    const run = await getWorkflowRun(this.sql, {
-      id: runId,
-      repositoryId,
-    });
+  async getWorkflowRunById(repositoryId: string, runId: string) {
+    const run = await getWorkflowRun(this.sql, { id: runId, repositoryId });
     if (!run) return Result.err(notFound("workflow run not found"));
     return Result.ok(mapWorkflowRunRow(run));
   }
@@ -1068,6 +1031,46 @@ export class WorkflowService {
   }
 
   // ---- Dispatch ----
+
+  async dispatchWorkflow(repositoryId: string, userId: string, identifier: string, body: unknown) {
+    if (!isRecord(body)) return Result.err(badRequest("invalid request body"));
+    const ref = body.ref === undefined ? "" : body.ref;
+    if (typeof ref !== "string" || ref.length > 255 || /[\x00-\x1f]/.test(ref)) {
+      return Result.err(badRequest("invalid workflow ref"));
+    }
+    if (body.inputs !== undefined && !isRecord(body.inputs)) {
+      return Result.err(badRequest("inputs must be an object"));
+    }
+    let definition;
+    if (/^\d+$/.test(identifier)) {
+      if (!Number.isSafeInteger(Number(identifier)) || Number(identifier) < 1) {
+        return Result.err(badRequest("invalid workflow id"));
+      }
+      definition = await getWorkflowDefinition(this.sql, { repositoryId, id: identifier });
+    } else {
+      const candidates = await findWorkflowDefinitionsByIdentifier(this.sql, { repositoryId, identifier });
+      if (candidates.length > 1) return Result.err(conflict("ambiguous workflow name, specify the ID"));
+      definition = candidates[0];
+    }
+    if (!definition) return Result.err(notFound("workflow definition not found"));
+    const inputs = validateDispatchInputs(definition.config, body.inputs);
+    const event = { type: "workflow_dispatch", ref, commitSHA: "", inputs: inputs ?? undefined };
+    if (!definition.isActive || !matchTrigger(definition.config, event)) {
+      return Result.err(conflict("workflow is not enabled for manual dispatch"));
+    }
+    return this.createRunForDefinition(definition, { repositoryId, userId, event });
+  }
+
+  async createdRunResponse(repositoryId: string, result: WorkflowRunResult) {
+    const row = await getWorkflowRun(this.sql, { id: result.workflowRunId, repositoryId });
+    if (!row) throw internal("created workflow run not found");
+    return {
+      ...mapWorkflowRunRow(row),
+      workflow_run_id: Number(row.id),
+      inputs: row.dispatchInputs ?? {},
+      steps: result.steps.map(step => ({ step_id: Number(step.stepId), task_id: Number(step.taskId) })),
+    };
+  }
 
   async dispatchForEvent(
     input: DispatchForEventInput
@@ -1179,12 +1182,6 @@ export class WorkflowService {
     },
     input: DispatchForEventInput
   ): Promise<Result<WorkflowRunResult, APIError>> {
-    const result: WorkflowRunResult = {
-      workflowDefinitionId: def.id,
-      workflowRunId: "",
-      steps: [],
-    };
-
     // Resolve repository
     const repo = await getRepoByID(this.sql, { id: input.repositoryId });
     if (!repo) return Result.err(notFound("repository not found"));
@@ -1197,135 +1194,108 @@ export class WorkflowService {
       orgId: repo.orgId,
     });
 
-    // Serialize dispatch inputs
-    let dispatchInputs: unknown = null;
-    if (input.event.inputs && Object.keys(input.event.inputs).length > 0) {
-      dispatchInputs = input.event.inputs;
-    }
-
-    // Create workflow run
-    const run = await createWorkflowRun(this.sql, {
-      repositoryId: input.repositoryId,
-      workflowDefinitionId: def.id,
-      status: "queued",
-      triggerEvent: input.event.type,
-      triggerRef,
-      triggerCommitSha: input.event.commitSHA,
-      dispatchInputs,
-    });
-    if (!run) return Result.err(internal("failed to create workflow run"));
-    result.workflowRunId = run.id;
-
-    // Generate and store agent token — matches Go's generateAgentToken + UpdateWorkflowRunAgentToken
-    const { plaintext: agentToken, hash: tokenHash } = generateAgentToken();
-    const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
-    await updateWorkflowRunAgentToken(this.sql, {
-      agentTokenHash: tokenHash,
-      agentTokenExpiresAt: tokenExpiry,
-      id: run.id,
-    });
-
-    // Parse jobs from config
     const jobs = parseJobsFromConfig(def.config);
-    if (jobs.length === 0) return Result.ok(result);
-
-    // Validate DAG
     const dagError = validateDAG(jobs);
-    if (dagError) {
-      return Result.err(badRequest(`invalid workflow DAG: ${dagError}`));
-    }
-
-    // Build needs set
-    const jobHasNeeds = new Map<string, boolean>();
+    if (dagError) return Result.err(badRequest(`invalid workflow DAG: ${dagError}`));
+    // Evaluate static conditions before persisting anything, including in
+    // embedded mode. Conditions referencing needs wait for the dependencies.
+    const skipped = new Set<string>();
     for (const job of jobs) {
-      jobHasNeeds.set(job.name, (job.needs?.length ?? 0) > 0);
+      if (job.if === undefined || ifExpressionReferencesNeeds(job.if)) continue;
+      const condition = evaluateIfExpression(job.if, input.event, null);
+      if (condition.error) {
+        return Result.err(badRequest(`invalid if expression for job ${job.name}: ${condition.error}`));
+      }
+      if (!condition.ok) skipped.add(job.name);
     }
 
+    const dispatchInputs = input.event.inputs && Object.keys(input.event.inputs).length
+      ? input.event.inputs
+      : null;
     const resolvedBookmark = normalizeBookmark(triggerRef, repo.defaultBookmark);
-
-    // Create steps and tasks
-    for (let pos = 0; pos < jobs.length; pos++) {
-      const job = jobs[pos]!;
-
-      // If the expression references needs.*, defer evaluation until
-      // dependencies resolve — treat as runnable but blocked.
-      const deferIf = job.if !== undefined && ifExpressionReferencesNeeds(job.if);
-
-      let shouldRun = true;
-      if (!deferIf && job.if !== undefined) {
-        const evalResult = evaluateIfExpression(job.if, input.event, null);
-        if (evalResult.error) {
-          return Result.err(
-            badRequest(`invalid if expression for job ${job.name}: ${evalResult.error}`)
-          );
-        }
-        shouldRun = evalResult.ok;
-      }
-
-      let stepStatus = "queued";
-      let taskStatus = "pending";
-      if (!shouldRun) {
-        stepStatus = "skipped";
-        taskStatus = "skipped";
-      } else if (jobHasNeeds.get(job.name)) {
-        taskStatus = "blocked";
-      }
-
-      const step = await createWorkflowStep(this.sql, {
-        workflowRunId: run.id,
-        name: job.name,
-        position: String(pos + 1),
-        status: stepStatus,
-      });
-      if (!step)
-        return Result.err(
-          internal(`failed to create workflow step: ${job.name}`)
-        );
-
-      const payloadMap: Record<string, unknown> = {
-        job: job.name,
-        runs_on: job["runs-on"] ?? "",
-        steps: job.steps ?? [],
-        event: input.event.type,
-        ref: triggerRef,
-        commit: input.event.commitSHA,
-        agent_token: agentToken,
-        default_bookmark: repo.defaultBookmark,
-        resolved_bookmark: resolvedBookmark,
-        workflow_path: def.path,
-        repo_name: repo.name,
-        repo_owner: repoOwner,
-      };
-      if (job.needs && job.needs.length > 0) payloadMap.needs = job.needs;
-      if (job.if) payloadMap.if = job.if;
-      if (job.cache && job.cache.length > 0) payloadMap.cache = job.cache;
-      if (input.event.inputs && Object.keys(input.event.inputs).length > 0) {
-        payloadMap.inputs = input.event.inputs;
-      }
-      if (input.event.changeID) payloadMap.change_id = input.event.changeID;
-
-      const task = await createWorkflowTask(this.sql, {
-        workflowRunId: run.id,
-        workflowStepId: step.id,
+    const enqueue = async (sql: Pick<Sql, "unsafe">): Promise<WorkflowRunResult> => {
+      // Create workflow run
+      const run = await createWorkflowRun(sql, {
         repositoryId: input.repositoryId,
-        status: taskStatus,
-        priority: 0,
-        payload: payloadMap,
-        availableAt: new Date(),
-        freestyleVmId: null,
+        workflowDefinitionId: def.id,
+        status: "queued",
+        triggerEvent: input.event.type,
+        triggerRef,
+        triggerCommitSha: input.event.commitSHA,
+        dispatchInputs,
       });
-      if (!task)
-        return Result.err(
-          internal(`failed to create workflow task: ${job.name}`)
-        );
+      if (!run) throw internal("failed to create workflow run");
+      const steps: WorkflowStepResult[] = [];
 
-      result.steps.push({
-        stepId: step.id,
-        taskId: task.id,
+      const { plaintext: agentToken, hash: tokenHash } = generateAgentToken();
+      const tokenExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24 hours
+      const updated = await updateWorkflowRunAgentToken(sql, {
+        agentTokenHash: tokenHash,
+        agentTokenExpiresAt: tokenExpiry,
+        id: run.id,
       });
+      if (!updated) throw internal("failed to initialize workflow run");
+
+      for (const [pos, job] of jobs.entries()) {
+        const stepStatus = skipped.has(job.name) ? "skipped" : "queued";
+        const taskStatus = skipped.has(job.name) ? "skipped" : job.needs?.length ? "blocked" : "pending";
+
+        const step = await createWorkflowStep(sql, {
+          workflowRunId: run.id,
+          name: job.name,
+          position: String(pos + 1),
+          status: stepStatus,
+        });
+        if (!step) throw internal(`failed to create workflow step: ${job.name}`);
+
+        const payloadMap: Record<string, unknown> = {
+          job: job.name,
+          runs_on: job["runs-on"] ?? "",
+          steps: job.steps ?? [],
+          event: input.event.type,
+          ref: triggerRef,
+          commit: input.event.commitSHA,
+          agent_token: agentToken,
+          default_bookmark: repo.defaultBookmark,
+          resolved_bookmark: resolvedBookmark,
+          workflow_path: def.path,
+          repo_name: repo.name,
+          repo_owner: repoOwner,
+        };
+        if (job.needs && job.needs.length > 0) payloadMap.needs = job.needs;
+        if (job.if) payloadMap.if = job.if;
+        if (job.cache && job.cache.length > 0) payloadMap.cache = job.cache;
+        if (dispatchInputs) payloadMap.inputs = dispatchInputs;
+        if (input.event.changeID) payloadMap.change_id = input.event.changeID;
+
+        const task = await createWorkflowTask(sql, {
+          workflowRunId: run.id,
+          workflowStepId: step.id,
+          repositoryId: input.repositoryId,
+          status: taskStatus,
+          priority: 0,
+          payload: payloadMap,
+          availableAt: new Date(),
+          freestyleVmId: null,
+        });
+        if (!task) throw internal(`failed to create workflow task: ${job.name}`);
+
+        steps.push({
+          stepId: step.id,
+          taskId: task.id,
+        });
+      }
+
+      return { workflowDefinitionId: def.id, workflowRunId: run.id, steps };
+    };
+
+    try {
+      // A runner must never claim a task from a partially persisted run.
+      return Result.ok(await this.sql.begin(enqueue));
+    } catch (err) {
+      if (err instanceof APIError) return Result.err(err);
+      throw err;
     }
-
-    return Result.ok(result);
   }
 
   // ---- Cancel ----
@@ -1334,15 +1304,12 @@ export class WorkflowService {
     repositoryId: string,
     runId: string
   ): Promise<Result<void, APIError>> {
-    const run = await getWorkflowRun(this.sql, {
-      id: runId,
-      repositoryId,
-    });
-    if (!run) return Result.err(notFound("workflow run not found"));
-
-    await cancelWorkflowRun(this.sql, { id: run.id });
-    await cancelWorkflowTasks(this.sql, { workflowRunId: run.id });
-
+    const cancelled = await cancelActiveWorkflowRun(this.sql, { id: runId, repositoryId });
+    if (!cancelled) {
+      const run = await getWorkflowRun(this.sql, { id: runId, repositoryId });
+      if (!run) return Result.err(notFound("workflow run not found"));
+      return Result.err(conflict("run is not in a cancellable state"));
+    }
     return Result.ok(undefined);
   }
 
@@ -1604,35 +1571,32 @@ function mapCommitStatus(row: CreateCommitStatusRow) {
   };
 }
 
-function mapWorkflowRunRow(r: {
-  id: string;
-  repositoryId: string;
-  workflowDefinitionId: string;
-  status: string;
-  triggerEvent: string;
-  triggerRef: string;
-  triggerCommitSha: string;
-  startedAt: Date | null;
-  completedAt: Date | null;
-  createdAt: Date;
-  updatedAt: Date;
-}): {
-  id: number;
-  repository_id: number;
-  workflow_definition_id: number;
-  status: string;
-  trigger_event: string;
-  trigger_ref: string;
-  trigger_commit_sha: string;
-  started_at: string | null;
-  completed_at: string | null;
-  created_at: string;
-  updated_at: string;
-} {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function mapDefinition(row: GetWorkflowDefinitionRow) {
+  return {
+    id: Number(row.id),
+    repository_id: Number(row.repositoryId),
+    name: row.name,
+    path: row.path,
+    config: row.config,
+    triggers: Object.keys(row.config?.on ?? {}),
+    is_active: row.isActive,
+    created_at: toISO(row.createdAt),
+    updated_at: toISO(row.updatedAt),
+  };
+}
+
+function mapWorkflowRunRow(r: GetWorkflowRunRow) {
   return {
     id: Number(r.id),
     repository_id: Number(r.repositoryId),
     workflow_definition_id: Number(r.workflowDefinitionId),
+    workflow_name: r.workflowName,
+    workflow_path: r.workflowPath,
+    trigger: r.triggerEvent,
     status: r.status,
     trigger_event: r.triggerEvent,
     trigger_ref: r.triggerRef,

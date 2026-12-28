@@ -317,7 +317,7 @@ interface ClosedAlphaIdentity {
   identityValue: string;
 }
 
-function normalizeWhitelistIdentity(
+export function normalizeWhitelistIdentity(
   identityType: string,
   identityValue: string
 ): { kind: string; value: string; lower: string } | null {

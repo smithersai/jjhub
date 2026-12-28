@@ -465,6 +465,7 @@ SET title = $1,
     merged_at = $9,
     updated_at = NOW()
 WHERE id = $10
+  AND (state NOT IN ('queued', 'landing', 'merged') OR state = $3)
 RETURNING id, repository_id, number, title, body, state, author_id, target_bookmark, source_bookmark, conflict_status, stack_size, queued_by, queued_at, landing_started_at, closed_at, merged_at, created_at, updated_at`;
 
 export interface UpdateLandingRequestArgs {
@@ -845,8 +846,43 @@ export async function countLandingRequestChanges(sql: Sql, args: CountLandingReq
     };
 }
 
-export const enqueueLandingRequestQuery = `-- name: EnqueueLandingRequest :one
+export const lockLandingRepositoryQuery = `-- name: LockLandingRepository :one
+SELECT COALESCE(u.username, o.name)::text AS owner_name, r.name, r.is_archived, r.is_mirror,
+       r.landing_queue_required_checks
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE r.id = $1
+FOR UPDATE OF r`;
 
+export interface LockLandingRepositoryArgs {
+    id: string;
+}
+
+export interface LockLandingRepositoryRow {
+    ownerName: string;
+    name: string;
+    isArchived: boolean;
+    isMirror: boolean;
+    landingQueueRequiredChecks: string[];
+}
+
+export async function lockLandingRepository(sql: Sql, args: LockLandingRepositoryArgs): Promise<LockLandingRepositoryRow | null> {
+    const rows = await sql.unsafe(lockLandingRepositoryQuery, [args.id]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        ownerName: row[0],
+        name: row[1],
+        isArchived: row[2],
+        isMirror: row[3],
+        landingQueueRequiredChecks: row[4]
+    };
+}
+
+export const enqueueLandingRequestQuery = `-- name: EnqueueLandingRequest :one
 UPDATE landing_requests
 SET state = 'queued',
     queued_by = $1,
@@ -955,6 +991,48 @@ export async function createLandingTask(sql: Sql, args: CreateLandingTaskArgs): 
         finishedAt: row[9],
         createdAt: row[10],
         updatedAt: row[11]
+    };
+}
+
+export const claimInlineLandingTaskQuery = `-- name: ClaimInlineLandingTask :one
+UPDATE landing_tasks AS task
+SET status = 'running', attempt = attempt + 1, started_at = NOW(), updated_at = NOW()
+WHERE task.id = $1 AND task.status = 'pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM landing_tasks other
+    WHERE other.repository_id = task.repository_id AND other.id <> task.id
+      AND other.status IN ('pending', 'running')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM protected_bookmarks p WHERE p.repository_id = task.repository_id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM (
+      SELECT DISTINCT ON (reviewer_id) type
+      FROM landing_request_reviews
+      WHERE landing_request_id = task.landing_request_id
+        AND state = 'submitted' AND type IN ('approve', 'request_changes')
+      ORDER BY reviewer_id, created_at DESC, id DESC
+    ) latest WHERE latest.type = 'request_changes'
+  )
+RETURNING task.id`;
+
+export interface ClaimInlineLandingTaskArgs {
+    id: string;
+}
+
+export interface ClaimInlineLandingTaskRow {
+    id: string;
+}
+
+export async function claimInlineLandingTask(sql: Sql, args: ClaimInlineLandingTaskArgs): Promise<ClaimInlineLandingTaskRow | null> {
+    const rows = await sql.unsafe(claimInlineLandingTaskQuery, [args.id]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0]
     };
 }
 

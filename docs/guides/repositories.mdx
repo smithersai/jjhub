@@ -211,14 +211,22 @@ Changes are accessible via API endpoints that use the stable Change ID:
 
 ## Repository Settings
 
-### Visibility
+### Rename and change visibility
 
-Repositories can be public or private:
+Repository administrators can update a repository by its current name or with `-R`.
 
-- **Public**: Visible to everyone, cloneable without authentication
-- **Private**: Visible only to the owner, org members with access, and explicit collaborators
+```bash
+jjhub repo edit alice/my-project --name new-name
+jjhub repo edit -R alice/new-name --private
+jjhub repo view alice/new-name --json
+jjhub repo edit alice/new-name --no-private
+```
 
-Change visibility via the API:
+After a rename, use the new path. A name already in use by the same owner is rejected, including names that differ only in case from another repository. The JSON response reports `private` and `is_public`.
+
+Public repositories are visible to everyone. Private organization repositories require ownership or a grant through a team or direct collaboration. To grant a member read access, [assign the repository to a read-only team](/guides/organizations#managing-team-repository-access) that includes the member.
+
+You can also change visibility through the API.
 
 ```bash
 curl -X PATCH https://api.jjhub.tech/api/repos/owner/repo \
@@ -260,6 +268,18 @@ curl -X DELETE -H "Authorization: token jjhub_xxxxx" \
 curl https://api.jjhub.tech/api/repos/owner/repo/stargazers
 ```
 
+## Repository Forks
+
+```bash
+jjhub repo fork alice/my-project --name my-fork
+jjhub repo fork alice/my-project --org acme-org --name team-fork
+jjhub repo view acme-org/team-fork --json
+```
+
+Forks use your personal namespace by default. To fork into an organization, you must own that organization. The `--organization` flag is an alias for `--org`. Forks inherit the source visibility and default bookmark.
+
+The fork and view responses include `fork` and `is_fork`. When the source still exists and you can read it, `parent.full_name` shows its current path, including any later rename or transfer.
+
 ## Repository Archiving
 
 Archiving puts a repository into a read-only state. No pushes, no new issues, no new landing requests, and no new workflow runs are accepted. The repository remains cloneable and browsable for reference.
@@ -272,7 +292,7 @@ jjhub repo archive owner/repo
 jjhub repo unarchive owner/repo
 ```
 
-**Who can archive/unarchive**: repository owner, organization owners (for org-owned repos), and platform admins.
+Repository owners and administrators can archive and unarchive. Use `jjhub repo view owner/repo --json` to check the `archived` and `is_archived` fields.
 
 **What archiving does:**
 - Repository becomes read-only (no pushes, no new issues/LRs/workflows)
@@ -284,26 +304,20 @@ jjhub repo unarchive owner/repo
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `POST` | `/api/repos/:owner/:repo/archive` | Archive a repository |
-| `DELETE` | `/api/repos/:owner/:repo/archive` | Unarchive a repository |
+| `POST` | `/api/repos/:owner/:repo/unarchive` | Unarchive a repository |
 
 ## Repository Transfer
 
 Transfer moves a repository from one owner to another (user-to-org, org-to-user, or org-to-org).
 
 ```bash
-# Transfer a repo to an organization
-jjhub repo transfer alice/my-repo acme-org
-
-# Skip confirmation prompt
-jjhub repo transfer alice/my-repo acme-org -y
+jjhub repo transfer alice/my-repo --new-owner acme-org --yes
+jjhub repo view acme-org/my-repo --json
 ```
 
-**What happens during transfer:**
-- The repository URL changes (e.g., `alice/my-repo` becomes `acme-org/my-repo`). The old URL redirects for a grace period.
-- All collaborators, issues, landing requests, workflows, webhooks, stars, and watches are preserved.
-- The target user or org owner may need to accept the transfer.
+Use `--yes` to confirm the transfer. The `--to` alias also requires confirmation. You must own the source repository and any destination organization.
 
-**Who can transfer**: repository owner, organization owners (for org-owned repos), and platform admins.
+Ownership changes immediately. The old path stops resolving and the repository keeps its ID, issues, and stars. The transfer removes existing collaborator and team grants. Review and reassign access under the new owner. If the destination already has a repository with the same name, the transfer fails and the existing grants remain intact.
 
 ### API Endpoint
 

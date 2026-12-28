@@ -7,7 +7,7 @@ _jjhub() {
   cur="\${COMP_WORDS[COMP_CWORD]}"
   prev="\${COMP_WORDS[COMP_CWORD-1]}"
 
-  commands="auth repo issue land change bookmark release workflow run workspace search label secret variable ssh-key config status completion agent org wiki notification webhook admin beta api"
+  commands="auth repo issue land change bookmark release workflow run workspace search label secret variable ssh-key config status completion agent org wiki notification webhook admin alpha beta api"
 
   if [ $COMP_CWORD -eq 1 ]; then
     COMPREPLY=( $(compgen -W "\${commands}" -- "\${cur}") )
@@ -79,7 +79,10 @@ _jjhub() {
       COMPREPLY=( $(compgen -W "create list view update delete deliveries" -- "\${cur}") )
       ;;
     admin)
-      COMPREPLY=( $(compgen -W "user runner workflow health" -- "\${cur}") )
+      COMPREPLY=( $(compgen -W "user runner workflow health alpha" -- "\${cur}") )
+      ;;
+    alpha)
+      COMPREPLY=( $(compgen -W "waitlist" -- "\${cur}") )
       ;;
     beta)
       COMPREPLY=( $(compgen -W "waitlist whitelist" -- "\${cur}") )
@@ -118,6 +121,7 @@ _jjhub() {
     'notification:Manage notifications'
     'webhook:Manage webhooks'
     'admin:Admin commands'
+    'alpha:Request closed alpha access'
     'beta:Alpha/beta features'
     'api:Make raw API calls'
   )
@@ -149,7 +153,8 @@ _jjhub() {
     wiki) _values 'subcommand' 'list' 'view' 'create' 'edit' 'delete' ;;
     notification) _values 'subcommand' 'list' 'read' ;;
     webhook) _values 'subcommand' 'create' 'list' 'view' 'update' 'delete' 'deliveries' ;;
-    admin) _values 'subcommand' 'user' 'runner' 'workflow' 'health' ;;
+    admin) _values 'subcommand' 'user' 'runner' 'workflow' 'health' 'alpha' ;;
+    alpha) _values 'subcommand' 'waitlist' ;;
     beta) _values 'subcommand' 'waitlist' 'whitelist' ;;
   esac
 }
@@ -157,7 +162,7 @@ _jjhub() {
 _jjhub`;
 
 const FISH_COMPLETION = `# jjhub fish completions
-set -l commands auth repo issue land change bookmark release workflow run workspace search label secret variable ssh-key config status completion agent org wiki notification webhook admin beta api
+set -l commands auth repo issue land change bookmark release workflow run workspace search label secret variable ssh-key config status completion agent org wiki notification webhook admin alpha beta api
 
 complete -c jjhub -f
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a auth -d "Manage authentication"
@@ -184,6 +189,7 @@ complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a wiki -d "Man
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a notification -d "Manage notifications"
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a webhook -d "Manage webhooks"
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a admin -d "Admin commands"
+complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a alpha -d "Request closed alpha access"
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a beta -d "Alpha/beta features"
 complete -c jjhub -n "not __fish_seen_subcommand_from $commands" -a api -d "Make raw API calls"
 

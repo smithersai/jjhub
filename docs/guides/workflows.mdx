@@ -85,7 +85,7 @@ your-repo/
 └── ...
 ```
 
-Each `.tsx` file in the `workflows/` directory is discovered automatically. The filename (without extension) becomes the workflow ID used in CLI commands like `jjhub workflow run ci`.
+After you register a workflow, use its numeric ID, name, full repository path, or filename without the extension in commands such as `jjhub workflow dispatch ci`.
 
 The `.jjhub/` directory is a Bun workspace member with its own `package.json` and `tsconfig.json`, giving full LSP support (autocomplete, type checking, go-to-definition) when editing workflows. See [Your First Workflow](/getting-started/first-workflow#project-setup) for the complete setup.
 
@@ -229,7 +229,7 @@ Input types:
 Trigger manually from the CLI:
 
 ```bash
-jjhub workflow run deploy --input environment=production --input version=1.2.3
+jjhub workflow dispatch deploy --input environment=production --input version=1.2.3
 ```
 
 Or via the API:
@@ -641,7 +641,7 @@ export default (ctx) => (
 ```
 
 ```bash
-jjhub workflow run deploy -i environment=production -i version=1.2.3
+jjhub workflow dispatch deploy --input environment=production --input version=1.2.3
 ```
 
 ### AI Issue Triage
@@ -842,37 +842,43 @@ export default (ctx) => (
 
 ## Managing Workflows
 
-### List Workflows
+### Register and Dispatch
+
+Run these commands in a repository checkout or append `-R OWNER/REPO` to each command. You need repository write access to register, dispatch, cancel, rerun, or clear caches. The file should already be committed on the ref the runner will use. Registration records the path and triggers without uploading a local file.
 
 ```bash
+jjhub workflow register --name CI --path .jjhub/workflows/ci.tsx --trigger push
 jjhub workflow list
+jjhub workflow dispatch CI --ref main --input environment=staging --input debug=true
 ```
 
-### Trigger a Workflow
+Registration enables manual dispatch. Repeat `--trigger` to add events. Registering the same path again keeps its ID, jobs, and existing trigger filters. If more than one definition matches a name, use the ID from `workflow list`.
+
+The dispatch response includes the new run ID, status, ref and inputs. The CLI passes each `--input KEY=VALUE` as a string, including any additional equals signs in the value. Keep secrets out of these inputs. A queued run needs a runner to execute the workflow.
+
+### Inspect and Manage Runs
+
+Replace `42` with the run ID from dispatch or `workflow runs`.
 
 ```bash
-# Trigger manually
-jjhub workflow run ci --ref main
-
-# Trigger with inputs
-jjhub workflow run deploy -i environment=staging -i version=1.0.0
+jjhub workflow runs
+jjhub workflow run view 42
+jjhub workflow run steps 42
+jjhub workflow run cancel 42
+jjhub workflow run rerun 42
 ```
 
-### View Runs
+Cancellation applies to active runs, including their unfinished tasks and steps. A rerun gets a new ID and reuses the original ref and inputs.
+
+### Workflow Caches
 
 ```bash
-# List runs for a workflow
-jjhub run list ci
-
-# View a specific run
-jjhub run view 42
-
-# Watch a run in real-time (SSE streaming)
-jjhub run watch 42
-
-# Re-run a failed workflow
-jjhub run rerun 42
+jjhub cache list --bookmark main --key npm
+jjhub cache stats
+jjhub cache clear --bookmark main --key npm
 ```
+
+Both filters match exactly. Clearing without filters deletes **all finalized cache entries** and their stored archives for the repository. Pending uploads are excluded. The response reports how many entries and bytes were removed.
 
 ### Commit Statuses
 
@@ -891,12 +897,17 @@ jjhub status set <sha> --state success --context ci/test
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/repos/:owner/:repo/workflows` | List workflows |
-| `POST` | `/api/repos/:owner/:repo/workflows/:id/dispatches` | Trigger manual dispatch |
-| `GET` | `/api/repos/:owner/:repo/runs` | List workflow runs |
-| `GET` | `/api/repos/:owner/:repo/runs/:id` | Get run details |
+| `POST` | `/api/repos/:owner/:repo/workflows` | Register a name, path, and optional triggers |
+| `POST` | `/api/repos/:owner/:repo/workflows/:identifier/dispatches` | Queue and return a run |
+| `GET` | `/api/repos/:owner/:repo/actions/runs` | List workflow runs |
+| `GET` | `/api/repos/:owner/:repo/actions/runs/:id` | Get run details |
+| `GET` | `/api/repos/:owner/:repo/actions/runs/:id/steps` | List run steps |
 | `GET` | `/api/repos/:owner/:repo/runs/:id/logs` | Stream run logs (SSE) |
-| `POST` | `/api/repos/:owner/:repo/runs/:id/cancel` | Cancel a run |
-| `POST` | `/api/repos/:owner/:repo/runs/:id/rerun` | Re-run a workflow |
+| `POST` | `/api/repos/:owner/:repo/actions/runs/:id/cancel` | Cancel a run |
+| `POST` | `/api/repos/:owner/:repo/actions/runs/:id/rerun` | Re-run a workflow |
+| `GET` | `/api/repos/:owner/:repo/caches` | List finalized caches |
+| `GET` | `/api/repos/:owner/:repo/caches/stats` | Get cache usage |
+| `DELETE` | `/api/repos/:owner/:repo/caches` | Clear finalized caches, optionally filtered by bookmark and key |
 
 ## Next Steps
 

@@ -5,11 +5,40 @@ description: Cloud workspaces with SSH access, suspend/resume, forking, and snap
 
 # Workspaces
 
-JJHub workspaces run on cloud microVMs. The public workspace API is now first-class: you create a workspace, connect over SSH, suspend or resume it, fork it, and snapshot it without going through the older session-only surface.
+JJHub Community Edition runs workspaces in Docker or Podman containers. JJHub Cloud uses microVMs and supports memory snapshots and forks.
+
+Each workspace belongs to one user and repository. Sign in to list your own workspaces, sessions and snapshots, even in a public repository. Creating, suspending, resuming, deleting or requesting SSH credentials requires repository write access and a token with write scope. Read-only tokens can list and inspect your own workspaces.
+
+## Try the CLI lifecycle
+
+Run these commands in a repository you can write to. Use the ID returned by `create` in place of `WORKSPACE_ID`.
+
+```bash
+jjhub workspace create -R myorg/myrepo --name primary
+jjhub workspace list -R myorg/myrepo
+jjhub workspace suspend WORKSPACE_ID -R myorg/myrepo
+jjhub workspace resume WORKSPACE_ID -R myorg/myrepo
+jjhub workspace delete WORKSPACE_ID -R myorg/myrepo --yes
+```
+
+Create and resume return `running` once the container is ready. Suspend returns `suspended`. Save any work you need before deleting the workspace.
+
+### Local container checks
+
+The Community Edition server uses `ghcr.io/jjhub-ai/workspace:latest` by default. To run the CLI lifecycle against the same SSH server image used by CI, run the following in the source checkout with Docker 25 or newer before starting the server.
+
+```bash
+docker build --target workspace-ssh --tag jjhub-workspace:local - < packages/sdk/src/services/workspace.Dockerfile
+export JJHUB_WORKSPACE_IMAGE_ID="$(docker image inspect --format '{{.Id}}' jjhub-workspace:local)"
+```
+
+The server uses this immutable local image ID and publishes SSH on loopback. The SSH stage includes the server and its health check. The final image adds development tools. If Docker cannot find the image, check that the server uses the same Docker daemon that built it. Unset `JJHUB_WORKSPACE_IMAGE_ID` and restart the server to restore the registry default.
 
 ## Public API
 
 - `POST /api/repos/:owner/:repo/workspaces` creates or resumes a workspace
+- `GET /api/repos/:owner/:repo/workspaces` lists your workspaces for this repository
+- `DELETE /api/repos/:owner/:repo/workspaces/:id` deletes your workspace
 - `GET /api/repos/:owner/:repo/workspaces/:id/ssh` returns SSH connection info
 - `POST /api/repos/:owner/:repo/workspaces/:id/suspend` suspends the VM
 - `POST /api/repos/:owner/:repo/workspaces/:id/resume` resumes the VM
@@ -106,7 +135,7 @@ jjhub workspace issue 42 --repo myorg/myrepo --target main
 
 ## Suspend and Resume
 
-Suspend keeps the workspace disk and memory state so resume is effectively instant:
+In Community Edition, suspend stops the container and retains its filesystem. Resume starts the same container with fresh processes. Cloud can also preserve memory state.
 
 ```bash
 curl -X POST https://api.jjhub.tech/api/repos/myorg/myrepo/workspaces/6ffb7076-08d8-438c-8f77-5d9f6c31d1e1/suspend \

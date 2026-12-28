@@ -50,6 +50,8 @@ export interface VolumeMount {
 export interface CreateContainerConfig {
   /** Workspace image (default: ghcr.io/jjhub-ai/workspace:latest). */
   image?: string;
+  /** Use an immutable local image, with automatic SSH publishing restricted to loopback. */
+  localImageId?: string;
   /** Container name prefix (will have random suffix appended). */
   namePrefix?: string;
   /** Environment variables to inject. */
@@ -224,15 +226,14 @@ export class ContainerSandboxClient {
    * configuration, and waits for it to become healthy.
    */
   async createVM(config: CreateContainerConfig = {}): Promise<CreateContainerResult> {
-    const image = config.image ?? DEFAULT_IMAGE;
+    const local = config.localImageId !== undefined;
+    const image = config.localImageId ?? config.image ?? DEFAULT_IMAGE;
+    if (local && (config.image !== undefined || !/^sha256:[0-9a-f]{64}$/.test(image))) {
+      throw new Error("expected a local sha256 image ID instead of an image name");
+    }
     const sshPort = config.sshPort ?? DEFAULT_SSH_PORT;
     const namePrefix = config.namePrefix ?? "jjhub-workspace";
     const containerName = `${namePrefix}-${randomSuffix()}`;
-
-    // Pull image (best effort — may already exist locally)
-    await run([this.runtime, "pull", image], { timeoutMs: 600_000 }).catch(() => {
-      // Image might be local-only, continue
-    });
 
     // Build docker run args
     const args: string[] = [
@@ -242,6 +243,17 @@ export class ContainerSandboxClient {
       "--name",
       containerName,
     ];
+
+    if (local) {
+      args.push("--pull=never");
+      // Docker 25+ can probe SSH more frequently during the startup grace
+      // period without changing steady-state checks or the readiness deadline.
+      if (this.runtime === "docker") args.push("--health-start-interval", "1s");
+    } else {
+      await run([this.runtime, "pull", image], { timeoutMs: 600_000 }).catch(() => {
+        // Image might be cached locally, continue.
+      });
+    }
 
     // Labels
     args.push("--label", `${CONTAINER_LABEL_PREFIX}=true`);
@@ -278,7 +290,7 @@ export class ContainerSandboxClient {
       (p) => p.containerPort === sshPort
     );
     if (!sshAlreadyMapped) {
-      args.push("-p", `${sshPort}/tcp`);
+      args.push("-p", local ? `127.0.0.1::${sshPort}/tcp` : `${sshPort}/tcp`);
       portMappings.push({ hostPort: 0, containerPort: sshPort });
     }
 

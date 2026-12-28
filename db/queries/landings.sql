@@ -84,6 +84,7 @@ SET title = sqlc.arg(title),
     merged_at = sqlc.arg(merged_at),
     updated_at = NOW()
 WHERE id = sqlc.arg(id)
+  AND (state NOT IN ('queued', 'landing', 'merged') OR state = sqlc.arg(state))
 RETURNING *;
 
 -- name: MergeLandingRequest :one
@@ -143,7 +144,15 @@ WHERE landing_request_id = $1;
 SELECT COUNT(*)
 FROM landing_request_changes
 WHERE landing_request_id = $1;
--- tmpwatch
+
+-- name: LockLandingRepository :one
+SELECT COALESCE(u.username, o.name)::text AS owner_name, r.name, r.is_archived, r.is_mirror,
+       r.landing_queue_required_checks
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE r.id = $1
+FOR UPDATE OF r;
 
 -- name: EnqueueLandingRequest :one
 UPDATE landing_requests
@@ -159,6 +168,29 @@ RETURNING *;
 INSERT INTO landing_tasks (landing_request_id, repository_id, priority)
 VALUES ($1, $2, $3)
 RETURNING *;
+
+-- name: ClaimInlineLandingTask :one
+UPDATE landing_tasks AS task
+SET status = 'running', attempt = attempt + 1, started_at = NOW(), updated_at = NOW()
+WHERE task.id = $1 AND task.status = 'pending'
+  AND NOT EXISTS (
+    SELECT 1 FROM landing_tasks other
+    WHERE other.repository_id = task.repository_id AND other.id <> task.id
+      AND other.status IN ('pending', 'running')
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM protected_bookmarks p WHERE p.repository_id = task.repository_id
+  )
+  AND NOT EXISTS (
+    SELECT 1 FROM (
+      SELECT DISTINCT ON (reviewer_id) type
+      FROM landing_request_reviews
+      WHERE landing_request_id = task.landing_request_id
+        AND state = 'submitted' AND type IN ('approve', 'request_changes')
+      ORDER BY reviewer_id, created_at DESC, id DESC
+    ) latest WHERE latest.type = 'request_changes'
+  )
+RETURNING task.id;
 
 -- name: ClaimPendingLandingTask :one
 WITH claimable AS (

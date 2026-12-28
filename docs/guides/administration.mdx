@@ -15,7 +15,7 @@ Admin API calls require a personal access token with the appropriate admin scope
 
 | Scope | Grants |
 |-------|--------|
-| `read:admin` | List users, orgs, repos, runners, audit logs, waitlist entries |
+| `read:admin` | List users, orgs, repos, runners, workflow runs, audit logs, waitlist entries |
 | `write:admin` | Create/delete users, approve waitlist entries, manage whitelist, modify admin flags |
 
 Both scopes are enforced at the route level. A token without the required scope receives a `403 Forbidden` response even if the user is an admin.
@@ -151,7 +151,7 @@ curl https://api.jjhub.tech/api/admin/runners \
   -H "Authorization: token jjhub_xxx"
 ```
 
-The runner list shows pool utilization, runner state, and capacity information.
+The runner list shows each runner’s name, status, and last heartbeat.
 
 ### Workflow Runs (Cross-Repo)
 
@@ -166,7 +166,7 @@ jjhub admin workflow list --status running
 jjhub admin workflow list --status failure --limit 10
 ```
 
-Available status filters: `queued`, `running`, `success`, `failure`.
+Filter by `queued`, `running`, `success`, `failure`, or `cancelled`. Runs appear newest first. Use `--page` and `--limit` to request up to 50 entries at a time. The API returns the total number of matching runs in `X-Total-Count`.
 
 ## Feature Flags
 
@@ -269,41 +269,48 @@ JJHub uses a closed alpha model with a waitlist and whitelist for controlling ac
 
 ### Waitlist
 
-Users can join the waitlist without authentication. Admins review and approve entries:
+Anyone can submit an email address without signing in. A new request starts as `pending`. Approval records the administrator and adds the email to the whitelist in one transaction. Approving an email with no request returns HTTP 404.
 
 ```bash
 # Join the waitlist (no auth required)
-jjhub waitlist join --email user@example.com --note "Interested in jj-native CI"
+jjhub alpha waitlist join --email user@example.com --note "Interested in jj-native CI"
 
 # List waitlist entries (admin)
-jjhub waitlist list
-jjhub waitlist list --status pending
+jjhub admin alpha waitlist list
+jjhub admin alpha waitlist list --status pending --page 1 --per-page 20
 
 # Approve a waitlist entry (admin)
-jjhub waitlist approve --email user@example.com
+jjhub admin alpha waitlist approve --email user@example.com
 ```
 
 ### Whitelist
 
-Admins can directly add identities to the whitelist to grant immediate access:
+Admins can also whitelist an email, username, or wallet address directly. Identity matching ignores case. Removing a whitelist entry leaves the approval history intact. Resubmitting a request does not restore the removed entry.
 
 ```bash
 # Add an email to the whitelist
-jjhub whitelist add --type email --value user@example.com
+jjhub admin alpha whitelist add --type email --value user@example.com
 
 # Add a username
-jjhub whitelist add --type username --value alice
+jjhub admin alpha whitelist add --type username --value alice
 
 # List whitelist entries
-jjhub whitelist list
+jjhub admin alpha whitelist list
 
 # Remove a whitelist entry
-jjhub whitelist remove --type email --value user@example.com
+jjhub admin alpha whitelist delete --type email --value user@example.com
 ```
+
+The existing `jjhub beta waitlist` and `jjhub beta whitelist` commands remain available. Both `remove` and `delete` remove a whitelist entry.
 
 ### API
 
 ```bash
+# Join the waitlist without sending credentials
+curl -X POST https://api.jjhub.tech/api/alpha/waitlist \
+  -H "Content-Type: application/json" \
+  -d '{"email":"user@example.com","source":"cli"}'
+
 # List waitlist entries
 curl "https://api.jjhub.tech/api/admin/alpha/waitlist?status=pending" \
   -H "Authorization: token jjhub_xxx"
@@ -364,8 +371,10 @@ All admin endpoints require the `RequireAdmin` middleware and the appropriate sc
 | `GET` | `/api/admin/orgs` | `read:admin` | List all organizations |
 | `GET` | `/api/admin/repos` | `read:admin` | List all repositories |
 | `GET` | `/api/admin/runners` | `read:admin` | List compute runners |
+| `GET` | `/api/admin/workflows/runs` | `read:admin` | List workflow runs across repositories |
 | `GET` | `/api/admin/audit-logs` | `read:admin` | Query audit logs |
 | `GET` | `/api/admin/system/health` | `read:admin` | System health check |
+| `POST` | `/api/alpha/waitlist` | (public) | Request access |
 | `GET` | `/api/admin/alpha/waitlist` | `read:admin` | List waitlist entries |
 | `POST` | `/api/admin/alpha/waitlist/approve` | `write:admin` | Approve waitlist entry |
 | `GET` | `/api/admin/alpha/whitelist` | `read:admin` | List whitelist entries |
@@ -384,12 +393,12 @@ All admin endpoints require the `RequireAdmin` middleware and the appropriate sc
 | `jjhub admin runner list` | List compute runners |
 | `jjhub admin workflow list` | List all workflow runs (cross-repo) |
 | `jjhub admin health` | System health status |
-| `jjhub waitlist join` | Join the closed alpha waitlist |
-| `jjhub waitlist list` | List waitlist entries (admin) |
-| `jjhub waitlist approve` | Approve a waitlist entry (admin) |
-| `jjhub whitelist add` | Add a whitelist entry (admin) |
-| `jjhub whitelist list` | List whitelist entries (admin) |
-| `jjhub whitelist remove` | Remove a whitelist entry (admin) |
+| `jjhub alpha waitlist join` | Join the closed alpha waitlist |
+| `jjhub admin alpha waitlist list` | List waitlist entries (admin) |
+| `jjhub admin alpha waitlist approve` | Approve a waitlist entry (admin) |
+| `jjhub admin alpha whitelist add` | Add a whitelist entry (admin) |
+| `jjhub admin alpha whitelist list` | List whitelist entries (admin) |
+| `jjhub admin alpha whitelist delete` | Remove a whitelist entry (admin) |
 
 ## Next Steps
 

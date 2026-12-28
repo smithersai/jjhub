@@ -949,17 +949,44 @@ export const workspace = Cli.create("workspace", {
       };
     },
   })
-  .command("delete", {
-    description: "Delete a workspace",
+  .command("suspend", {
+    description: "Suspend a workspace",
     args: z.object({
-      id: z.string().describe("Workspace ID"),
+      id: z.string().min(1).describe("Workspace ID"),
     }),
     options: z.object({
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
       const { owner, repo } = resolveRepoRef(c.options.repo);
-      await api("DELETE", `/api/repos/${owner}/${repo}/workspaces/${c.args.id}`);
+      return api("POST", `/api/repos/${owner}/${repo}/workspaces/${encodeURIComponent(c.args.id)}/suspend`);
+    },
+  })
+  .command("resume", {
+    description: "Resume a workspace",
+    args: z.object({
+      id: z.string().min(1).describe("Workspace ID"),
+    }),
+    options: z.object({
+      repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+    }),
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      return api("POST", `/api/repos/${owner}/${repo}/workspaces/${encodeURIComponent(c.args.id)}/resume`);
+    },
+  })
+  .command("delete", {
+    description: "Delete a workspace",
+    args: z.object({
+      id: z.string().min(1).describe("Workspace ID"),
+    }),
+    options: z.object({
+      yes: z.boolean().optional().describe("Confirm workspace deletion"),
+      repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+    }),
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      await api("DELETE", `/api/repos/${owner}/${repo}/workspaces/${encodeURIComponent(c.args.id)}`);
       return { status: "deleted", id: c.args.id };
     },
   })

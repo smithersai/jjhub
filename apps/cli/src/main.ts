@@ -3,7 +3,7 @@ import { Cli } from "incur";
 import { auth } from "./commands/auth.js";
 import { repo } from "./commands/repo.js";
 import { issue } from "./commands/issue.js";
-import { land } from "./commands/land.js";
+import { land, lr } from "./commands/land.js";
 import { change } from "./commands/change.js";
 import { bookmark } from "./commands/bookmark.js";
 import { workflow, run } from "./commands/workflow.js";
@@ -18,7 +18,7 @@ import { config } from "./commands/config.js";
 import { status } from "./commands/status.js";
 import { completion } from "./commands/completion.js";
 import { agent } from "./commands/agent.js";
-import { beta, waitlist, whitelist } from "./commands/alpha.js";
+import { alpha, beta, waitlist, whitelist } from "./commands/alpha.js";
 import { org } from "./commands/org.js";
 import { wiki } from "./commands/wiki.js";
 import { apiCmd } from "./commands/api.js";
@@ -297,6 +297,7 @@ const cli = Cli.create("jjhub", {
   .command(repo)
   .command(issue)
   .command(land)
+  .command(lr)
   .command(change)
   .command(bookmark)
   .command(release)
@@ -321,6 +322,7 @@ const cli = Cli.create("jjhub", {
   .command(webhook)
   .command(admin)
   .command(extension)
+  .command(alpha)
   .command(beta.command(waitlist).command(whitelist))
   .command(apiCmd)
   .command(serve)

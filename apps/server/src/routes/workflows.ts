@@ -1,10 +1,12 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import {
+  badRequest,
+  forbidden,
+  getAuthInfo,
   getUser,
   writeRouteError,
   type SSEEvent,
-  formatSSEEvent,
   sseResponse,
   sseStreamWithInitial,
   sseStaticResponse,
@@ -13,7 +15,7 @@ import { Result } from "better-result";
 import { getServices } from "../services";
 
 // ---------------------------------------------------------------------------
-// Stubbed service types (mirrors Go services layer)
+// Workflow response types
 // ---------------------------------------------------------------------------
 
 interface WorkflowDefinition {
@@ -53,17 +55,6 @@ interface WorkflowStep {
   updated_at: string;
 }
 
-interface WorkflowStepResult {
-  step_id: number;
-  task_id: number;
-}
-
-interface WorkflowRunResult {
-  workflow_definition_id: number;
-  workflow_run_id: number;
-  steps: WorkflowStepResult[];
-}
-
 interface WorkflowLogEntry {
   id: number;
   workflow_step_id: number;
@@ -92,11 +83,19 @@ function wfService() {
 async function resolveRepoId(c: Context): Promise<string> {
   const owner = (c.req.param("owner") ?? "").trim();
   const repo = (c.req.param("repo") ?? "").trim();
-  const user = getUser(c);
-  const actor = user
-    ? { id: user.id, username: user.username, isAdmin: user.isAdmin ?? false }
-    : null;
-  const result = await getServices().repo.getRepo(actor, owner, repo);
+  const write = c.req.method !== "GET" && c.req.method !== "HEAD";
+  const auth = getAuthInfo(c);
+  if (auth?.isTokenAuth) {
+    const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
+    const allowed = ["all", "repo", "repository", "write:repository"];
+    if (!write) allowed.push("read:repository");
+    if (!scopes.some(scope => allowed.includes(scope))) throw forbidden("insufficient repository scope");
+  }
+  const actor = getUser(c) ?? null;
+  const service = getServices().repo;
+  const result = write
+    ? await service.getWritableRepo(actor, owner, repo)
+    : await service.getRepo(actor, owner, repo);
   if (Result.isError(result)) {
     throw result.error;
   }
@@ -106,15 +105,11 @@ async function resolveRepoId(c: Context): Promise<string> {
 /**
  * Unwrap a Result value, throwing the error if it's an error.
  */
-function unwrap<T>(result: any): T {
-  if (Result.isError(result)) throw result.error;
+function unwrap<T, E>(result: Result<T, E>): T {
+  if (result.isErr()) throw result.error;
   return result.value;
 }
 
-/**
- * Adapter that presents the same interface as the old stub but delegates to the
- * real WorkflowService. This avoids rewriting every route handler.
- */
 const workflowService = {
   listWorkflowDefinitions: async (
     repositoryID: number,
@@ -175,43 +170,6 @@ const workflowService = {
   ): Promise<void> => {
     unwrap(await wfService().resumeRun(String(repositoryID), String(runID)));
   },
-  dispatchForEvent: async (input: {
-    repositoryID: number;
-    userID: number;
-    workflowDefinitionID?: number;
-    event: {
-      type: string;
-      ref: string;
-      inputs?: Record<string, unknown>;
-    };
-  }): Promise<WorkflowRunResult[]> => {
-    const result = unwrap(await wfService().dispatchForEvent({
-      repositoryId: String(input.repositoryID),
-      userId: String(input.userID),
-      workflowDefinitionId: input.workflowDefinitionID != null ? String(input.workflowDefinitionID) : undefined,
-      event: {
-        ...input.event,
-        commitSHA: "",
-      },
-    }));
-    return result as unknown as WorkflowRunResult[];
-  },
-  rerunRun: async (input: {
-    repositoryID: number;
-    runID: number;
-    userID: number;
-  }): Promise<WorkflowRunResult | null> => {
-    try {
-      const result = unwrap(await wfService().rerunRun({
-        repositoryId: String(input.repositoryID),
-        runId: String(input.runID),
-        userId: String(input.userID),
-      }));
-      return result as unknown as WorkflowRunResult;
-    } catch {
-      return null;
-    }
-  },
   listWorkflowSteps: async (runID: number): Promise<WorkflowStep[]> => {
     const result = unwrap(await wfService().listWorkflowSteps(String(runID)));
     return result as unknown as WorkflowStep[];
@@ -223,13 +181,6 @@ const workflowService = {
   ): Promise<WorkflowLogEntry[]> => {
     const result = unwrap(await wfService().listWorkflowLogsSince(String(runID), afterID, limit));
     return result as unknown as WorkflowLogEntry[];
-  },
-  validateDispatchInputs: (
-    _config: unknown,
-    _userInputs?: Record<string, unknown>
-  ): Record<string, unknown> | null => {
-    // TODO: Wire dispatch input validation when available in SDK
-    return _userInputs ?? null;
   },
 };
 
@@ -280,8 +231,8 @@ function parsePagination(c: Context): { page: number; limit: number } | { error:
 
 function parsePositiveInt64Param(raw: string | undefined, _message: string): number | null {
   if (!raw) return null;
-  const val = parseInt(raw, 10);
-  if (isNaN(val) || val <= 0) return null;
+  const val = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(val) || val <= 0) return null;
   return val;
 }
 
@@ -327,17 +278,6 @@ function workflowRunMatchesState(status: string, filter: string): boolean {
     return normalizedStatus === "success" || normalizedStatus === "failure" || normalizedStatus === "cancelled";
   }
   return normalizedStatus === normalizedFilter;
-}
-
-function workflowIdentifierMatches(def: WorkflowDefinition, identifier: string): boolean {
-  const trimmed = identifier.trim();
-  if (trimmed === "") return false;
-  if (def.name.toLowerCase() === trimmed.toLowerCase()) return true;
-  // Match path base without extension
-  const base = def.path.split("/").pop() ?? "";
-  const ext = base.lastIndexOf(".");
-  const stem = ext > 0 ? base.substring(0, ext) : base;
-  return stem.toLowerCase() === trimmed.toLowerCase() || def.path.toLowerCase() === trimmed.toLowerCase();
 }
 
 function workflowNodeMatches(step: WorkflowStep, identifier: string): boolean {
@@ -465,6 +405,15 @@ function escapeXmlAttr(s: string): string {
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+app.onError((err, c) => writeRouteError(c, err));
+
+app.post("/api/repos/:owner/:repo/workflows", async (c) => {
+  const repositoryId = await resolveRepoId(c);
+  const body = await c.req.json<unknown>().catch(() => null);
+  const result = await wfService().registerDefinition(repositoryId, body);
+  if (result.isErr()) return writeRouteError(c, result.error);
+  return c.json(result.value, 201);
+});
 
 // GET /api/repos/:owner/:repo/workflows — List workflow definitions
 app.get("/api/repos/:owner/:repo/workflows", async (c) => {
@@ -512,87 +461,19 @@ app.get("/api/repos/:owner/:repo/workflows/:id/runs", async (c) => {
   return c.json({ workflow_runs: runs }, 200);
 });
 
-// POST /api/repos/:owner/:repo/workflows/:id/dispatches — Dispatch workflow by numeric ID
-app.post("/api/repos/:owner/:repo/workflows/:id/dispatches", async (c) => {
-  const rawID = c.req.param("id");
-  const defID = parsePositiveInt64Param(rawID, "invalid workflow id");
-  if (defID === null) return c.json({ message: "invalid workflow id" }, 400);
-
-  const repositoryID = Number(await resolveRepoId(c));
-  const userID = getUser(c)?.id ?? 0;
-
-  let body: { ref?: string; inputs?: Record<string, unknown> };
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ message: "invalid request body" }, 400);
-  }
-
-  const def = await workflowService.getWorkflowDefinition(repositoryID, defID);
-  if (!def) return c.json({ message: "workflow definition not found" }, 404);
-
-  const ref = body.ref || "main"; // fallback to default bookmark
-
-  // Validate dispatch inputs against the definition's input schema.
-  const mergedInputs = workflowService.validateDispatchInputs(def.config, body.inputs);
-
-  await workflowService.dispatchForEvent({
-    repositoryID,
-    userID,
-    workflowDefinitionID: defID,
-    event: {
-      type: "workflow_dispatch",
-      ref,
-      inputs: mergedInputs ?? undefined,
-    },
-  });
-
-  return c.body(null, 204);
-});
-
-// POST /api/repos/:owner/:repo/workflows/:name/dispatch — Dispatch workflow by name/path identifier
-app.post("/api/repos/:owner/:repo/workflows/:name/dispatch", async (c) => {
-  const identifier = c.req.param("name")?.trim();
+// Both dispatch endpoints accept an ID, name, or repository-relative path.
+app.on("POST", [
+  "/api/repos/:owner/:repo/workflows/:identifier/dispatches",
+  "/api/repos/:owner/:repo/workflows/:identifier/dispatch",
+], async (c) => {
+  const repositoryId = await resolveRepoId(c);
+  const identifier = c.req.param("identifier").trim();
   if (!identifier) return c.json({ message: "invalid workflow identifier" }, 400);
-
-  const repositoryID = Number(await resolveRepoId(c));
-  const userID = getUser(c)?.id ?? 0;
-
-  let body: { ref?: string; inputs?: Record<string, unknown> };
-  try {
-    body = await c.req.json();
-  } catch {
-    return c.json({ message: "invalid request body" }, 400);
-  }
-
-  const ref = (body.ref ?? "").trim() || "main";
-
-  // Resolve identifier: try numeric ID first, then name/path match
-  let def: WorkflowDefinition | null = null;
-  const numericID = parseInt(identifier, 10);
-  if (!isNaN(numericID) && numericID > 0) {
-    def = await workflowService.getWorkflowDefinition(repositoryID, numericID);
-  }
-  if (!def) {
-    const allDefs = await workflowService.listWorkflowDefinitions(repositoryID, 1, 1000);
-    def = allDefs.find((d) => workflowIdentifierMatches(d, identifier)) ?? null;
-  }
-  if (!def) return c.json({ message: "workflow definition not found" }, 404);
-
-  const mergedInputs = workflowService.validateDispatchInputs(def.config, body.inputs);
-
-  await workflowService.dispatchForEvent({
-    repositoryID,
-    userID,
-    workflowDefinitionID: def.id,
-    event: {
-      type: "workflow_dispatch",
-      ref,
-      inputs: mergedInputs ?? undefined,
-    },
-  });
-
-  return c.body(null, 204);
+  const body = await c.req.json<unknown>().catch(() => null);
+  const service = wfService();
+  const result = await service.dispatchWorkflow(repositoryId, String(getUser(c)!.id), identifier, body);
+  if (result.isErr()) return writeRouteError(c, result.error);
+  return c.json(await service.createdRunResponse(repositoryId, result.value), 201);
 });
 
 // GET /api/repos/:owner/:repo/actions/runs — List all workflow runs for repo
@@ -619,23 +500,7 @@ app.get("/api/repos/:owner/:repo/workflows/runs", async (c) => {
     runs = runs.filter((run) => workflowRunMatchesState(run.status, stateFilter));
   }
 
-  // Build definition map for enriching run responses.
-  const allDefs = await workflowService.listWorkflowDefinitions(repositoryID, 1, 1000);
-  const defMap = new Map<number, WorkflowDefinition>();
-  for (const def of allDefs) {
-    defMap.set(def.id, def);
-  }
-
-  const enrichedRuns = runs.map((run) => {
-    const def = defMap.get(run.workflow_definition_id);
-    return {
-      ...run,
-      workflow_name: def?.name ?? "",
-      workflow_path: def?.path ?? "",
-    };
-  });
-
-  return c.json({ runs: enrichedRuns }, 200);
+  return c.json({ runs }, 200);
 });
 
 // GET /api/repos/:owner/:repo/actions/runs/:id — Get single workflow run
@@ -747,69 +612,32 @@ app.get("/api/repos/:owner/:repo/actions/runs/:id/steps", async (c) => {
   return c.json({ steps: stepResponses }, 200);
 });
 
-// POST /api/repos/:owner/:repo/actions/runs/:id/cancel — Cancel a workflow run
-app.post("/api/repos/:owner/:repo/actions/runs/:id/cancel", async (c) => {
+app.on("POST", [
+  "/api/repos/:owner/:repo/actions/runs/:id/cancel",
+  "/api/repos/:owner/:repo/workflows/runs/:id/cancel",
+], async (c) => {
   const runID = parsePositiveInt64Param(c.req.param("id"), "invalid run id");
   if (runID === null) return c.json({ message: "invalid run id" }, 400);
-
   const repositoryID = Number(await resolveRepoId(c));
   await workflowService.cancelWorkflowRun(repositoryID, runID);
   return c.body(null, 204);
 });
 
-// POST /api/repos/:owner/:repo/workflows/runs/:id/cancel — Cancel a workflow run (v2 path)
-app.post("/api/repos/:owner/:repo/workflows/runs/:id/cancel", async (c) => {
-  const runID = parsePositiveInt64Param(c.req.param("id"), "invalid run id");
-  if (runID === null) return c.json({ message: "invalid run id" }, 400);
-
-  const repositoryID = Number(await resolveRepoId(c));
-  await workflowService.cancelWorkflowRun(repositoryID, runID);
-  return c.body(null, 204);
-});
-
-// POST /api/repos/:owner/:repo/actions/runs/:id/rerun — Rerun a workflow run
-app.post("/api/repos/:owner/:repo/actions/runs/:id/rerun", async (c) => {
-  const runID = parsePositiveInt64Param(c.req.param("id"), "invalid run id");
-  if (runID === null) return c.json({ message: "invalid run id" }, 400);
-
-  const repositoryID = Number(await resolveRepoId(c));
-  const userID = getUser(c)?.id ?? 0;
-
-  // Optional JSON body (matches Go decodeOptionalJSONBody behavior).
-  // Body is currently unused (rerunWorkflowRunRequest is empty struct in Go).
-
-  const result = await workflowService.rerunRun({ repositoryID, runID, userID });
-  if (!result) return c.json({ message: "workflow run not found" }, 404);
-
-  return c.json(
-    {
-      workflow_definition_id: result.workflow_definition_id,
-      workflow_run_id: result.workflow_run_id,
-      steps: result.steps,
-    },
-    201
-  );
-});
-
-// POST /api/repos/:owner/:repo/workflows/runs/:id/rerun — Rerun a workflow run (v2 path)
-app.post("/api/repos/:owner/:repo/workflows/runs/:id/rerun", async (c) => {
-  const runID = parsePositiveInt64Param(c.req.param("id"), "invalid run id");
-  if (runID === null) return c.json({ message: "invalid run id" }, 400);
-
-  const repositoryID = Number(await resolveRepoId(c));
-  const userID = getUser(c)?.id ?? 0;
-
-  const result = await workflowService.rerunRun({ repositoryID, runID, userID });
-  if (!result) return c.json({ message: "workflow run not found" }, 404);
-
-  return c.json(
-    {
-      workflow_definition_id: result.workflow_definition_id,
-      workflow_run_id: result.workflow_run_id,
-      steps: result.steps,
-    },
-    201
-  );
+app.on("POST", [
+  "/api/repos/:owner/:repo/actions/runs/:id/rerun",
+  "/api/repos/:owner/:repo/workflows/runs/:id/rerun",
+], async (c) => {
+  const id = parsePositiveInt64Param(c.req.param("id"), "invalid run id");
+  if (id === null) return c.json({ message: "invalid run id" }, 400);
+  const repositoryId = await resolveRepoId(c);
+  const service = wfService();
+  const result = await service.rerunRun({
+    repositoryId,
+    runId: String(id),
+    userId: String(getUser(c)!.id),
+  });
+  if (result.isErr()) return writeRouteError(c, result.error);
+  return c.json(await service.createdRunResponse(repositoryId, result.value), 201);
 });
 
 // POST /api/repos/:owner/:repo/workflows/runs/:id/resume — Resume a cancelled/failed workflow run
@@ -1001,28 +829,36 @@ app.delete("/api/repos/:owner/:repo/actions/runs/:id/artifacts/:name", async (c)
 // Workflow cache
 // ---------------------------------------------------------------------------
 
-// GET /api/repos/:owner/:repo/actions/cache — List caches
-app.get("/api/repos/:owner/:repo/actions/cache", async (c) => {
-  // TODO: stub
-  return c.json([], 200);
+async function cacheFilters(c: Context) {
+  const repositoryId = await resolveRepoId(c);
+  const bookmarkName = c.req.query("bookmark")?.trim();
+  const cacheKey = c.req.query("key")?.trim();
+  // A malformed filter must never turn a scoped deletion into a full clear.
+  if (bookmarkName === "" || cacheKey === "") throw badRequest("empty cache filter");
+  if (c.req.method === "DELETE") {
+    for (const [key, values] of Object.entries(c.req.queries())) {
+      if (!["bookmark", "key"].includes(key) || values.length !== 1) {
+        throw badRequest("invalid cache filter");
+      }
+    }
+  }
+  return { repositoryId, bookmarkName: bookmarkName ?? "", cacheKey: cacheKey ?? "" };
+}
+
+const cachePaths = ["/api/repos/:owner/:repo/caches", "/api/repos/:owner/:repo/actions/cache"];
+app.on("GET", cachePaths, async (c) => {
+  const pag = parsePagination(c);
+  if ("error" in pag) return c.json({ message: pag.error }, 400);
+  return c.json(await wfService().listCaches(await cacheFilters(c), pag.page, pag.limit));
 });
 
-// DELETE /api/repos/:owner/:repo/actions/cache — Clear caches
-app.delete("/api/repos/:owner/:repo/actions/cache", async (c) => {
-  // TODO: stub
-  return c.json({ deleted_count: 0 }, 200);
+app.on("DELETE", cachePaths, async (c) => {
+  return c.json(await wfService().clearCaches(await cacheFilters(c)));
 });
 
-// GET /api/repos/:owner/:repo/actions/cache/stats — Cache stats
-app.get("/api/repos/:owner/:repo/actions/cache/stats", async (c) => {
-  // TODO: stub
-  return c.json(
-    {
-      total_count: 0,
-      total_size_bytes: 0,
-    },
-    200
-  );
+app.on("GET", cachePaths.map(path => `${path}/stats`), async (c) => {
+  const stats = await wfService().cacheStats(await resolveRepoId(c));
+  return c.json({ ...stats, total_count: stats.cache_count });
 });
 
 export default app;

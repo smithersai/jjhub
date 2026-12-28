@@ -169,6 +169,93 @@ export async function upsertWorkflowDefinition(sql: Sql, args: UpsertWorkflowDef
     };
 }
 
+export const registerWorkflowDefinitionQuery = `-- name: RegisterWorkflowDefinition :one
+INSERT INTO workflow_definitions (repository_id, name, path, config)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (repository_id, path)
+DO UPDATE SET
+  name = EXCLUDED.name,
+  config = jsonb_set(EXCLUDED.config || workflow_definitions.config, '{on}',
+    (EXCLUDED.config -> 'on') || COALESCE(workflow_definitions.config -> 'on', '{}'::jsonb)),
+  is_active = TRUE,
+  updated_at = NOW()
+RETURNING id, repository_id, name, path, config, is_active, created_at, updated_at`;
+
+export interface RegisterWorkflowDefinitionArgs {
+    repositoryId: string;
+    name: string;
+    path: string;
+    config: any;
+}
+
+export interface RegisterWorkflowDefinitionRow {
+    id: string;
+    repositoryId: string;
+    name: string;
+    path: string;
+    config: any;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export async function registerWorkflowDefinition(sql: Sql, args: RegisterWorkflowDefinitionArgs): Promise<RegisterWorkflowDefinitionRow | null> {
+    const rows = await sql.unsafe(registerWorkflowDefinitionQuery, [args.repositoryId, args.name, args.path, args.config]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0],
+        repositoryId: row[1],
+        name: row[2],
+        path: row[3],
+        config: row[4],
+        isActive: row[5],
+        createdAt: row[6],
+        updatedAt: row[7]
+    };
+}
+
+export const findWorkflowDefinitionsByIdentifierQuery = `-- name: FindWorkflowDefinitionsByIdentifier :many
+SELECT id, repository_id, name, path, config, is_active, created_at, updated_at
+FROM workflow_definitions
+WHERE repository_id = $1
+  AND (lower(name) = lower($2::text)
+    OR lower(path) = lower($2::text)
+    OR lower(regexp_replace(regexp_replace(path, '^.*/', ''), '[.][^.]+$', '')) = lower($2::text))
+ORDER BY id
+LIMIT 2`;
+
+export interface FindWorkflowDefinitionsByIdentifierArgs {
+    repositoryId: string;
+    identifier: string;
+}
+
+export interface FindWorkflowDefinitionsByIdentifierRow {
+    id: string;
+    repositoryId: string;
+    name: string;
+    path: string;
+    config: any;
+    isActive: boolean;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export async function findWorkflowDefinitionsByIdentifier(sql: Sql, args: FindWorkflowDefinitionsByIdentifierArgs): Promise<FindWorkflowDefinitionsByIdentifierRow[]> {
+    return (await sql.unsafe(findWorkflowDefinitionsByIdentifierQuery, [args.repositoryId, args.identifier]).values()).map(row => ({
+        id: row[0],
+        repositoryId: row[1],
+        name: row[2],
+        path: row[3],
+        config: row[4],
+        isActive: row[5],
+        createdAt: row[6],
+        updatedAt: row[7]
+    }));
+}
+
 export const deactivateWorkflowDefinitionByPathQuery = `-- name: DeactivateWorkflowDefinitionByPath :exec
 UPDATE workflow_definitions
 SET is_active = FALSE,
@@ -349,10 +436,10 @@ export async function getWorkflowDefinitionByPath(sql: Sql, args: GetWorkflowDef
 }
 
 export const getWorkflowRunQuery = `-- name: GetWorkflowRun :one
-SELECT id, repository_id, workflow_definition_id, status, trigger_event, trigger_ref, trigger_commit_sha, dispatch_inputs, agent_token_hash, agent_token_expires_at, started_at, completed_at, created_at, updated_at
-FROM workflow_runs
-WHERE id = $1
-  AND repository_id = $2`;
+SELECT r.id, r.repository_id, r.workflow_definition_id, r.status, r.trigger_event, r.trigger_ref, r.trigger_commit_sha, r.dispatch_inputs, r.agent_token_hash, r.agent_token_expires_at, r.started_at, r.completed_at, r.created_at, r.updated_at, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.id = $1 AND r.repository_id = $2`;
 
 export interface GetWorkflowRunArgs {
     id: string;
@@ -374,6 +461,8 @@ export interface GetWorkflowRunRow {
     completedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
+    workflowName: string;
+    workflowPath: string;
 }
 
 export async function getWorkflowRun(sql: Sql, args: GetWorkflowRunArgs): Promise<GetWorkflowRunRow | null> {
@@ -396,7 +485,9 @@ export async function getWorkflowRun(sql: Sql, args: GetWorkflowRunArgs): Promis
         startedAt: row[10],
         completedAt: row[11],
         createdAt: row[12],
-        updatedAt: row[13]
+        updatedAt: row[13],
+        workflowName: row[14],
+        workflowPath: row[15]
     };
 }
 
@@ -451,11 +542,11 @@ export async function getWorkflowRunByRunID(sql: Sql, args: GetWorkflowRunByRunI
 }
 
 export const listWorkflowRunsByDefinitionQuery = `-- name: ListWorkflowRunsByDefinition :many
-SELECT id, repository_id, workflow_definition_id, status, trigger_event, trigger_ref, trigger_commit_sha, dispatch_inputs, agent_token_hash, agent_token_expires_at, started_at, completed_at, created_at, updated_at
-FROM workflow_runs
-WHERE workflow_definition_id = $1
-  AND repository_id = $2
-ORDER BY id DESC
+SELECT r.id, r.repository_id, r.workflow_definition_id, r.status, r.trigger_event, r.trigger_ref, r.trigger_commit_sha, r.dispatch_inputs, r.agent_token_hash, r.agent_token_expires_at, r.started_at, r.completed_at, r.created_at, r.updated_at, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.workflow_definition_id = $1 AND r.repository_id = $2
+ORDER BY r.id DESC
 LIMIT $4
 OFFSET $3`;
 
@@ -481,6 +572,8 @@ export interface ListWorkflowRunsByDefinitionRow {
     completedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
+    workflowName: string;
+    workflowPath: string;
 }
 
 export async function listWorkflowRunsByDefinition(sql: Sql, args: ListWorkflowRunsByDefinitionArgs): Promise<ListWorkflowRunsByDefinitionRow[]> {
@@ -498,7 +591,9 @@ export async function listWorkflowRunsByDefinition(sql: Sql, args: ListWorkflowR
         startedAt: row[10],
         completedAt: row[11],
         createdAt: row[12],
-        updatedAt: row[13]
+        updatedAt: row[13],
+        workflowName: row[14],
+        workflowPath: row[15]
     }));
 }
 
@@ -597,10 +692,11 @@ export async function createWorkflowRun(sql: Sql, args: CreateWorkflowRunArgs): 
 }
 
 export const listWorkflowRunsByRepoQuery = `-- name: ListWorkflowRunsByRepo :many
-SELECT id, repository_id, workflow_definition_id, status, trigger_event, trigger_ref, trigger_commit_sha, dispatch_inputs, agent_token_hash, agent_token_expires_at, started_at, completed_at, created_at, updated_at
-FROM workflow_runs
-WHERE repository_id = $1
-ORDER BY id DESC
+SELECT r.id, r.repository_id, r.workflow_definition_id, r.status, r.trigger_event, r.trigger_ref, r.trigger_commit_sha, r.dispatch_inputs, r.agent_token_hash, r.agent_token_expires_at, r.started_at, r.completed_at, r.created_at, r.updated_at, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.repository_id = $1
+ORDER BY r.id DESC
 LIMIT $3
 OFFSET $2`;
 
@@ -625,6 +721,8 @@ export interface ListWorkflowRunsByRepoRow {
     completedAt: Date | null;
     createdAt: Date;
     updatedAt: Date;
+    workflowName: string;
+    workflowPath: string;
 }
 
 export async function listWorkflowRunsByRepo(sql: Sql, args: ListWorkflowRunsByRepoArgs): Promise<ListWorkflowRunsByRepoRow[]> {
@@ -642,7 +740,9 @@ export async function listWorkflowRunsByRepo(sql: Sql, args: ListWorkflowRunsByR
         startedAt: row[10],
         completedAt: row[11],
         createdAt: row[12],
-        updatedAt: row[13]
+        updatedAt: row[13],
+        workflowName: row[14],
+        workflowPath: row[15]
     }));
 }
 
@@ -1232,6 +1332,46 @@ export async function getWorkflowTask(sql: Sql, args: GetWorkflowTaskArgs): Prom
         lastError: row[14],
         createdAt: row[15],
         updatedAt: row[16]
+    };
+}
+
+export const cancelActiveWorkflowRunQuery = `-- name: CancelActiveWorkflowRun :one
+WITH cancelled AS (
+    UPDATE workflow_runs
+    SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()
+    WHERE workflow_runs.id = $1 AND workflow_runs.repository_id = $2
+      AND status IN ('queued', 'running')
+    RETURNING id
+), tasks AS (
+    UPDATE workflow_tasks
+    SET status = 'cancelled', finished_at = NOW(), updated_at = NOW()
+    WHERE workflow_run_id IN (SELECT id FROM cancelled)
+      AND status IN ('pending', 'assigned', 'running', 'blocked')
+), steps AS (
+    UPDATE workflow_steps
+    SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()
+    WHERE workflow_run_id IN (SELECT id FROM cancelled)
+      AND status IN ('queued', 'running')
+)
+SELECT id FROM cancelled`;
+
+export interface CancelActiveWorkflowRunArgs {
+    id: string;
+    repositoryId: string;
+}
+
+export interface CancelActiveWorkflowRunRow {
+    id: string;
+}
+
+export async function cancelActiveWorkflowRun(sql: Sql, args: CancelActiveWorkflowRunArgs): Promise<CancelActiveWorkflowRunRow | null> {
+    const rows = await sql.unsafe(cancelActiveWorkflowRunQuery, [args.id, args.repositoryId]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0]
     };
 }
 

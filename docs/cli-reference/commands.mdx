@@ -724,24 +724,30 @@ Manage notifications
 
 ### jjhub notification list
 
-List recent notifications
+List recent notifications for the authenticated user. Use `jjhub notification list --page 2 --per-page 5` to request the second page of five results.
 
 #### Options
 
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
-| `--all` | `boolean` | `false` | Include read notifications |
-| `--limit` | `number` | `30` | Results per page |
+| `--page` | `number` | `1` | Page number, starting at 1 |
+| `--limit` | `number` | `30` | Results per page, capped at 50 by the server |
+| `--per-page` | `number` |  | Override `--limit` |
+| `--unread` | `boolean` | `false` | Request unread notifications |
 
 ### jjhub notification mark-read
 
-Mark a notification as read
+Mark one notification as read. Use its ID from `jjhub notification list`. The existing `jjhub notification read ID` form also works.
 
 #### Arguments
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| `id` | `string` | yes | Notification ID |
+| `id` | `string` | yes | Positive integer notification ID |
+
+### jjhub notification mark-all-read
+
+Mark all unread notifications for the authenticated user as read. This has the same effect as `jjhub notification read --all`.
 
 ## jjhub org
 
@@ -1315,7 +1321,34 @@ List webhooks for a repository
 
 ## jjhub wiki
 
-Manage repository wiki pages
+Manage repository wiki pages. Each command accepts `-R OWNER/REPO` or `--repo OWNER/REPO` to select the repository explicitly.
+
+### jjhub wiki create
+
+Pass the page title as an argument or with `--title`. Use either `--content` or `--body` for Markdown. Without a custom `--slug`, the server derives one from the title.
+
+```sh
+jjhub wiki create "Setup Guide" --content "# Getting started" -R alice/demo
+jjhub wiki view setup-guide --format json -R alice/demo
+```
+
+Structured output for create, view and edit includes the Markdown under both `body` and `content`.
+
+### jjhub wiki edit
+
+Use the current slug to identify the page. Update any combination of `--title`, `--slug` and `--content` (also available as `--body`). Omitted fields stay unchanged.
+
+```sh
+jjhub wiki edit setup-guide --content "# Install the CLI" -R alice/demo
+```
+
+### jjhub wiki delete
+
+Delete a page by slug. The optional `--yes` flag explicitly confirms deletion. Omitting the flag keeps the original behavior and deletes the page immediately.
+
+```sh
+jjhub wiki delete setup-guide --yes -R alice/demo
+```
 
 ### jjhub wiki list
 
@@ -1329,13 +1362,13 @@ List all wiki pages
 
 ### jjhub wiki view
 
-View a wiki page content
+View a wiki page and its Markdown.
 
 #### Arguments
 
 | Name | Type | Required | Description |
 |------|------|----------|-------------|
-| `name` | `string` | yes | Page name (e.g. Home) |
+| `slug` | `string` | yes | Page slug (e.g. `setup-guide`) |
 
 #### Options
 

@@ -49,6 +49,17 @@ jobs:
         with:
           bun-version: 1.4.5
 
+      - name: Install jj for real landing fixtures
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/jj-bin"
+          cd "$RUNNER_TEMP/jj-bin"
+          curl --fail --location --retry 3 -o jj.tar.gz https://github.com/jj-vcs/jj/releases/download/v0.39.0/jj-v0.39.0-x86_64-unknown-linux-musl.tar.gz
+          echo '8da8d96e9c8696c21ad47847a63d533e249acb0449d9af0f0562b5ea7b024f04  jj.tar.gz' | sha256sum --check --strict -
+          tar -xzf jj.tar.gz ./jj
+          ./jj --version
+          echo "$PWD" >> "$GITHUB_PATH"
+
       - name: Cache dependencies
         uses: actions/cache@v4
         with:
@@ -59,6 +70,9 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Verify landing recovery and local database transactions
+        run: bun test tests/cli/cli-land*.test.ts packages/sdk/tests/pglite-adapter.test.ts
 
       - name: Type check server and SDK database clients
         run: bun run check:db
@@ -86,6 +100,19 @@ jobs:
       - name: Check workspace lifecycle across the server and SDK
         run: bun scripts/check-workspace.ts
 
+      - name: Verify workspace CLI commands
+        run: bun test tests/cli/cli-workspace-lifecycle.test.ts
+
+      - name: Build the workspace SSH image locally
+        run: |
+          set -euo pipefail
+          tag="jjhub-workspace:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker build --target workspace-ssh --tag "$tag" - < packages/sdk/src/services/workspace.Dockerfile
+          image=$(docker image inspect --format '{{.Id}}' "$tag")
+          [[ "$image" =~ ^sha256:[a-f0-9]{64}$ ]]
+          docker run --rm --pull=never --network=none "$image" /usr/sbin/sshd -t
+          echo "JJHUB_WORKSPACE_IMAGE_ID=$image" >> "$GITHUB_ENV"
+
       - name: Run CLI E2E tests against the local server
         env:
           API_URL: http://127.0.0.1:3000
@@ -107,3 +134,9 @@ jobs:
           done
           echo "::error::JJHub did not become ready at $API_URL/readyz"
           exit 1
+
+      - name: Verify workspace container cleanup
+        run: |
+          set -euo pipefail
+          remaining=$(docker ps -aq --filter label=tech.jjhub.workspace=true --filter "ancestor=$JJHUB_WORKSPACE_IMAGE_ID")
+          test -z "$remaining"

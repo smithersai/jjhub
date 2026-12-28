@@ -30,7 +30,8 @@ Key flags:
 | `-t, --title <text>` | LR title |
 | `-b, --body <text>` | LR description |
 | `--target <bookmark>` | Target bookmark (default: `main`) |
-| `--change-id <id>` | Explicit change ID(s), repeatable |
+| `--change-id <id>` | One explicit change ID |
+| `--change-ids <ids>` | Comma-separated change IDs, tip first |
 | `--stack` | Include the full stack of changes |
 | `--draft` | Create the LR as a draft (not ready for review) |
 
@@ -55,6 +56,19 @@ jjhub land create --title "User authentication" --target main --stack
 ```
 
 The LR will show the `stack_size` and all `change_ids` in the stack.
+
+### Use the short `lr` command
+
+Use `lr` from a script with an explicit stack. Supply `--change-id`, `--change-ids` or `--stack`. The longer `land create` command also supports inferring the current change when you omit these options.
+
+```bash
+jjhub lr create -R alice/demo --title "Add login" --target main \
+  --change-ids "$TIP_CHANGE_ID,$PARENT_CHANGE_ID" --json
+jjhub lr view 42 -R alice/demo --json
+jjhub lr list -R alice/demo --state landed --json
+```
+
+Replace the two environment variables with full jj change IDs and use the number returned by `create`. The JSON from `lr view` includes the request fields at the top level alongside `changes`, `reviews` and `conflicts`. A completed request has `state` set to `landed` and a `landed_at` timestamp. Scripts using `land view` retain the nested `landing` object and the API state `merged`.
 
 ## Draft Landing Requests
 
@@ -172,11 +186,18 @@ Shows the title, body, state, change IDs, stack size, CI check status, and revie
 jjhub land review 42 --approve --body "Looks good"
 
 # Request changes
-jjhub land review 42 --request-changes --body "Please add tests"
+jjhub lr review 42 --action request-changes --body "Please add tests"
 
 # Comment only
-jjhub land review 42 --comment --body "Question about the approach"
+jjhub lr review 42 --action comment --body "Question about the approach"
+
+# Approve and find the ID of a review to dismiss
+jjhub lr review 42 --action approve --body "Looks good"
+jjhub lr review list 42 --json
+jjhub lr review dismiss 42 --review-id 17 --message "Superseded"
 ```
+
+In `lr` JSON, an approval has state `approved`, a request for changes has state `changes_requested`, and a dismissed review keeps state `dismissed`.
 
 ## Suggested Changes
 
@@ -587,7 +608,11 @@ The `jjhub land view` command also shows the count of unresolved conversations, 
 jjhub land land 42
 ```
 
-Lands the landing request into the target bookmark. The landing queue handles conflict detection and serialization.
+Both `jjhub land land 42` and `jjhub lr land 42` ask the server to fast-forward the target bookmark immediately when eligible. The server needs Git and jj on its path and a colocated jj repository at `$JJHUB_DATA_DIR/repos/OWNER/REPO`. Push the full stack first. If it no longer starts at the target bookmark, rebase on the latest target, resolve conflicts and push again.
+
+The server leaves the job queued when the repository has a protected bookmark, required checks or another active landing, or a reviewer still requests changes. A queued response requires a queue worker. Confirm completion with `jjhub lr view 42 --json` before reporting success. The API keeps its asynchronous default and accepts `?inline=true` on the land endpoint for the CLI behavior.
+
+If the server stops after advancing the bookmark and the request still appears open, retry the same request. JJHub rechecks the landing rules and uses the latest local Git reflog entry to verify the original request, stack and current target. If the target has moved or the entry has expired, inspect the repository before trying again.
 
 ## Programmable Landing Queue
 

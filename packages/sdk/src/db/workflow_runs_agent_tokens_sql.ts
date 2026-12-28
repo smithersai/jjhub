@@ -31,7 +31,7 @@ export interface UpdateWorkflowRunAgentTokenRow {
     updatedAt: Date;
 }
 
-export async function updateWorkflowRunAgentToken(sql: Sql, args: UpdateWorkflowRunAgentTokenArgs): Promise<UpdateWorkflowRunAgentTokenRow | null> {
+export async function updateWorkflowRunAgentToken(sql: Pick<Sql, "unsafe">, args: UpdateWorkflowRunAgentTokenArgs): Promise<UpdateWorkflowRunAgentTokenRow | null> {
     const rows = await sql.unsafe(updateWorkflowRunAgentTokenQuery, [args.agentTokenHash, args.agentTokenExpiresAt, args.id]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;

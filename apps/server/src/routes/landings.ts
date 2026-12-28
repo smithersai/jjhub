@@ -68,6 +68,7 @@ interface LandingRequestResponse {
   target_bookmark: string;
   conflict_status: string;
   stack_size: number;
+  merged_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -184,6 +185,7 @@ interface LandingRouteService {
     owner: string,
     repo: string,
     number: number,
+    inline?: boolean,
   ): Promise<LandLandingRequestAccepted>;
 
   listLandingReviews(
@@ -540,9 +542,10 @@ app.put("/api/repos/:owner/:repo/landings/:number/land", async (c) => {
       owner,
       repo,
       number,
+      c.req.query("inline") === "true",
     ));
 
-    return writeJSON(c, 202, result);
+    return writeJSON(c, result.state === "merged" ? 200 : 202, result);
   } catch (err) {
     return writeRouteError(c, err);
   }

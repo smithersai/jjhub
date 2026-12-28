@@ -82,8 +82,8 @@ export const cache = Cli.create("cache", {
     description: "List workflow caches for a repository",
     options: z.object({
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
-      bookmark: z.string().optional().describe("Filter by bookmark name"),
-      key: z.string().optional().describe("Filter by cache key"),
+      bookmark: z.string().trim().min(1).optional().describe("Filter by bookmark name"),
+      key: z.string().trim().min(1).optional().describe("Filter by cache key"),
       page: z.number().default(1).describe("Page number"),
       limit: z.number().default(30).describe("Number of results"),
     }),
@@ -110,8 +110,8 @@ export const cache = Cli.create("cache", {
     description: "Clear workflow caches for a repository",
     options: z.object({
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
-      bookmark: z.string().optional().describe("Filter by bookmark name"),
-      key: z.string().optional().describe("Filter by cache key"),
+      bookmark: z.string().trim().min(1).optional().describe("Filter by bookmark name"),
+      key: z.string().trim().min(1).optional().describe("Filter by cache key"),
     }),
     async run(c) {
       const { owner, repo } = resolveRepoRef(c.options.repo);

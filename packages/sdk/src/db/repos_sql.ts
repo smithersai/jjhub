@@ -1188,7 +1188,7 @@ export interface IncrementRepoForksArgs {
     id: string;
 }
 
-export async function incrementRepoForks(sql: Sql, args: IncrementRepoForksArgs): Promise<void> {
+export async function incrementRepoForks(sql: Pick<Sql, "unsafe">, args: IncrementRepoForksArgs): Promise<void> {
     await sql.unsafe(incrementRepoForksQuery, [args.id]);
 }
 
@@ -1626,7 +1626,7 @@ export interface TransferRepoToUserRow {
     updatedAt: Date;
 }
 
-export async function transferRepoToUser(sql: Sql, args: TransferRepoToUserArgs): Promise<TransferRepoToUserRow | null> {
+export async function transferRepoToUser(sql: Pick<Sql, "unsafe">, args: TransferRepoToUserArgs): Promise<TransferRepoToUserRow | null> {
     const rows = await sql.unsafe(transferRepoToUserQuery, [args.newUserId, args.id]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -1718,7 +1718,7 @@ export interface TransferRepoToOrgRow {
     updatedAt: Date;
 }
 
-export async function transferRepoToOrg(sql: Sql, args: TransferRepoToOrgArgs): Promise<TransferRepoToOrgRow | null> {
+export async function transferRepoToOrg(sql: Pick<Sql, "unsafe">, args: TransferRepoToOrgArgs): Promise<TransferRepoToOrgRow | null> {
     const rows = await sql.unsafe(transferRepoToOrgQuery, [args.newOrgId, args.id]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -1769,7 +1769,7 @@ export interface DeleteCollaboratorsByRepoArgs {
     repositoryId: string;
 }
 
-export async function deleteCollaboratorsByRepo(sql: Sql, args: DeleteCollaboratorsByRepoArgs): Promise<void> {
+export async function deleteCollaboratorsByRepo(sql: Pick<Sql, "unsafe">, args: DeleteCollaboratorsByRepoArgs): Promise<void> {
     await sql.unsafe(deleteCollaboratorsByRepoQuery, [args.repositoryId]);
 }
 
@@ -1781,17 +1781,18 @@ export interface DeleteTeamReposByRepoArgs {
     repositoryId: string;
 }
 
-export async function deleteTeamReposByRepo(sql: Sql, args: DeleteTeamReposByRepoArgs): Promise<void> {
+export async function deleteTeamReposByRepo(sql: Pick<Sql, "unsafe">, args: DeleteTeamReposByRepoArgs): Promise<void> {
     await sql.unsafe(deleteTeamReposByRepoQuery, [args.repositoryId]);
 }
 
 export const createForkRepoQuery = `-- name: CreateForkRepo :one
-INSERT INTO repositories (user_id, name, lower_name, description, shard_id, is_public, default_bookmark, is_fork, fork_id)
-VALUES ($1, $2, $3, $4, $5, $6, $7, TRUE, $8)
+INSERT INTO repositories (user_id, org_id, name, lower_name, description, shard_id, is_public, default_bookmark, is_fork, fork_id)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, $9)
 RETURNING id, user_id, org_id, name, lower_name, description, shard_id, is_public, default_bookmark, topics, search_vector, next_issue_number, next_landing_number, is_fork, fork_id, is_template, template_id, is_archived, archived_at, is_mirror, mirror_destination, workspace_idle_timeout_secs, workspace_persistence, workspace_dependencies, landing_queue_mode, landing_queue_required_checks, num_stars, num_forks, num_watches, num_issues, num_closed_issues, created_at, updated_at`;
 
 export interface CreateForkRepoArgs {
     userId: string | null;
+    orgId: string | null;
     name: string;
     lowerName: string;
     description: string;
@@ -1837,8 +1838,8 @@ export interface CreateForkRepoRow {
     updatedAt: Date;
 }
 
-export async function createForkRepo(sql: Sql, args: CreateForkRepoArgs): Promise<CreateForkRepoRow | null> {
-    const rows = await sql.unsafe(createForkRepoQuery, [args.userId, args.name, args.lowerName, args.description, args.shardId, args.isPublic, args.defaultBookmark, args.forkId]).values();
+export async function createForkRepo(sql: Pick<Sql, "unsafe">, args: CreateForkRepoArgs): Promise<CreateForkRepoRow | null> {
+    const rows = await sql.unsafe(createForkRepoQuery, [args.userId, args.orgId, args.name, args.lowerName, args.description, args.shardId, args.isPublic, args.defaultBookmark, args.forkId]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
@@ -1877,6 +1878,36 @@ export async function createForkRepo(sql: Sql, args: CreateForkRepoArgs): Promis
         numClosedIssues: row[30],
         createdAt: row[31],
         updatedAt: row[32]
+    };
+}
+
+export const getReadableForkParentQuery = `-- name: GetReadableForkParent :one
+SELECT COALESCE(u.username, o.name)::text AS owner, r.name
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE r.id = $1
+  AND can_view_repository(r.id, $2::bigint)`;
+
+export interface GetReadableForkParentArgs {
+    forkId: string;
+    viewerId: string;
+}
+
+export interface GetReadableForkParentRow {
+    owner: string;
+    name: string;
+}
+
+export async function getReadableForkParent(sql: Pick<Sql, "unsafe">, args: GetReadableForkParentArgs): Promise<GetReadableForkParentRow | null> {
+    const rows = await sql.unsafe(getReadableForkParentQuery, [args.forkId, args.viewerId]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        owner: row[0],
+        name: row[1]
     };
 }
 

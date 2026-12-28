@@ -4,6 +4,7 @@
  * sqlc-generated TypeScript code uses the postgres.js interface:
  *   sql.unsafe(query, params).values()  ->  Promise<any[][]>
  *   sql`tagged template`                ->  Promise<Row[]>
+ *   sql.begin(async tx => ...)          ->  Promise<T>
  *   sql.end()                           ->  Promise<void>
  *
  * This adapter wraps @electric-sql/pglite to conform to that shape,
@@ -27,11 +28,15 @@ interface UnsafeResult {
  * The shape that sqlc-generated code expects from the `sql` parameter.
  * This is a subset of postgres.js `Sql` — only the parts sqlc uses.
  */
-export interface PGLiteAsSql {
+interface PGLiteQuery {
   unsafe(query: string, params?: any[]): UnsafeResult;
-  end(): Promise<void>;
   // Tagged template support for raw queries (e.g. sql`SELECT 1`)
   (strings: TemplateStringsArray, ...values: unknown[]): Promise<any[]>;
+}
+
+export interface PGLiteAsSql extends PGLiteQuery {
+  begin<T>(callback: (tx: PGLiteQuery) => T | Promise<T>): Promise<T>;
+  end(): Promise<void>;
 }
 
 /**
@@ -43,7 +48,7 @@ export interface PGLiteAsSql {
  * an array of arrays (rows in positional order).
  */
 function createUnsafeResult(
-  db: PGlite,
+  db: Pick<PGlite, "query">,
   query: string,
   params?: any[],
 ): UnsafeResult {
@@ -105,11 +110,8 @@ function buildTaggedQuery(
   return { query, params: values };
 }
 
-/**
- * Create a PGLite-backed object that conforms to the postgres.js Sql interface
- * well enough for sqlc-generated code to work.
- */
-export function createPGLiteAdapter(db: PGlite): PGLiteAsSql {
+// Bind both query styles to the transaction handle inside a transaction.
+function createQueryAdapter(db: Pick<PGlite, "query">): PGLiteQuery {
   // The adapter itself is a callable (tagged template function) with methods
   const adapter = function taggedTemplate(
     strings: TemplateStringsArray,
@@ -117,19 +119,23 @@ export function createPGLiteAdapter(db: PGlite): PGLiteAsSql {
   ): Promise<any[]> {
     const { query, params } = buildTaggedQuery(strings, values);
     return db.query(query, params).then((res: any) => res.rows ?? []);
-  } as PGLiteAsSql;
+  } as PGLiteQuery;
 
   // Attach the unsafe() method that sqlc uses
   adapter.unsafe = (query: string, params?: any[]) => {
     return createUnsafeResult(db, query, params);
   };
 
-  // Attach end() for cleanup
-  adapter.end = async () => {
-    await db.close();
-  };
-
   return adapter;
+}
+
+export function createPGLiteAdapter(db: PGlite): PGLiteAsSql {
+  return Object.assign(createQueryAdapter(db), {
+    begin<T>(callback: (tx: PGLiteQuery) => T | Promise<T>): Promise<T> {
+      return db.transaction<T>(async (tx) => callback(createQueryAdapter(tx)));
+    },
+    end: () => db.close(),
+  });
 }
 
 /**

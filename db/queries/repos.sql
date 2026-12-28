@@ -229,9 +229,17 @@ DELETE FROM team_repos
 WHERE repository_id = $1;
 
 -- name: CreateForkRepo :one
-INSERT INTO repositories (user_id, name, lower_name, description, shard_id, is_public, default_bookmark, is_fork, fork_id)
-VALUES (sqlc.arg(user_id), sqlc.arg(name), sqlc.arg(lower_name), sqlc.arg(description), sqlc.arg(shard_id), sqlc.arg(is_public), sqlc.arg(default_bookmark), TRUE, sqlc.arg(fork_id))
+INSERT INTO repositories (user_id, org_id, name, lower_name, description, shard_id, is_public, default_bookmark, is_fork, fork_id)
+VALUES (sqlc.arg(user_id), sqlc.arg(org_id), sqlc.arg(name), sqlc.arg(lower_name), sqlc.arg(description), sqlc.arg(shard_id), sqlc.arg(is_public), sqlc.arg(default_bookmark), TRUE, sqlc.arg(fork_id))
 RETURNING *;
+
+-- name: GetReadableForkParent :one
+SELECT COALESCE(u.username, o.name)::text AS owner, r.name
+FROM repositories r
+LEFT JOIN users u ON u.id = r.user_id
+LEFT JOIN organizations o ON o.id = r.org_id
+WHERE r.id = sqlc.arg(fork_id)
+  AND can_view_repository(r.id, sqlc.arg(viewer_id)::bigint);
 
 -- name: CountRepoForks :one
 SELECT COUNT(*)

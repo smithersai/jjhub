@@ -1,5 +1,6 @@
 import { Result } from "better-result";
 import type { Sql } from "postgres";
+import { fastForwardLanding } from "./landing-fast-forward";
 
 import {
   createLandingRequest,
@@ -7,7 +8,12 @@ import {
   addLandingRequestChange,
   updateLandingRequest,
   enqueueLandingRequest,
+  lockLandingRepository,
   createLandingTask,
+  claimInlineLandingTask,
+  markLandingStarted,
+  mergeLandingRequest,
+  markLandingTaskDone,
   getLandingQueuePositionByTaskID,
   listLandingRequestsWithChangeIDsByRepoFiltered,
   countLandingRequestsByRepoFiltered,
@@ -40,7 +46,7 @@ import {
 } from "../db/protected_bookmarks_sql";
 
 import {
-  type APIError,
+  APIError,
   notFound,
   badRequest,
   unauthorized,
@@ -86,6 +92,7 @@ interface LandingRequestResponse {
   target_bookmark: string;
   conflict_status: string;
   stack_size: number;
+  merged_at?: string;
   created_at: string;
   updated_at: string;
 }
@@ -287,7 +294,7 @@ function normalizeChangeIDs(changeIDs: string[]): Result<string[], APIError> {
   const normalized: string[] = [];
   for (const raw of changeIDs) {
     const clean = (raw ?? "").trim();
-    if (clean === "") {
+    if (clean === "" || normalized.includes(clean)) {
       return Result.err(
         validationFailed({ resource: "LandingRequest", field: "change_ids", code: "invalid" }),
       );
@@ -521,25 +528,10 @@ export class LandingService {
       createdAt: Date;
       updatedAt: Date;
       changeIds: string[];
+      mergedAt: Date | null;
     },
   ): Promise<Result<LandingRequestResponse, APIError>> {
-    const author = await getUserByID(this.sql, { id: row.authorId });
-    if (!author) {
-      return Result.err(internal("failed to load landing request author"));
-    }
-    return Result.ok({
-      number: Number(row.number),
-      title: row.title,
-      body: row.body,
-      state: row.state,
-      author: { id: Number(author.id), login: author.username },
-      change_ids: row.changeIds ?? [],
-      target_bookmark: row.targetBookmark,
-      conflict_status: row.conflictStatus,
-      stack_size: Number(row.stackSize),
-      created_at: toISOString(row.createdAt),
-      updated_at: toISOString(row.updatedAt),
-    });
+    return this.mapLandingRecord(row, row.changeIds);
   }
 
   private async mapLandingRecord(
@@ -554,6 +546,7 @@ export class LandingService {
       sourceBookmark: string;
       conflictStatus: string;
       stackSize: string;
+      mergedAt: Date | null;
       createdAt: Date;
       updatedAt: Date;
     },
@@ -570,6 +563,7 @@ export class LandingService {
       state: row.state,
       author: { id: Number(author.id), login: author.username },
       change_ids: changeIds ?? [],
+      ...(row.mergedAt && { merged_at: toISOString(row.mergedAt) }),
       target_bookmark: row.targetBookmark,
       conflict_status: row.conflictStatus,
       stack_size: Number(row.stackSize),
@@ -661,6 +655,7 @@ export class LandingService {
         state: row.state,
         author: authorResult.value,
         change_ids: row.changeIds ?? [],
+        ...(row.mergedAt && { merged_at: toISOString(row.mergedAt) }),
         target_bookmark: row.targetBookmark,
         conflict_status: row.conflictStatus,
         stack_size: Number(row.stackSize),
@@ -708,26 +703,27 @@ export class LandingService {
     if (!accessResult.isOk()) return accessResult as Result<never, APIError>;
 
     try {
-      const created = await createLandingRequest(this.sql, {
-        repositoryId: repository.id,
-        title,
-        body: req.body ?? "",
-        authorId: String(actor.id),
-        targetBookmark,
-        sourceBookmark,
-        stackSize: String(changeIDs.length),
-      });
-      if (!created) {
-        return Result.err(internal("failed to create landing request"));
-      }
-
-      for (let idx = 0; idx < changeIDs.length; idx++) {
-        await addLandingRequestChange(this.sql, {
-          landingRequestId: created.id,
-          changeId: changeIDs[idx]!,
-          positionInStack: String(idx + 1),
+      const created = await this.sql.begin(async (tx) => {
+        const row = await createLandingRequest(tx, {
+          repositoryId: repository.id,
+          title,
+          body: req.body ?? "",
+          authorId: String(actor.id),
+          targetBookmark,
+          sourceBookmark,
+          stackSize: String(changeIDs.length),
         });
-      }
+        if (!row) throw internal("failed to create landing request");
+        for (const [idx, changeId] of changeIDs.entries()) {
+          const added = await addLandingRequestChange(tx, {
+            landingRequestId: row.id,
+            changeId,
+            positionInStack: String(idx + 1),
+          });
+          if (!added) throw internal("failed to add landing change");
+        }
+        return row;
+      });
 
       const author: LandingRequestAuthor = { id: actor.id, login: actor.username };
       const response: LandingRequestResponse = {
@@ -902,23 +898,7 @@ export class LandingService {
       return this.mapLandingRecord(updatedRow, current.changeIds);
     }
 
-    return this.mapLandingRecord(
-      {
-        id: current.id,
-        number: current.number,
-        title: current.title,
-        body: current.body,
-        state: current.state,
-        authorId: current.authorId,
-        targetBookmark: current.targetBookmark,
-        sourceBookmark: current.sourceBookmark,
-        conflictStatus: current.conflictStatus,
-        stackSize: current.stackSize,
-        createdAt: current.createdAt,
-        updatedAt: current.updatedAt,
-      },
-      current.changeIds,
-    );
+    return this.mapLandingRow(current);
   }
 
   async landLandingRequest(
@@ -926,6 +906,7 @@ export class LandingService {
     owner: string,
     repo: string,
     number: number,
+    inline = false,
   ): Promise<Result<LandLandingRequestAccepted, APIError>> {
     if (!actor) {
       return Result.err(unauthorized("authentication required"));
@@ -971,37 +952,52 @@ export class LandingService {
       }
     }
 
-    // Enqueue the landing request
-    const enqueuedRow = await enqueueLandingRequest(this.sql, {
-      queuedBy: String(actor.id),
-      id: landingRow.id,
-    });
-    if (!enqueuedRow) {
-      return Result.err(conflict("landing request is not open"));
+    try {
+      const { row, position, taskId } = await this.sql.begin(async (tx) => {
+        // Serialize claims in a repository and resolve the filesystem location
+        // from the authorized row, never directly from route parameters.
+        const locked = await lockLandingRepository(tx, { id: repository.id });
+        if (!locked || locked.isArchived || locked.isMirror) {
+          throw conflict("repository is not writable");
+        }
+        const queued = await enqueueLandingRequest(tx, {
+          queuedBy: String(actor.id),
+          id: landingRow.id,
+        });
+        if (!queued || queued.targetBookmark !== landingRow.targetBookmark) {
+          throw conflict("landing request is no longer open or the target changed");
+        }
+        if (queued.conflictStatus === "conflicted") throw conflict("resolve conflicts before landing");
+        const task = await createLandingTask(tx, {
+          landingRequestId: queued.id,
+          repositoryId: repository.id,
+          priority: 1,
+        });
+        if (!task) throw internal("failed to create landing task");
+        const taskId = Number(task.id);
+        // Never skip existing work, bookmark protections, or required CI checks.
+        const claim = inline && !locked.landingQueueRequiredChecks.length
+          && await claimInlineLandingTask(tx, { id: task.id });
+        if (!claim) {
+          const slot = await getLandingQueuePositionByTaskID(tx, { id: task.id });
+          return { row: queued, position: Number(slot?.position ?? 0), taskId };
+        }
+        if (!await markLandingStarted(tx, { id: queued.id })) {
+          throw internal("failed to start landing");
+        }
+        await fastForwardLanding(locked.ownerName, locked.name, queued.targetBookmark, landingRow.changeIds, String(queued.id));
+        const merged = await mergeLandingRequest(tx, { id: queued.id });
+        if (!merged || !await markLandingTaskDone(tx, { id: task.id })) {
+          throw internal("failed to record completed landing");
+        }
+        return { row: merged, position: 0, taskId };
+      });
+      const response = await this.mapLandingRecord(row, landingRow.changeIds);
+      if (!response.isOk()) return response as Result<never, APIError>;
+      return Result.ok({ ...response.value, queue_position: position, task_id: taskId });
+    } catch (error) {
+      return Result.err(error instanceof APIError ? error : internal("failed to land request"));
     }
-
-    // Create landing task
-    const task = await createLandingTask(this.sql, {
-      landingRequestId: landingRow.id,
-      repositoryId: repository.id,
-      priority: 1,
-    });
-    if (!task) {
-      return Result.err(internal("failed to create landing task"));
-    }
-
-    // Get queue position
-    const positionRow = await getLandingQueuePositionByTaskID(this.sql, { id: task.id });
-    const position = positionRow ? Number(positionRow.position) : 0;
-
-    const respResult = await this.mapLandingRecord(enqueuedRow, landingRow.changeIds);
-    if (!respResult.isOk()) return respResult as Result<never, APIError>;
-
-    return Result.ok({
-      ...respResult.value,
-      queue_position: position,
-      task_id: Number(task.id),
-    });
   }
 
   async listLandingReviews(

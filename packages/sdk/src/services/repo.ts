@@ -7,7 +7,7 @@ import {
   createForkRepo,
   deleteRepo,
   getRepoByOwnerAndLowerName,
-  getRepoByID,
+  getReadableForkParent,
   updateRepo,
   updateRepoTopics,
   archiveRepo,
@@ -273,34 +273,12 @@ export class RepoService {
     const nameErr = validateRepoName(name);
     if (nameErr) return Result.err(nameErr);
 
-    const lowerOrg = orgName.trim().toLowerCase();
-    if (lowerOrg === "") {
-      return Result.err(badRequest("organization name is required"));
-    }
-
-    const org = await getOrgByLowerName(this.sql, { lowerName: lowerOrg });
-    if (!org) {
-      return Result.err(notFound("organization not found"));
-    }
-
-    const member = await getOrgMember(this.sql, {
-      organizationId: org.id,
-      userId: String(actor.id),
-    });
-    if (!member) {
-      return Result.err(
-        forbidden("insufficient organization permissions")
-      );
-    }
-    if (member.role.trim().toLowerCase() !== "owner") {
-      return Result.err(
-        forbidden("insufficient organization permissions")
-      );
-    }
+    const org = await this.resolveOwnedOrg(actor, orgName);
+    if (Result.isError(org)) return Result.err(org.error);
 
     try {
       const repo = await createOrgRepo(this.sql, {
-        orgId: org.id,
+        orgId: org.value.id,
         name,
         lowerName: name.toLowerCase(),
         description,
@@ -328,8 +306,16 @@ export class RepoService {
     viewer: RepoActor | null,
     owner: string,
     repo: string
-  ): Promise<Result<RepoRow, APIError>> {
-    return this.resolveReadableRepo(viewer, owner, repo);
+  ): Promise<Result<RepoDetail, APIError>> {
+    const result = await this.resolveReadableRepo(viewer, owner, repo);
+    if (Result.isError(result) || !result.value.forkId) return result;
+
+    // The source may have been renamed, transferred or made private since the fork.
+    const parent = await getReadableForkParent(this.sql, {
+      forkId: result.value.forkId,
+      viewerId: String(viewer?.id ?? 0),
+    });
+    return Result.ok({ ...result.value, parent });
   }
 
   async getWritableRepo(
@@ -427,19 +413,8 @@ export class RepoService {
       return Result.err(forbidden("permission denied"));
     }
 
-    let name = repository.name;
-    let lowerName = repository.lowerName;
-
-    // Go rejects name changes outright (returns validation error)
-    if (req.name !== undefined && req.name.trim() !== repository.name) {
-      return Result.err(
-        validationFailed({
-          resource: "Repository",
-          field: "name",
-          code: "invalid",
-        })
-      );
-    }
+    const name = req.name?.trim() ?? repository.name;
+    const lowerName = name.toLowerCase();
 
     let description = repository.description;
     if (req.description !== undefined) {
@@ -723,118 +698,51 @@ export class RepoService {
       );
     }
 
-    // Try user first
     const targetUser = await getUserByLowerUsername(this.sql, {
       lowerUsername: lowerNewOwner,
     });
+    const targetOrg = targetUser
+      ? null
+      : await getOrgByLowerName(this.sql, { lowerName: lowerNewOwner });
+    const target = targetUser ?? targetOrg;
+    if (!target) {
+      return Result.err(notFound(`user or organization '${newOwner}' not found`));
+    }
 
-    if (targetUser) {
-      // Check for name collision
-      const dup = await getRepoByOwnerAndLowerName(this.sql, {
-        owner: lowerNewOwner,
-        lowerName: repository.lowerName,
+    if (targetOrg) {
+      const member = await getOrgMember(this.sql, {
+        organizationId: targetOrg.id,
+        userId: String(actor.id),
       });
-      if (dup) {
-        return Result.err(
-          conflict(
-            `user '${newOwner}' already has a repository named '${repository.name}'`
-          )
-        );
-      }
-
-      // Clean up collaborators and team repos
-      await deleteCollaboratorsByRepo(this.sql, {
-        repositoryId: repository.id,
-      });
-      await deleteTeamReposByRepo(this.sql, {
-        repositoryId: repository.id,
-      });
-
-      try {
-        const updated = await transferRepoToUser(this.sql, {
-          newUserId: targetUser.id,
-          id: repository.id,
-        });
-        if (!updated) {
-          return Result.err(internal("failed to transfer repository"));
-        }
-        return Result.ok(updated);
-      } catch (err) {
-        if (isUniqueViolation(err)) {
-          return Result.err(
-            conflict(
-              `user '${newOwner}' already has a repository named '${repository.name}'`
-            )
-          );
-        }
-        return Result.err(internal("failed to transfer repository"));
+      if (member?.role.trim().toLowerCase() !== "owner") {
+        return Result.err(forbidden("must be an owner of the target organization"));
       }
     }
 
-    // Try organization
-    const targetOrg = await getOrgByLowerName(this.sql, {
-      lowerName: lowerNewOwner,
-    });
-    if (!targetOrg) {
-      return Result.err(
-        notFound(`user or organization '${newOwner}' not found`)
-      );
-    }
-
-    // Verify actor is owner of target org
-    const member = await getOrgMember(this.sql, {
-      organizationId: targetOrg.id,
-      userId: String(actor.id),
-    });
-    if (!member) {
-      return Result.err(
-        forbidden("must be an owner of the target organization")
-      );
-    }
-    if (member.role.trim().toLowerCase() !== "owner") {
-      return Result.err(
-        forbidden("must be an owner of the target organization")
-      );
-    }
-
-    // Check name collision
-    const dup = await getRepoByOwnerAndLowerName(this.sql, {
+    // The public path is shared by user and organization repositories, while
+    // their database uniqueness constraints are separate.
+    const existing = await getRepoByOwnerAndLowerName(this.sql, {
       owner: lowerNewOwner,
       lowerName: repository.lowerName,
     });
-    if (dup) {
-      return Result.err(
-        conflict(
-          `organization '${newOwner}' already has a repository named '${repository.name}'`
-        )
-      );
-    }
-
-    // Clean up
-    await deleteCollaboratorsByRepo(this.sql, {
-      repositoryId: repository.id,
-    });
-    await deleteTeamReposByRepo(this.sql, {
-      repositoryId: repository.id,
-    });
+    const kind = targetUser ? "user" : "organization";
+    const duplicate = `${kind} '${newOwner}' already has a repository named '${repository.name}'`;
+    if (existing) return Result.err(conflict(duplicate));
 
     try {
-      const updated = await transferRepoToOrg(this.sql, {
-        newOrgId: targetOrg.id,
-        id: repository.id,
+      // A conflicting name must leave the current owner and all grants intact.
+      const updated = await this.sql.begin(async (tx) => {
+        const moved = targetUser
+          ? await transferRepoToUser(tx, { newUserId: target.id, id: repository.id })
+          : await transferRepoToOrg(tx, { newOrgId: target.id, id: repository.id });
+        if (!moved) throw internal("failed to transfer repository");
+        await deleteCollaboratorsByRepo(tx, { repositoryId: repository.id });
+        await deleteTeamReposByRepo(tx, { repositoryId: repository.id });
+        return moved;
       });
-      if (!updated) {
-        return Result.err(internal("failed to transfer repository"));
-      }
       return Result.ok(updated);
     } catch (err) {
-      if (isUniqueViolation(err)) {
-        return Result.err(
-          conflict(
-            `organization '${newOwner}' already has a repository named '${repository.name}'`
-          )
-        );
-      }
+      if (isUniqueViolation(err)) return Result.err(conflict(duplicate));
       return Result.err(internal("failed to transfer repository"));
     }
   }
@@ -846,14 +754,15 @@ export class RepoService {
     owner: string,
     repo: string,
     nameOverride: string,
-    descriptionOverride: string
-  ): Promise<Result<ForkRow, APIError>> {
+    descriptionOverride: string,
+    organization?: string
+  ): Promise<Result<RepoDetail & { owner: string }, APIError>> {
     if (!actor) {
       return Result.err(unauthorized("authentication required"));
     }
 
     const sourceResult = await this.resolveReadableRepo(actor, owner, repo);
-    if (Result.isError(sourceResult)) return sourceResult;
+    if (Result.isError(sourceResult)) return Result.err(sourceResult.error);
     const sourceRepo = sourceResult.value;
 
     let forkName = nameOverride.trim();
@@ -868,24 +777,34 @@ export class RepoService {
       forkDescription = descriptionOverride;
     }
 
+    let org: { id: string; name: string } | null = null;
+    if (organization !== undefined) {
+      const destination = await this.resolveOwnedOrg(actor, organization);
+      if (Result.isError(destination)) return Result.err(destination.error);
+      org = destination.value;
+    }
+
     try {
-      const forked = await createForkRepo(this.sql, {
-        userId: String(actor.id),
-        name: forkName,
-        lowerName: forkName.toLowerCase(),
-        description: forkDescription,
-        shardId: this.activeShard,
-        isPublic: sourceRepo.isPublic,
-        defaultBookmark: sourceRepo.defaultBookmark,
-        forkId: sourceRepo.id,
+      const forked = await this.sql.begin(async (tx) => {
+        const created = await createForkRepo(tx, {
+          userId: org ? null : String(actor.id),
+          orgId: org?.id ?? null,
+          name: forkName,
+          lowerName: forkName.toLowerCase(),
+          description: forkDescription,
+          shardId: this.activeShard,
+          isPublic: sourceRepo.isPublic,
+          defaultBookmark: sourceRepo.defaultBookmark,
+          forkId: sourceRepo.id,
+        });
+        if (!created) throw internal("failed to create fork");
+        await incrementRepoForks(tx, { id: sourceRepo.id });
+        const parent = await getReadableForkParent(tx, {
+          forkId: sourceRepo.id,
+          viewerId: String(actor.id),
+        });
+        return { ...created, owner: org?.name ?? actor.username, parent };
       });
-      if (!forked) {
-        return Result.err(internal("failed to create fork"));
-      }
-
-      // Increment fork count on source
-      await incrementRepoForks(this.sql, { id: sourceRepo.id });
-
       return Result.ok(forked);
     } catch (err) {
       if (isUniqueViolation(err)) {
@@ -898,6 +817,25 @@ export class RepoService {
   }
 
   // ---- Private helpers ----
+
+  private async resolveOwnedOrg(
+    actor: RepoActor,
+    orgName: string
+  ): Promise<Result<{ id: string; name: string }, APIError>> {
+    const lowerName = orgName.trim().toLowerCase();
+    if (!lowerName) return Result.err(badRequest("organization name is required"));
+    const org = await getOrgByLowerName(this.sql, { lowerName });
+    if (!org) return Result.err(notFound("organization not found"));
+
+    const member = await getOrgMember(this.sql, {
+      organizationId: org.id,
+      userId: String(actor.id),
+    });
+    if (member?.role.trim().toLowerCase() !== "owner") {
+      return Result.err(forbidden("insufficient organization permissions"));
+    }
+    return Result.ok(org);
+  }
 
   private async resolveRepoByOwnerAndName(
     owner: string,
@@ -1078,9 +1016,9 @@ type RepoRow = NonNullable<
   Awaited<ReturnType<typeof getRepoByOwnerAndLowerName>>
 >;
 
-type ForkRow = NonNullable<
-  Awaited<ReturnType<typeof createForkRepo>>
->;
+type RepoDetail = RepoRow & {
+  parent?: Awaited<ReturnType<typeof getReadableForkParent>>;
+};
 
 type StargazerRow = Awaited<
   ReturnType<typeof listRepoStargazers>

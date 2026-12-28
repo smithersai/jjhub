@@ -251,17 +251,19 @@ export const repo = Cli.create("repo", {
     }),
     options: z.object({
       name: z.string().optional().describe("Name for the forked repository"),
-      organization: z
-        .string()
-        .optional()
-        .describe("Organization to fork into"),
+      org: z.string().trim().min(1).optional().describe("Organization to fork into"),
+      organization: z.string().trim().min(1).optional().describe("Alias for --org"),
     }),
     async run(c) {
       try {
+        if (c.options.org && c.options.organization) {
+          throw new Error("Specify only one of --org and --organization");
+        }
+        const organization = c.options.org ?? c.options.organization;
         const { owner, repo: name } = resolveRepoRef(c.args.repo);
         const repo = await api<RepoRecord>("POST", `/api/repos/${owner}/${name}/forks`, {
           ...(c.options.name && { name: c.options.name }),
-          ...(c.options.organization && { organization: c.options.organization }),
+          ...(organization && { organization }),
         });
         if (shouldReturnStructuredOutput(c)) {
           return repo;
@@ -278,18 +280,27 @@ export const repo = Cli.create("repo", {
       repo: z.string().describe("Repository in OWNER/REPO format"),
     }),
     options: z.object({
-      to: z.string().describe("New owner (user or organization)"),
+      newOwner: z.string().trim().min(1).optional().describe("New owner (user or organization)"),
+      to: z.string().trim().min(1).optional().describe("Alias for --new-owner"),
+      yes: z.boolean().default(false).describe("Confirm ownership transfer"),
     }),
     async run(c) {
       try {
+        const newOwner = c.options.newOwner ?? c.options.to;
+        if (!newOwner || (c.options.newOwner && c.options.to)) {
+          throw new Error("Specify exactly one of --new-owner and --to");
+        }
+        if (!c.options.yes) {
+          throw new Error("Use --yes to confirm ownership transfer");
+        }
         const { owner, repo: name } = resolveRepoRef(c.args.repo);
         const repo = await api<RepoRecord>("POST", `/api/repos/${owner}/${name}/transfer`, {
-          new_owner: c.options.to,
+          new_owner: newOwner,
         });
         if (shouldReturnStructuredOutput(c)) {
           return repo;
         }
-        return `Transferred repository ${repoRefFromRecord(repo)} to ${c.options.to}`;
+        return `Transferred repository ${repoRefFromRecord(repo)} to ${newOwner}`;
       } catch (error) {
         handleRepoApiError(error);
       }
@@ -322,7 +333,7 @@ export const repo = Cli.create("repo", {
     async run(c) {
       try {
         const { owner, repo: name } = resolveRepoRef(c.args.repo);
-        await api("DELETE", `/api/repos/${owner}/${name}/archive`);
+        await api("POST", `/api/repos/${owner}/${name}/unarchive`);
         const repoRef = `${owner}/${name}`;
         if (shouldReturnStructuredOutput(c)) {
           return { status: "unarchived", repo: repoRef };
@@ -366,16 +377,21 @@ export const repo = Cli.create("repo", {
   .command("edit", {
     description: "Edit repository settings",
     args: z.object({
-      repo: z.string().describe("Repository in OWNER/REPO format"),
+      repo: z.string().optional().describe("Repository in OWNER/REPO format"),
     }),
     options: z.object({
+      repo: z.string().optional().describe("Repository in OWNER/REPO format"),
       description: z.string().optional().describe("New description"),
       private: z.boolean().optional().describe("Set visibility"),
       name: z.string().optional().describe("New repository name"),
     }),
     async run(c) {
       try {
-        const { owner, repo: repoName } = resolveRepoRef(c.args.repo);
+        const target = c.args.repo ?? c.options.repo;
+        if (!target || (c.args.repo !== undefined && c.options.repo !== undefined)) {
+          throw new Error("Specify one repository to edit");
+        }
+        const { owner, repo: repoName } = resolveRepoRef(target);
         const patch: Record<string, unknown> = {};
         if (c.options.description !== undefined) patch.description = c.options.description;
         if (c.options.private !== undefined) patch.private = c.options.private;

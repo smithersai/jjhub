@@ -1,6 +1,9 @@
 import { Hono, type Context } from "hono";
 import {
+  getAuthInfo,
   getUser,
+  forbidden,
+  type AuthUser,
   badRequest,
   unauthorized,
   writeError,
@@ -33,7 +36,10 @@ interface PostUserTokenRequest {
 // Helpers
 // ---------------------------------------------------------------------------
 
-export function requireAdmin(c: Context): { error?: Response } {
+export function requireAdmin(
+  c: Context,
+  scope?: "read" | "write",
+): { error: Response } | { error?: never; user: AuthUser } {
   const user = getUser(c);
   if (!user) {
     return { error: writeError(c, unauthorized("authentication required")) };
@@ -41,19 +47,71 @@ export function requireAdmin(c: Context): { error?: Response } {
   if (!user.isAdmin) {
     return { error: writeError(c, unauthorized("admin access required")) };
   }
-  return {};
+  const auth = getAuthInfo(c);
+  if (scope && auth?.isTokenAuth) {
+    const allowed = ["all", "admin", "write:admin", "admin:write"];
+    if (scope === "read") allowed.push("read:admin", "admin:read");
+    if (!auth.rawScopes.toLowerCase().split(/[,\s]+/).some(s => allowed.includes(s))) {
+      return { error: writeError(c, forbidden("insufficient admin scope")) };
+    }
+  }
+  return { user };
+}
+
+function adminRoute(
+  scope: "read" | "write",
+  handler: (c: Context, user: AuthUser) => Promise<Response>,
+) {
+  return async (c: Context) => {
+    const admin = requireAdmin(c, scope);
+    if (admin.error) return admin.error;
+    try {
+      return await handler(c, admin.user);
+    } catch (err) {
+      return writeRouteError(c, err);
+    }
+  };
+}
+
+function unwrap<T, E>(result: Result<T, E>): T {
+  if (result.isErr()) throw result.error;
+  return result.value;
+}
+
+function pagination(c: Context, statuses: string[] = []) {
+  const page = c.req.query("page") ?? "1";
+  const size = c.req.query("per_page") ?? c.req.query("limit") ?? "30";
+  for (const value of [page, size]) {
+    if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) {
+      throw badRequest("invalid pagination");
+    }
+  }
+  const limit = Math.min(Number(size), 50);
+  const offset = (Number(page) - 1) * limit;
+  if (!Number.isSafeInteger(offset)) throw badRequest("invalid page");
+  const statusFilter = (c.req.query("status") ?? "").trim();
+  if (statusFilter && !statuses.includes(statusFilter)) throw badRequest("invalid status");
+  return { pageSize: String(limit), pageOffset: String(offset), statusFilter };
+}
+
+async function readBody(c: Context) {
+  const body: unknown = await c.req.json().catch(() => null);
+  if (!body || typeof body !== "object" || Array.isArray(body)) {
+    throw badRequest("invalid request body");
+  }
+  return (field: string): string => {
+    const value = (body as Record<string, unknown>)[field];
+    if (value === undefined) return "";
+    if (typeof value !== "string") throw badRequest("invalid " + field);
+    return value.trim();
+  };
 }
 
 // ---------------------------------------------------------------------------
-// Service stubs — admin-specific methods are not yet in the SDK service layer.
-// These stubs will be replaced when admin service methods are added to the SDK.
+// Remaining stubs for account mutations, organization, repository and audit routes.
 // ---------------------------------------------------------------------------
 
 const userService = {
-  listUsers: async (_input: any): Promise<{ items: any[]; total: number }> => ({
-    items: [],
-    total: 0,
-  }),
   createUser: async (_input: any): Promise<any> => ({}),
   deleteUser: async (_username: string): Promise<void> => {},
   setUserAdmin: async (
@@ -78,12 +136,6 @@ const orgService = {
   ): Promise<{ items: any[]; total: number }> => ({ items: [], total: 0 }),
 };
 
-const runnerService = {
-  listRunners: async (
-    _input: any,
-  ): Promise<{ items: any[]; total: number }> => ({ items: [], total: 0 }),
-};
-
 const auditService = {
   listAuditLogs: async (
     _since: string,
@@ -98,50 +150,27 @@ const auditService = {
 
 const app = new Hono();
 
-// ----------------------------- Runners -------------------------------------
+app.get("/api/admin/runners", adminRoute("read", async c => {
+  const page = pagination(c, ["idle", "busy", "offline", "draining"]);
+  const { items, total } = unwrap(await getServices().admin.listRunners(page));
+  c.header("X-Total-Count", String(total));
+  return writeJSON(c, 200, items);
+}));
 
-// GET /api/admin/runners
-app.get("/api/admin/runners", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-
-  const query = new URL(c.req.url).searchParams;
-  const page = parseInt(query.get("page") ?? "1", 10);
-  const perPage = Math.min(parseInt(query.get("per_page") ?? "30", 10), 50);
-  const statusFilter = query.get("status") ?? "";
-
-  try {
-    const { items, total } = await runnerService.listRunners({
-      page,
-      perPage,
-      statusFilter,
-    });
-    c.header("X-Total-Count", String(total));
-    return writeJSON(c, 200, items);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
+app.get("/api/admin/workflows/runs", adminRoute("read", async c => {
+  const page = pagination(c, ["queued", "running", "success", "failure", "cancelled"]);
+  const { items, total } = unwrap(await getServices().admin.listWorkflowRuns(page));
+  c.header("X-Total-Count", String(total));
+  return writeJSON(c, 200, items);
+}));
 
 // ----------------------------- Users ---------------------------------------
 
-// GET /api/admin/users
-app.get("/api/admin/users", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-
-  const query = new URL(c.req.url).searchParams;
-  const page = parseInt(query.get("page") ?? "1", 10);
-  const perPage = Math.min(parseInt(query.get("per_page") ?? "30", 10), 50);
-
-  try {
-    const { items, total } = await userService.listUsers({ page, perPage });
-    c.header("X-Total-Count", String(total));
-    return writeJSON(c, 200, items);
-  } catch (err) {
-    return writeRouteError(c, err);
-  }
-});
+app.get("/api/admin/users", adminRoute("read", async c => {
+  const { items, total } = unwrap(await getServices().admin.listUsers(pagination(c)));
+  c.header("X-Total-Count", String(total));
+  return writeJSON(c, 200, items);
+}));
 
 // POST /api/admin/users
 app.post("/api/admin/users", async (c) => {
@@ -326,47 +355,45 @@ app.get("/api/admin/audit-logs", async (c) => {
   }
 });
 
-// ----------------------------- Alpha Whitelist ------------------------------
+// ----------------------------- Alpha Access --------------------------------
 
-// GET /api/admin/alpha/whitelist
-app.get("/api/admin/alpha/whitelist", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-  // Stub — alpha whitelist is not part of the Go routes reviewed
-  return writeJSON(c, 200, []);
+app.post("/api/alpha/waitlist", async c => {
+  try {
+    const field = await readBody(c);
+    const result = await getServices().admin.joinWaitlist(field("email"), field("note"), field("source"));
+    return writeJSON(c, 201, unwrap(result));
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
 });
 
-// POST /api/admin/alpha/whitelist
-app.post("/api/admin/alpha/whitelist", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-  return writeJSON(c, 201, {});
-});
+app.get("/api/admin/alpha/waitlist", adminRoute("read", async c => {
+  const page = pagination(c, ["pending", "approved", "rejected"]);
+  const entries = unwrap(await getServices().admin.listWaitlist(page));
+  c.header("X-Total-Count", String(entries.total));
+  return writeJSON(c, 200, entries);
+}));
 
-// DELETE /api/admin/alpha/whitelist/:identity_type/:identity_value
-app.delete(
-  "/api/admin/alpha/whitelist/:identity_type/:identity_value",
-  async (c) => {
-    const { error } = requireAdmin(c);
-    if (error) return error;
-    return c.body(null, 204);
-  },
-);
+app.post("/api/admin/alpha/waitlist/approve", adminRoute("write", async (c, user) => {
+  const field = await readBody(c);
+  const result = await getServices().admin.approveWaitlist(field("email"), user.id);
+  return writeJSON(c, 200, unwrap(result));
+}));
 
-// ----------------------------- Alpha Waitlist -------------------------------
+app.get("/api/admin/alpha/whitelist", adminRoute("read", async c => {
+  return writeJSON(c, 200, unwrap(await getServices().admin.listWhitelist()));
+}));
 
-// GET /api/admin/alpha/waitlist
-app.get("/api/admin/alpha/waitlist", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-  return writeJSON(c, 200, []);
-});
+app.post("/api/admin/alpha/whitelist", adminRoute("write", async (c, user) => {
+  const field = await readBody(c);
+  const result = await getServices().admin.addWhitelist(field("identity_type"), field("identity_value"), user.id);
+  return writeJSON(c, 201, unwrap(result));
+}));
 
-// POST /api/admin/alpha/waitlist/approve
-app.post("/api/admin/alpha/waitlist/approve", async (c) => {
-  const { error } = requireAdmin(c);
-  if (error) return error;
-  return writeJSON(c, 200, {});
-});
+app.delete("/api/admin/alpha/whitelist/:identity_type/:identity_value", adminRoute("write", async c => {
+  const { identity_type, identity_value } = c.req.param();
+  unwrap(await getServices().admin.removeWhitelist(identity_type ?? "", identity_value ?? ""));
+  return c.body(null, 204);
+}));
 
 export default app;

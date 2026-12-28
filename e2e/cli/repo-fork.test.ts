@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER, ORG } from "./helpers";
+import { cli, jsonParse, uniqueName, OWNER, ORG, READ_TOKEN } from "./helpers";
 
 describe("CLI: Repository Fork", () => {
   const repoName = uniqueName("cli-fork-src");
@@ -82,5 +82,40 @@ describe("CLI: Repository Fork", () => {
     );
 
     expect(result.exitCode).not.toBe(0);
+  });
+
+  const orgFork = uniqueName("cli-fork-parent");
+  const renamed = uniqueName("cli-parent-Renamed");
+  const forkSlug = `${ORG}/${orgFork}`;
+  let parentID: number;
+
+  test("create an org fork before renaming its parent", async () => {
+    const fork = await cli(
+      ["repo", "fork", repoSlug, "--organization", ORG, "--name", orgFork],
+      { json: true },
+    );
+    const created = jsonParse<{ full_name: string; fork_id: number }>(fork);
+    expect(created.full_name).toBe(forkSlug);
+    parentID = created.fork_id;
+  });
+
+  test("renaming the fork parent retains its identity", async () => {
+    const update = await cli(
+      ["repo", "edit", "--name", renamed, "--private"],
+      { repo: repoSlug, json: true },
+    );
+    expect(jsonParse<{ id: number }>(update).id).toBe(parentID);
+  });
+
+  test("org fork resolves its renamed parent", async () => {
+    const view = await cli(["repo", "view", forkSlug], { json: true });
+    const detail = jsonParse<{ is_fork: boolean; parent: { full_name: string } }>(view);
+    expect(detail.is_fork).toBe(true);
+    expect(detail.parent.full_name).toBe(`${OWNER}/${renamed}`);
+  });
+
+  test("hide a private fork parent from unauthorized viewers", async () => {
+    const other = await cli(["repo", "view", forkSlug], { token: READ_TOKEN, json: true });
+    expect(jsonParse<{ parent?: unknown }>(other).parent).toBeUndefined();
   });
 });

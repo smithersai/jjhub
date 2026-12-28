@@ -139,3 +139,53 @@ test("beta whitelist commands use the admin alpha whitelist paths", async () => 
     }
   });
 });
+
+test("alpha signup omits credentials and admin alpha uses authenticated endpoints", async () => {
+  await withSandbox("jjhub-alpha-", async (sandbox) => {
+    const email = "alpha+invite@example.com";
+    const server = createMockServer([
+      {
+        method: "POST",
+        path: "/api/alpha/waitlist",
+        assert({ bodyText, request }) {
+          expect(request.headers.has("authorization")).toBe(false);
+          expect(JSON.parse(bodyText)).toEqual({ email, source: "cli", note: "Please invite me" });
+        },
+        response: { json: { email, status: "pending" } },
+      },
+      {
+        method: "GET",
+        path: "/api/admin/alpha/waitlist",
+        assert({ query, request }) {
+          expectHeader(request, "authorization", "token jjhub_testtoken");
+          expect(query.get("status")).toBe("pending");
+          expect(query.get("per_page")).toBe("5");
+        },
+        response: { json: { items: [{ email }], total: 1 } },
+      },
+      {
+        method: "DELETE",
+        path: "/api/admin/alpha/whitelist/email/alpha%2Binvite%40example.com",
+        assert({ request }) {
+          expectHeader(request, "authorization", "token jjhub_testtoken");
+        },
+        response: { status: 204 },
+      },
+    ]);
+    try {
+      writeConfig(sandbox.cfgHome, server.url + "/api");
+      const opts = { cwd: sandbox.root, env: sandbox.env() };
+      const join = await runCli(["alpha", "waitlist", "join", "--email", email, "--note", "Please invite me", "--json"], opts);
+      expect(join.exitCode).toBe(0);
+      expect(JSON.parse(join.stdout)).toEqual({ email, status: "pending" });
+      const list = await runCli(["admin", "alpha", "waitlist", "list", "--status", "pending", "--per-page", "5", "--json"], opts);
+      expect(list.exitCode).toBe(0);
+      expect(JSON.parse(list.stdout)).toEqual({ items: [{ email }], total: 1 });
+      const del = await runCli(["admin", "alpha", "whitelist", "delete", "--type", "email", "--value", email], opts);
+      expect(del.exitCode).toBe(0);
+      server.assertSatisfied();
+    } finally {
+      server.stop();
+    }
+  });
+});

@@ -97,4 +97,16 @@ describe("CLI: Notifications", () => {
 
     expect(result.exitCode).not.toBe(0);
   });
+
+  test("notification rejects malformed IDs and page sizes before making a request", async () => {
+    const opts = { token: "", json: true };
+    for (const id of ["1oops", "1.5", "9007199254740993"]) {
+      const result = await cli(["notification", "mark-read", id], opts);
+      expect(result.exitCode).not.toBe(0);
+      expect(result.stderr).toContain("Invalid notification ID");
+    }
+    const result = await cli(["notification", "list", "--per-page", "0"], opts);
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("per-page");
+  });
 });

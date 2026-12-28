@@ -14,7 +14,7 @@ type LandingRecord = Record<string, unknown>;
 
 function parseLandingNumber(value: string): number {
   const parsed = Number.parseInt(value, 10);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new Error("invalid landing request number");
   }
   return parsed;
@@ -37,7 +37,21 @@ export function normalizeLandingListState(
   return state === "landed" ? "merged" : state;
 }
 
-export const land = Cli.create("land", {
+// The short command uses the public LR vocabulary. Preserve the API's original
+// state names and nested detail response for scripts using `land`.
+function lrRecord(record: LandingRecord): LandingRecord {
+  if (record.state !== "merged") return record;
+  return { ...record, state: "landed", landed_at: record.merged_at };
+}
+
+function lrReview(review: LandingRecord): LandingRecord {
+  if (review.state !== "submitted") return review;
+  if (review.type === "approve") return { ...review, state: "approved" };
+  if (review.type === "request_changes") return { ...review, state: "changes_requested" };
+  return review;
+}
+
+const landingCommands = (name: "land" | "lr") => Cli.create(name, {
   description: "Manage landing requests",
 })
   .command("create", {
@@ -48,17 +62,30 @@ export const land = Cli.create("land", {
       target: z.string().default("main").describe("Target bookmark"),
       change: z.string().optional().describe("Change ID(s) to land"),
       "change-id": z.string().optional().describe("Change ID(s) to land"),
+      changeIds: z.string().optional().describe("Comma-separated change IDs, tip first"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
       stack: z.boolean().default(false).describe("Include the full stack up to the target"),
     }),
     async run(c) {
       try {
         const explicitChangeId = c.options["change-id"] ?? c.options.change;
-        const changeIds = explicitChangeId
-          ? [explicitChangeId]
-          : c.options.stack
-            ? await listLocalStackChangeIds(c.options.target)
-            : [await currentLocalChangeId()];
+        if (c.options.changeIds !== undefined && (explicitChangeId !== undefined || c.options.stack)) {
+          throw new Error("Use --change-ids on its own, without --change-id or --stack");
+        }
+        const explicit = c.options.changeIds ?? explicitChangeId;
+        let changeIds: string[];
+        if (explicit !== undefined) {
+          changeIds = explicit.split(",").map((id) => id.trim());
+          if (changeIds.includes("") || new Set(changeIds).size !== changeIds.length) {
+            throw new Error("Change IDs must be non-empty and unique");
+          }
+        } else if (c.options.stack) {
+          changeIds = await listLocalStackChangeIds(c.options.target);
+        } else if (name === "lr") {
+          throw new Error("Specify --change-ids, --change-id or --stack");
+        } else {
+          changeIds = [await currentLocalChangeId()];
+        }
         const { owner, repo } = resolveRepoRef(c.options.repo);
         const landing = await api<LandingRecord>("POST", `/api/repos/${owner}/${repo}/landings`, {
           title: c.options.title,
@@ -101,7 +128,7 @@ export const land = Cli.create("land", {
           `/api/repos/${owner}/${repo}/landings?${query.toString()}`,
         );
         if (shouldReturnStructuredOutput(c)) {
-          return landings;
+          return name === "lr" ? landings.map(lrRecord) : landings;
         }
         return formatLandingList(landings);
       } catch (error) {
@@ -135,7 +162,9 @@ export const land = Cli.create("land", {
         ]);
         const details = { landing, changes, reviews, conflicts };
         if (shouldReturnStructuredOutput(c)) {
-          return details;
+          return name === "lr"
+            ? { ...lrRecord(landing), changes, reviews: reviews.map(lrReview), conflicts }
+            : details;
         }
         return formatLandingView(details);
       } catch (error) {
@@ -144,31 +173,67 @@ export const land = Cli.create("land", {
     },
   })
   .command("review", {
-    description: "Submit a review on a landing request",
+    description: "Submit a review, list reviews, or dismiss a review",
     args: z.object({
-      number: z.string().describe("Landing request number"),
+      command: z.string().describe("Landing request number, list, or dismiss"),
+      number: z.string().optional().describe("Landing request number for list or dismiss"),
     }),
     options: z.object({
       approve: z.boolean().default(false).describe("Approve the landing request"),
+      action: z.enum(["approve", "request-changes", "comment"]).optional().describe("Review action"),
+      reviewId: z.number().int().positive().optional().describe("Review ID to dismiss"),
+      message: z.string().optional().describe("Reason for dismissal"),
       body: z.string().default("").describe("Review comment"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
       try {
-        const number = parseLandingNumber(c.args.number);
+        const { command } = c.args;
+        const isSubcommand = command === "list" || command === "dismiss";
+        if (!isSubcommand && c.args.number !== undefined) {
+          throw new Error("Expected a landing request number, list, or dismiss");
+        }
+        const number = parseLandingNumber(isSubcommand ? c.args.number ?? "" : command);
         const { owner, repo } = resolveRepoRef(c.options.repo);
+        const path = `/api/repos/${owner}/${repo}/landings/${number}/reviews`;
+        if (isSubcommand && (c.options.approve || c.options.action || c.options.body)) {
+          throw new Error("Review actions and --body are only used to submit a review");
+        }
+        if (command === "dismiss") {
+          if (!c.options.reviewId) throw new Error("Specify --review-id to dismiss a review");
+          const dismissed = await api<LandingRecord>("PATCH", `${path}/${c.options.reviewId}`, {
+            message: c.options.message ?? "",
+          });
+          return shouldReturnStructuredOutput(c)
+            ? dismissed
+            : `Dismissed review #${dismissed.id} on landing request #${number}`;
+        }
+        if (c.options.reviewId !== undefined || c.options.message !== undefined) {
+          throw new Error("--review-id and --message require review dismiss");
+        }
+        if (command === "list") {
+          const reviews = await api<LandingRecord[]>("GET", path);
+          const items = name === "lr" ? reviews.map(lrReview) : reviews;
+          if (shouldReturnStructuredOutput(c)) return items;
+          return items.map((r) => `#${r.id} ${r.type} (${r.state}) ${r.body}`.trim()).join("\n")
+            || "No reviews found";
+        }
+        if (c.options.approve && c.options.action && c.options.action !== "approve") {
+          throw new Error("--approve conflicts with --action");
+        }
+        const action = c.options.action ?? (c.options.approve ? "approve" : "comment");
         const review = await api<LandingRecord>(
           "POST",
-          `/api/repos/${owner}/${repo}/landings/${number}/reviews`,
+          path,
           {
-            type: c.options.approve ? "approve" : "comment",
+            type: action === "request-changes" ? "request_changes" : action,
             body: c.options.body,
           },
         );
         if (shouldReturnStructuredOutput(c)) {
-          return review;
+          return name === "lr" ? lrReview(review) : review;
         }
-        return `Submitted ${c.options.approve ? "approval" : "review"} for landing request #${number}`;
+        return `Submitted ${action === "approve" ? "approval" : "review"} for landing request #${number}`;
       } catch (error) {
         handleLandingApiError(error);
       }
@@ -306,11 +371,11 @@ export const land = Cli.create("land", {
       const number = parseLandingNumber(c.args.number);
       try {
         const { owner, repo } = resolveRepoRef(c.options.repo);
-        const landing = await api<LandingRecord>("PUT", `/api/repos/${owner}/${repo}/landings/${number}/land`);
+        const landing = await api<LandingRecord>("PUT", `/api/repos/${owner}/${repo}/landings/${number}/land?inline=true`);
         if (shouldReturnStructuredOutput(c)) {
-          return landing;
+          return name === "lr" ? lrRecord(landing) : landing;
         }
-        return formatLandingMutation("Landed", landing);
+        return formatLandingMutation(landing.state === "queued" ? "Queued" : "Landed", landing);
       } catch (error) {
         if (error instanceof ApiError) {
           if (error.status === 404) {
@@ -326,3 +391,6 @@ export const land = Cli.create("land", {
       }
     },
   });
+
+export const land = landingCommands("land");
+export const lr = landingCommands("lr");

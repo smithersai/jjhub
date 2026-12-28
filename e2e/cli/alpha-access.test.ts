@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, WRITE_TOKEN } from "./helpers";
+import { cli, jsonParse, READ_TOKEN, WRITE_TOKEN } from "./helpers";
 
 /**
  * Closed alpha access tests via CLI.
@@ -20,6 +20,7 @@ describe("CLI: Alpha Access", () => {
     const body = jsonParse<{ email: string; status: string }>(result);
     expect(body.email).toBe(email);
     expect(body.status).toBe("pending");
+    expect(Object.keys(body).sort()).toEqual(["email", "status"]);
   });
 
   test("jjhub alpha waitlist join works without auth (public endpoint)", async () => {
@@ -90,6 +91,29 @@ describe("CLI: Alpha Access", () => {
       { token: WRITE_TOKEN, json: true },
     );
     expect(deleteResult.exitCode).toBe(0);
+    const remaining = jsonParse<typeof whitelist>(await cli(
+      ["admin", "alpha", "whitelist", "list"], { token: WRITE_TOKEN, json: true },
+    ));
+    expect(remaining.some(entry => entry.identity_value.toLowerCase() === email.toLowerCase())).toBe(false);
+  });
+
+  test("approval requires an existing request and an admin", async () => {
+    const email = `cli-no-request-${Date.now()}@example.com`;
+    const approve = ["admin", "alpha", "waitlist", "approve", "--email", email];
+    const denied = await cli(approve, { token: READ_TOKEN, json: true });
+    expect(denied.exitCode).not.toBe(0);
+    expect(denied.stderr).toContain("admin access required");
+    const missing = await cli(approve, { token: WRITE_TOKEN, json: true });
+    expect(missing.exitCode).not.toBe(0);
+    expect(missing.stderr).toContain("404");
+  });
+
+  test("public waitlist rejects invalid emails", async () => {
+    const result = await cli(
+      ["alpha", "waitlist", "join", "--email", "invalid"], { token: "", json: true },
+    );
+    expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("invalid email");
   });
 
   test("non-admin cannot access admin alpha endpoints", async () => {

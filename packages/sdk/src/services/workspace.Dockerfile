@@ -1,23 +1,12 @@
-FROM ubuntu:24.04
+FROM ubuntu:24.04 AS workspace-ssh
 
 # Prevent interactive prompts during package installation
 ENV DEBIAN_FRONTEND=noninteractive
 
-# Install base development tools and SSH server
+# The lifecycle tests build just this stage and exercise the real SSH server.
 RUN apt-get update && apt-get install -y --no-install-recommends \
-    git \
-    curl \
-    wget \
-    jq \
-    build-essential \
     openssh-server \
-    ca-certificates \
     iproute2 \
-    procps \
-    sudo \
-    unzip \
-    vim \
-    less \
     && rm -rf /var/lib/apt/lists/*
 
 # Configure SSH server
@@ -26,6 +15,33 @@ RUN mkdir -p /var/run/sshd && \
     sed -i 's/#PasswordAuthentication yes/PasswordAuthentication no/' /etc/ssh/sshd_config && \
     echo "PermitEmptyPasswords no" >> /etc/ssh/sshd_config && \
     ssh-keygen -A
+
+# Expose SSH port
+EXPOSE 22
+
+# Healthcheck: verify sshd is listening
+HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=3 \
+    CMD ss -tlnp | grep -q ':22' || exit 1
+
+# Start SSH server in foreground
+CMD ["/usr/sbin/sshd", "-D", "-e"]
+
+FROM workspace-ssh AS workspace
+
+# Install base development tools
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    git \
+    curl \
+    wget \
+    jq \
+    build-essential \
+    ca-certificates \
+    procps \
+    sudo \
+    unzip \
+    vim \
+    less \
+    && rm -rf /var/lib/apt/lists/*
 
 # Install jj (jujutsu) — the version control system JJHub is built for
 RUN ARCH=$(dpkg --print-architecture) && \
@@ -55,13 +71,3 @@ RUN useradd -m -s /bin/bash -G sudo workspace && \
 RUN mkdir -p /workspace && chown workspace:workspace /workspace
 
 WORKDIR /workspace
-
-# Expose SSH port
-EXPOSE 22
-
-# Healthcheck: verify sshd is listening
-HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=3 \
-    CMD ss -tlnp | grep -q ':22' || exit 1
-
-# Start SSH server in foreground
-CMD ["/usr/sbin/sshd", "-D", "-e"]

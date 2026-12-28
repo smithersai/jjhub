@@ -10,6 +10,22 @@ import {
 
 type WikiRecord = Record<string, unknown>;
 
+const contentOptions = {
+  body: z.string().optional().describe("Page content (Markdown)"),
+  content: z.string().optional().describe("Alias for --body"),
+};
+
+function wikiBody(options: { body?: string; content?: string }): string | undefined {
+  if (options.body !== undefined && options.content !== undefined) {
+    throw new Error("Specify only one of --body and --content");
+  }
+  return options.body ?? options.content;
+}
+
+function wikiPageOutput(page: WikiRecord) {
+  return { ...page, content: page.body };
+}
+
 function handleWikiApiError(error: unknown): never {
   if (error instanceof ApiError) {
     throw new Error(error.detail);
@@ -61,10 +77,10 @@ export const wiki = Cli.create("wiki", {
         const { owner, repo } = resolveRepoRef(c.options.repo);
         const page = await api<WikiRecord>(
           "GET",
-          `/api/repos/${owner}/${repo}/wiki/${c.args.slug}`,
+          `/api/repos/${owner}/${repo}/wiki/${encodeURIComponent(c.args.slug)}`,
         );
         if (shouldReturnStructuredOutput(c)) {
-          return page;
+          return wikiPageOutput(page);
         }
         return formatWikiView(page);
       } catch (error) {
@@ -74,22 +90,31 @@ export const wiki = Cli.create("wiki", {
   })
   .command("create", {
     description: "Create a wiki page",
+    args: z.object({
+      title: z.string().optional().describe("Page title"),
+    }),
     options: z.object({
-      title: z.string().describe("Page title"),
+      title: z.string().optional().describe("Page title, instead of a positional title"),
       slug: z.string().optional().describe("Page slug (defaults to a slugified title)"),
-      body: z.string().default("").describe("Page content (Markdown)"),
+      ...contentOptions,
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      if (c.args.title !== undefined && c.options.title !== undefined) {
+        throw new Error("Specify the page title either as an argument or with --title");
+      }
+      const title = c.args.title ?? c.options.title;
+      if (!title?.trim()) throw new Error("Wiki page title is required");
+      const body = wikiBody(c.options) ?? "";
       try {
         const { owner, repo } = resolveRepoRef(c.options.repo);
         const page = await api<WikiRecord>("POST", `/api/repos/${owner}/${repo}/wiki`, {
-          title: c.options.title,
+          title,
           slug: c.options.slug,
-          body: c.options.body,
+          body,
         });
         if (shouldReturnStructuredOutput(c)) {
-          return page;
+          return wikiPageOutput(page);
         }
         return formatWikiCreate(page);
       } catch (error) {
@@ -105,7 +130,7 @@ export const wiki = Cli.create("wiki", {
     options: z.object({
       title: z.string().optional().describe("New title"),
       slug: z.string().optional().describe("New slug"),
-      body: z.string().optional().describe("New content (Markdown)"),
+      ...contentOptions,
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
@@ -114,14 +139,15 @@ export const wiki = Cli.create("wiki", {
         const patch: Record<string, unknown> = {};
         if (c.options.title !== undefined) patch.title = c.options.title;
         if (c.options.slug !== undefined) patch.slug = c.options.slug;
-        if (c.options.body !== undefined) patch.body = c.options.body;
+        const body = wikiBody(c.options);
+        if (body !== undefined) patch.body = body;
         const page = await api<WikiRecord>(
           "PATCH",
-          `/api/repos/${owner}/${repo}/wiki/${c.args.slug}`,
+          `/api/repos/${owner}/${repo}/wiki/${encodeURIComponent(c.args.slug)}`,
           patch,
         );
         if (shouldReturnStructuredOutput(c)) {
-          return page;
+          return wikiPageOutput(page);
         }
         return formatWikiMutation("Updated", page);
       } catch (error) {
@@ -135,14 +161,16 @@ export const wiki = Cli.create("wiki", {
       slug: z.string().describe("Wiki page slug"),
     }),
     options: z.object({
+      yes: z.boolean().optional().describe("Explicitly confirm deletion"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      if (c.options.yes === false) throw new Error("Wiki page deletion cancelled");
       try {
         const { owner, repo } = resolveRepoRef(c.options.repo);
         await api(
           "DELETE",
-          `/api/repos/${owner}/${repo}/wiki/${c.args.slug}`,
+          `/api/repos/${owner}/${repo}/wiki/${encodeURIComponent(c.args.slug)}`,
         );
         return `Deleted wiki page ${c.args.slug}`;
       } catch (error) {

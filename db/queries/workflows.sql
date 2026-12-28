@@ -43,6 +43,29 @@ DO UPDATE SET
   updated_at = NOW()
 RETURNING *;
 
+-- name: RegisterWorkflowDefinition :one
+-- Registering a path adds triggers without replacing existing jobs or filters.
+INSERT INTO workflow_definitions (repository_id, name, path, config)
+VALUES ($1, $2, $3, $4)
+ON CONFLICT (repository_id, path)
+DO UPDATE SET
+  name = EXCLUDED.name,
+  config = jsonb_set(EXCLUDED.config || workflow_definitions.config, '{on}',
+    (EXCLUDED.config -> 'on') || COALESCE(workflow_definitions.config -> 'on', '{}'::jsonb)),
+  is_active = TRUE,
+  updated_at = NOW()
+RETURNING *;
+
+-- name: FindWorkflowDefinitionsByIdentifier :many
+SELECT *
+FROM workflow_definitions
+WHERE repository_id = sqlc.arg(repository_id)
+  AND (lower(name) = lower(sqlc.arg(identifier)::text)
+    OR lower(path) = lower(sqlc.arg(identifier)::text)
+    OR lower(regexp_replace(regexp_replace(path, '^.*/', ''), '[.][^.]+$', '')) = lower(sqlc.arg(identifier)::text))
+ORDER BY id
+LIMIT 2;
+
 -- name: DeactivateWorkflowDefinitionByPath :exec
 UPDATE workflow_definitions
 SET is_active = FALSE,
@@ -80,10 +103,10 @@ WHERE repository_id = $1
   AND path = $2;
 
 -- name: GetWorkflowRun :one
-SELECT *
-FROM workflow_runs
-WHERE id = $1
-  AND repository_id = $2;
+SELECT r.*, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.id = $1 AND r.repository_id = $2;
 
 -- name: GetWorkflowRunByRunID :one
 SELECT *
@@ -91,11 +114,11 @@ FROM workflow_runs
 WHERE id = $1;
 
 -- name: ListWorkflowRunsByDefinition :many
-SELECT *
-FROM workflow_runs
-WHERE workflow_definition_id = $1
-  AND repository_id = $2
-ORDER BY id DESC
+SELECT r.*, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.workflow_definition_id = $1 AND r.repository_id = $2
+ORDER BY r.id DESC
 LIMIT sqlc.arg(page_size)
 OFFSET sqlc.arg(page_offset);
 
@@ -113,10 +136,11 @@ VALUES ($1, $2, $3, $4, $5, $6, $7)
 RETURNING *;
 
 -- name: ListWorkflowRunsByRepo :many
-SELECT *
-FROM workflow_runs
-WHERE repository_id = $1
-ORDER BY id DESC
+SELECT r.*, d.name AS workflow_name, d.path AS workflow_path
+FROM workflow_runs r
+JOIN workflow_definitions d ON d.id = r.workflow_definition_id AND d.repository_id = r.repository_id
+WHERE r.repository_id = $1
+ORDER BY r.id DESC
 LIMIT sqlc.arg(page_size)
 OFFSET sqlc.arg(page_offset);
 
@@ -311,6 +335,27 @@ SELECT *
 FROM workflow_tasks
 WHERE id = sqlc.arg(id)
   AND repository_id = sqlc.arg(repository_id);
+
+-- name: CancelActiveWorkflowRun :one
+-- Lock the active run first so tasks and steps change only if cancellation won.
+WITH cancelled AS (
+    UPDATE workflow_runs
+    SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()
+    WHERE workflow_runs.id = sqlc.arg(id) AND workflow_runs.repository_id = sqlc.arg(repository_id)
+      AND status IN ('queued', 'running')
+    RETURNING id
+), tasks AS (
+    UPDATE workflow_tasks
+    SET status = 'cancelled', finished_at = NOW(), updated_at = NOW()
+    WHERE workflow_run_id IN (SELECT id FROM cancelled)
+      AND status IN ('pending', 'assigned', 'running', 'blocked')
+), steps AS (
+    UPDATE workflow_steps
+    SET status = 'cancelled', completed_at = NOW(), updated_at = NOW()
+    WHERE workflow_run_id IN (SELECT id FROM cancelled)
+      AND status IN ('queued', 'running')
+)
+SELECT id FROM cancelled;
 
 -- name: CancelWorkflowRun :exec
 UPDATE workflow_runs

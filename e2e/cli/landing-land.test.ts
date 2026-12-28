@@ -1,10 +1,21 @@
-import { describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
+import { mkdir, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { createLandingStack, landingTarget } from "../../tests/cli/landing-stack";
 import { cli, jsonParse, uniqueName, OWNER } from "./helpers";
 
 describe("CLI: Landing Request Land (Merge)", () => {
   const repoName = uniqueName("cli-lr-land");
   const repoSlug = `${OWNER}/${repoName}`;
   let lrNumber = 0;
+  const ownerDir = join(process.env.JJHUB_DATA_DIR ?? "./data", "repos", OWNER);
+  const repoDir = join(ownerDir, repoName);
+  let stack: Awaited<ReturnType<typeof createLandingStack>>;
+  let createdFixture = false;
+
+  afterAll(async () => {
+    if (createdFixture) await rm(repoDir, { recursive: true });
+  });
 
   test("setup: create repo for landing tests", async () => {
     const result = await cli(
@@ -14,6 +25,14 @@ describe("CLI: Landing Request Land (Merge)", () => {
     jsonParse(result);
   });
 
+  test("seed two real jj changes above the initial bookmark", async () => {
+    await mkdir(ownerDir, { recursive: true });
+    await mkdir(repoDir);
+    createdFixture = true;
+    stack = await createLandingStack(repoDir);
+    expect(await landingTarget(repoDir)).toBe(stack.base.commitId);
+  }, 30_000);
+
   test("create landing request for landing", async () => {
     const result = await cli(
       [
@@ -21,7 +40,7 @@ describe("CLI: Landing Request Land (Merge)", () => {
         "--title", "Ready to land",
         "--body", "This LR will be landed",
         "--target", "main",
-        "--change-ids", "land111,land222",
+        "--change-ids", [stack.tip.changeId, stack.first.changeId].join(","),
       ],
       { repo: repoSlug, json: true },
     );
@@ -54,6 +73,10 @@ describe("CLI: Landing Request Land (Merge)", () => {
     const body = jsonParse<{ number: number; state: string }>(result);
     expect(body.number).toBe(lrNumber);
     expect(body.state).toBe("landed");
+  });
+
+  test("landing advances the target bookmark to the exact stack tip", async () => {
+    expect(await landingTarget(repoDir)).toBe(stack.tip.commitId);
   });
 
   test("view landed LR shows merged state", async () => {
