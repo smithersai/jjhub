@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER } from "./helpers";
+import { cli, jsonParse, uniqueName, OWNER, READ_TOKEN } from "./helpers";
 
 describe("CLI: Reactions", () => {
   const repoName = uniqueName("cli-reactions");
@@ -113,5 +113,39 @@ describe("CLI: Reactions", () => {
     expect(result.exitCode).toBe(0);
     const body = JSON.parse(result.stdout) as { reaction: string };
     expect(body.reaction).toBe("rocket");
+  });
+
+  test("issue react uses the same identity as the raw API", async () => {
+    const created = await cli(["issue", "react", String(issueNumber), "+1"], { repo: repoSlug, json: true });
+    expect(created.exitCode).toBe(0);
+    expect(jsonParse(created)).toMatchObject({ content: "+1", reaction: "thumbs_up" });
+    const path = `/api/repos/${repoSlug}/issues/${issueNumber}/reactions`;
+    const duplicate = await cli(["api", path, "-X", "POST", "-f", "reaction=thumbs_up"], { json: true });
+    expect(duplicate.exitCode).not.toBe(0);
+    expect(duplicate.stderr).toContain("reaction already exists");
+  });
+
+  test("comment reactions are listed and removed only on their own target", async () => {
+    const path = `/api/repos/${repoSlug}/issues/comments/${commentId}/reactions`;
+    const list = await cli(["api", path], { json: true });
+    const reactions = jsonParse<Array<{ id: number; content: string }>>(list);
+    expect(reactions).toHaveLength(1);
+    expect(reactions[0]!.content).toBe("rocket");
+    const id = reactions[0]!.id;
+    const wrongTarget = await cli(["api", `/api/repos/${repoSlug}/issues/${issueNumber}/reactions/${id}`, "-X", "DELETE"]);
+    expect(wrongTarget.exitCode).not.toBe(0);
+    const removed = await cli(["api", `${path}/${id}`, "-X", "DELETE"]);
+    expect(removed.exitCode).toBe(0);
+    expect(jsonParse(await cli(["api", path], { json: true }))).toEqual([]);
+  });
+
+  test("rejects unknown reaction names and read-only writes", async () => {
+    const path = `/api/repos/${repoSlug}/issues/${issueNumber}/reactions`;
+    const invalid = await cli(["api", path, "-X", "POST", "-f", "content=unknown"]);
+    expect(invalid.exitCode).not.toBe(0);
+    expect(invalid.stderr).toContain("invalid reaction");
+    const denied = await cli(["api", path, "-X", "POST", "-f", "content=eyes"], { token: READ_TOKEN });
+    expect(denied.exitCode).not.toBe(0);
+    expect(denied.stderr).toContain("insufficient repository scope");
   });
 });

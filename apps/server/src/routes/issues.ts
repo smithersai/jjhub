@@ -12,6 +12,7 @@ import {
   parseInt64Param,
   repoOwnerAndName,
 } from "@jjhub/sdk";
+import { requireTokenScope } from "../lib/token-scope";
 import { getServices } from "../services";
 
 // ---------------------------------------------------------------------------
@@ -445,5 +446,47 @@ app.delete("/api/repos/:owner/:repo/issues/:number/labels/:name", async (c) => {
     return writeRouteError(c, err);
   }
 });
+
+for (const type of ["issue", "issue_comment"] as const) {
+  const path = type === "issue"
+    ? "/api/repos/:owner/:repo/issues/:target/reactions"
+    : "/api/repos/:owner/:repo/issues/comments/:target/reactions";
+  function target(c: Context) {
+    const { owner, repo } = repoOwnerAndName(c);
+    const id = parseInt64Param(c, "target", "missing reaction target", "invalid reaction target");
+    return [getUser(c) ?? null, owner, repo, type, id] as const;
+  }
+
+  app.get(path, async (c) => {
+    try {
+      requireTokenScope(c, "read:repository");
+      return writeJSON(c, 200, await getServices().issue.listReactions(...target(c)));
+    } catch (err) {
+      return writeRouteError(c, err);
+    }
+  });
+
+  app.post(path, async (c) => {
+    try {
+      requireTokenScope(c, "write:repository");
+      const body = await decodeJSONBody<{ content?: unknown; reaction?: unknown }>(c);
+      const created = await getServices().issue.addReaction(...target(c), body?.content ?? body?.reaction);
+      return writeJSON(c, 201, created);
+    } catch (err) {
+      return writeRouteError(c, err);
+    }
+  });
+
+  app.delete(`${path}/:reaction_id`, async (c) => {
+    try {
+      requireTokenScope(c, "write:repository");
+      const id = parseInt64Param(c, "reaction_id", "missing reaction id", "invalid reaction id");
+      await getServices().issue.removeReaction(...target(c), id);
+      return c.body(null, 204);
+    } catch (err) {
+      return writeRouteError(c, err);
+    }
+  });
+}
 
 export default app;

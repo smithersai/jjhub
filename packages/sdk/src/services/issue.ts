@@ -1,4 +1,5 @@
 import type { Sql } from "postgres";
+import { addReaction as dbAddReaction } from "../db/reactions_sql";
 import type { AuthUser } from "../lib/context";
 import {
   APIError,
@@ -178,6 +179,26 @@ interface IssueCommentResponse {
   type: string;
   created_at: string;
   updated_at: string;
+}
+
+type ReactionTarget = "issue" | "issue_comment";
+const reactionTypes = new Set(["+1", "-1", "laugh", "hooray", "confused", "heart", "rocket", "eyes"]);
+
+function reactionContent(value: unknown): string {
+  if (value === "thumbs_up") return "+1";
+  if (value === "thumbs_down") return "-1";
+  if (typeof value !== "string" || !reactionTypes.has(value)) throw badRequest("invalid reaction");
+  return value;
+}
+
+function reactionResponse(id: string, content: string, createdAt: Date, user: { id: number; username: string }) {
+  return {
+    id: Number(id),
+    content,
+    reaction: content === "+1" ? "thumbs_up" : content === "-1" ? "thumbs_down" : content,
+    created_at: createdAt.toISOString(),
+    user: { id: user.id, username: user.username },
+  };
 }
 
 // Internal issue row type (union of all the issue row shapes from sqlc)
@@ -488,6 +509,64 @@ export class IssueService {
 
     await dbDeleteIssueComment(this.sql, { id: String(commentId) });
     await dbDecrementIssueCommentCount(this.sql, { id: issue.id });
+  }
+
+  // Issue numbers are repository-local, but reactions point to global row IDs.
+  private async reactionTarget(
+    viewer: AuthUser | null, owner: string, repo: string, type: ReactionTarget, id: number, write: boolean,
+  ) {
+    if (!Number.isSafeInteger(id) || id <= 0) throw badRequest("invalid reaction target");
+    const repository = await this.resolveRepoByOwnerAndName(owner, repo);
+    if (write) await this.requireWriteAccess(repository, viewer);
+    else await this.requireReadAccess(repository, viewer);
+    if (type === "issue") {
+      const issue = await this.getIssueByNumber(repository.id, id);
+      return { targetType: type, targetId: issue.id };
+    }
+    const issue = await dbGetIssueByCommentID(this.sql, { id: String(id) });
+    if (issue?.repositoryId !== repository.id) throw notFound("issue comment not found");
+    return { targetType: type, targetId: String(id) };
+  }
+
+  async listReactions(viewer: AuthUser | null, owner: string, repo: string, type: ReactionTarget, id: number) {
+    const target = await this.reactionTarget(viewer, owner, repo, type, id, false);
+    // Fetch the public author fields in one round trip, even on popular issues.
+    const rows = await this.sql.unsafe<{
+      id: string; emoji: string; created_at: Date; user_id: string; username: string;
+    }[]>(
+      `SELECT r.id, r.emoji, r.created_at, r.user_id, u.username
+       FROM reactions r JOIN users u ON u.id = r.user_id
+       WHERE r.target_type = $1 AND r.target_id = $2 ORDER BY r.created_at, r.id`,
+      [target.targetType, target.targetId],
+    );
+    return rows.map(row => reactionResponse(row.id, row.emoji, row.created_at, {
+      id: Number(row.user_id), username: row.username,
+    }));
+  }
+
+  async addReaction(actor: AuthUser | null, owner: string, repo: string, type: ReactionTarget, id: number, value: unknown) {
+    if (!actor) throw unauthorized("authentication required");
+    const emoji = reactionContent(value);
+    const target = await this.reactionTarget(actor, owner, repo, type, id, true);
+    try {
+      const row = await dbAddReaction(this.sql, { ...target, userId: String(actor.id), emoji });
+      if (!row) throw internal("failed to add reaction");
+      return reactionResponse(row.id, row.emoji, row.createdAt, actor);
+    } catch (err) {
+      if ((err as { code?: string })?.code === "23505") throw conflict("reaction already exists");
+      throw err;
+    }
+  }
+
+  async removeReaction(actor: AuthUser | null, owner: string, repo: string, type: ReactionTarget, id: number, reactionId: number) {
+    if (!actor) throw unauthorized("authentication required");
+    if (!Number.isSafeInteger(reactionId) || reactionId <= 0) throw badRequest("invalid reaction id");
+    const target = await this.reactionTarget(actor, owner, repo, type, id, true);
+    const result = await this.sql.unsafe(
+      `DELETE FROM reactions WHERE id = $1 AND user_id = $2 AND target_type = $3 AND target_id = $4`,
+      [String(reactionId), String(actor.id), target.targetType, target.targetId],
+    );
+    if (!result.count) throw notFound("reaction not found");
   }
 
   // -------------------------------------------------------------------------

@@ -335,11 +335,16 @@ Reactions let you add emoji responses to issues and comments.
 jjhub issue react 42 +1
 
 # List reactions on an issue
-jjhub issue reactions 42
+jjhub api /api/repos/OWNER/REPO/issues/42/reactions
 
 # Add a reaction to a comment
-jjhub issue react --comment 15 heart
+jjhub api /api/repos/OWNER/REPO/issues/comments/15/reactions -X POST -f content=heart
 ```
+
+The API accepts the documented `content` field and the older `reaction` field.
+The values `thumbs_up` and `thumbs_down` identify the same reactions as `+1` and `-1`.
+Adding the same reaction twice returns HTTP 409. Use the reaction ID from the list
+to remove your own reaction on that issue or comment.
 
 ### API Endpoints
 
