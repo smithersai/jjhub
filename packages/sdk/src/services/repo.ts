@@ -8,6 +8,7 @@ import {
   listDeployKeysByRepo,
   type GetDeployKeyByIDRow,
 } from "../db/deploy_keys_sql";
+import { getRepoHostLocation } from "../db/repo_host_sql";
 
 import {
   createRepo,
@@ -31,6 +32,17 @@ import {
   getHighestTeamPermissionForRepoUser,
   getCollaboratorPermissionForRepoUser,
 } from "../db/repos_sql";
+import {
+  listRepoCollaborators,
+  countRepoCollaborators,
+  getRepoCollaborator,
+  setRepoCollaborator,
+  removeRepoCollaborator,
+  getRepoLandingSettings,
+  updateRepoLandingSettings,
+  type GetRepoCollaboratorRow,
+  type GetRepoLandingSettingsRow,
+} from "../db/repo_settings_sql";
 import {
   starRepo,
   unstarRepo,
@@ -441,6 +453,16 @@ export class RepoService {
     if (key.isErr()) return Result.err(key.error);
     await deleteDeployKey(this.sql, { id: String(id) });
     return Result.ok(undefined);
+  }
+
+  async getReadableRepoLocation(viewer: RepoActor | null, owner: string, repo: string) {
+    const repository = await this.resolveReadableRepo(viewer, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    // Both path components come from the authorized row, preserving canonical case.
+    const { id, userId: ownerId, orgId, name } = repository.value;
+    const location = await getRepoHostLocation(this.sql, { id, ownerId, orgId, name });
+    if (!location) return Result.err(notFound("repository not found"));
+    return Result.ok(location);
   }
 
   // ---- Topics ----
@@ -923,6 +945,116 @@ export class RepoService {
     }
   }
 
+  // ---- Direct collaborator grants ----
+
+  async listCollaborators(
+    actor: RepoActor, owner: string, repo: string, offset: number, limit: number
+  ): Promise<Result<{ users: GetRepoCollaboratorRow[]; total: number }, APIError>> {
+    const repository = await this.resolveReadableRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    const repositoryId = repository.value.id;
+    const users = await listRepoCollaborators(this.sql, {
+      repositoryId, pageSize: String(limit), pageOffset: String(offset),
+    });
+    const count = await countRepoCollaborators(this.sql, { repositoryId });
+    return Result.ok({ users, total: Number(count?.total ?? 0) });
+  }
+
+  async getCollaborator(
+    actor: RepoActor, owner: string, repo: string, username: string
+  ): Promise<Result<GetRepoCollaboratorRow, APIError>> {
+    const repository = await this.resolveReadableRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    const grant = await getRepoCollaborator(this.sql, {
+      repositoryId: repository.value.id, lowerUsername: username.trim().toLowerCase(),
+    });
+    if (!grant) return Result.err(notFound("collaborator not found"));
+    return Result.ok(grant);
+  }
+
+  async setCollaborator(
+    actor: RepoActor, owner: string, repo: string, username: string, permission: unknown
+  ): Promise<Result<void, APIError>> {
+    const repository = await this.getAdminRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    if (permission !== "read" && permission !== "write" && permission !== "admin") {
+      return Result.err(badRequest("permission must be read, write or admin"));
+    }
+    const user = await getUserByLowerUsername(this.sql, { lowerUsername: username.trim().toLowerCase() });
+    if (!user) return Result.err(notFound("user not found"));
+    const { id: repositoryId, userId: ownerId, orgId } = repository.value;
+    if (user.id === ownerId) return Result.err(badRequest("the owner already has access"));
+    const grant = await setRepoCollaborator(this.sql, {
+      repositoryId, ownerId, orgId, userId: user.id, permission,
+    });
+    if (!grant) return Result.err(notFound("repository not found"));
+    return Result.ok(undefined);
+  }
+
+  async removeCollaborator(
+    actor: RepoActor, owner: string, repo: string, username: string
+  ): Promise<Result<void, APIError>> {
+    const repository = await this.getAdminRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    const { id: repositoryId, userId: ownerId, orgId } = repository.value;
+    const removed = await removeRepoCollaborator(this.sql, {
+      repositoryId, ownerId, orgId, lowerUsername: username.trim().toLowerCase(),
+    });
+    if (!removed) return Result.err(notFound("collaborator not found"));
+    return Result.ok(undefined);
+  }
+
+  // ---- Repository landing settings ----
+
+  async getLandingSettings(
+    actor: RepoActor | null, owner: string, repo: string
+  ): Promise<Result<GetRepoLandingSettingsRow, APIError>> {
+    const repository = await this.resolveReadableRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    const settings = await getRepoLandingSettings(this.sql, { repositoryId: repository.value.id });
+    if (!settings) return Result.err(notFound("repository not found"));
+    return Result.ok(settings);
+  }
+
+  async updateLandingSettings(
+    actor: RepoActor, owner: string, repo: string, fields: Record<string, unknown>
+  ): Promise<Result<GetRepoLandingSettingsRow, APIError>> {
+    const repository = await this.getWritableRepo(actor, owner, repo);
+    if (Result.isError(repository)) return Result.err(repository.error);
+    if (repository.value.isArchived || repository.value.isMirror) {
+      return Result.err(conflict("repository is not writable"));
+    }
+    const keys = Object.keys(fields);
+    const allowed = ["landing_queue_strategy", "auto_delete_bookmark_on_land", "require_approval_count"];
+    if (!keys.length || keys.some(key => !allowed.includes(key))) {
+      return Result.err(badRequest("expected repository landing settings"));
+    }
+    const strategy = fields.landing_queue_strategy;
+    if (strategy !== undefined && strategy !== "serialized" && strategy !== "parallel") {
+      return Result.err(badRequest("landing_queue_strategy must be serialized or parallel"));
+    }
+
+    // The raw CLI sends -f values as strings. JSON clients may use native values.
+    const rawDelete = fields.auto_delete_bookmark_on_land;
+    const autoDelete = rawDelete === "true" ? true : rawDelete === "false" ? false : rawDelete;
+    if (autoDelete !== undefined && typeof autoDelete !== "boolean") {
+      return Result.err(badRequest("auto_delete_bookmark_on_land must be a boolean"));
+    }
+    const rawCount = fields.require_approval_count;
+    const approvals = typeof rawCount === "string" && /^\d+$/.test(rawCount) ? Number(rawCount) : rawCount;
+    if (approvals !== undefined && (typeof approvals !== "number" || !Number.isInteger(approvals) ||
+        approvals < 0 || approvals > 2147483647)) {
+      return Result.err(badRequest("require_approval_count must be a nonnegative 32-bit integer"));
+    }
+    const { id: repositoryId, userId: ownerId, orgId } = repository.value;
+    const settings = await updateRepoLandingSettings(this.sql, {
+      repositoryId, ownerId, orgId,
+      strategy: strategy ?? null, autoDelete: autoDelete ?? null, approvals: approvals ?? null,
+    });
+    if (!settings) return Result.err(notFound("repository not found"));
+    return Result.ok(settings);
+  }
+
   // ---- Private helpers ----
 
   private async resolveOwnedOrg(
@@ -998,8 +1130,8 @@ export class RepoService {
   ): Promise<
     Result<{ permission: string; isOwner: boolean }, APIError>
   > {
-    // Direct user owner
-    if (repository.userId && repository.userId === String(userID)) {
+    // postgres.js returns bigint IDs as text, while PGlite may return numbers.
+    if (repository.userId != null && String(repository.userId) === String(userID)) {
       return Result.ok({ permission: "", isOwner: true });
     }
 

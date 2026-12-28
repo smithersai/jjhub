@@ -388,7 +388,7 @@ export interface CreateIssueCommentRow {
     updatedAt: Date;
 }
 
-export async function createIssueComment(sql: Sql, args: CreateIssueCommentArgs): Promise<CreateIssueCommentRow | null> {
+export async function createIssueComment(sql: Pick<Sql, "unsafe">, args: CreateIssueCommentArgs): Promise<CreateIssueCommentRow | null> {
     const rows = await sql.unsafe(createIssueCommentQuery, [args.issueId, args.userId, args.body, args.commenter]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -694,7 +694,7 @@ export interface IncrementIssueCommentCountArgs {
     id: string;
 }
 
-export async function incrementIssueCommentCount(sql: Sql, args: IncrementIssueCommentCountArgs): Promise<void> {
+export async function incrementIssueCommentCount(sql: Pick<Sql, "unsafe">, args: IncrementIssueCommentCountArgs): Promise<void> {
     await sql.unsafe(incrementIssueCommentCountQuery, [args.id]);
 }
 

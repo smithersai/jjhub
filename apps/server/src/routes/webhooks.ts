@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { timingSafeEqual } from "node:crypto";
 import {
   getUser,
   badRequest,
@@ -79,6 +80,56 @@ function mapWebhookResponse(row: any): any {
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+
+function authenticatedRepoHost(authorization: string | undefined): boolean {
+  const expected = (process.env.JJHUB_REPO_HOST_AUTH_TOKEN ?? process.env.REPO_HOST_AUTH_TOKEN)?.trim();
+  const presented = authorization?.match(/^Bearer ([^\s]+)$/i)?.[1];
+  if (!expected || !presented) return false;
+  const actual = Buffer.from(presented);
+  const secret = Buffer.from(expected);
+  return actual.length === secret.length && timingSafeEqual(actual, secret);
+}
+
+function nonempty(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+// Only the configured repo host can report a push. User sessions and API
+// tokens alone never authorize this endpoint.
+app.post("/internal/repo-host/push-events", async c => {
+  if (!authenticatedRepoHost(c.req.header("Authorization"))) {
+    return writeError(c, unauthorized("repo-host authentication required"));
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = await c.req.json();
+  } catch {
+    return writeError(c, badRequest("invalid request body"));
+  }
+  if (!body || !nonempty(body.owner) || !nonempty(body.repo) || !nonempty(body.ref_name) ||
+      !nonempty(body.pusher_login) || typeof body.pusher_id !== "number" ||
+      !Number.isSafeInteger(body.pusher_id) || body.pusher_id <= 0 ||
+      (body.before !== undefined && !nonempty(body.before)) ||
+      (body.after !== undefined && !nonempty(body.after))) {
+    return writeError(c, badRequest("invalid push event"));
+  }
+
+  try {
+    await service().dispatchPushEvent({
+      owner: body.owner.trim(),
+      repo: body.repo.trim(),
+      ref_name: body.ref_name.trim(),
+      pusher_id: body.pusher_id,
+      pusher_login: body.pusher_login.trim(),
+      before: body.before,
+      after: body.after,
+    });
+    return c.body(null, 204);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
 
 function validWebhookFields(body: PatchWebhookRequest): boolean {
   return body !== null && typeof body === "object" && !Array.isArray(body) &&
@@ -298,7 +349,20 @@ app.get("/api/repos/:owner/:repo/hooks/:id/deliveries", async (c) => {
       page,
       limit,
     );
-    return writeJSON(c, 200, deliveries);
+    return writeJSON(c, 200, deliveries.map(row => ({
+      id: Number.isSafeInteger(Number(row.id)) ? Number(row.id) : row.id,
+      webhook_id: Number.isSafeInteger(Number(row.webhookId)) ? Number(row.webhookId) : row.webhookId,
+      event_type: row.eventType,
+      payload: row.payload,
+      status: row.status,
+      response_status: row.responseStatus,
+      response_body: row.responseBody,
+      attempts: row.attempts,
+      delivered_at: row.deliveredAt,
+      next_retry_at: row.nextRetryAt,
+      created_at: row.createdAt,
+      updated_at: row.updatedAt,
+    })));
   } catch (err) {
     return writeRouteError(c, err);
   }

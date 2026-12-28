@@ -1,9 +1,11 @@
 import { Cli, z } from "incur";
+import { readRepoPage } from "../client.js";
 import {
   createLocalBookmark,
   deleteLocalBookmark,
   hasLocalBookmark,
   listLocalBookmarks,
+  type LocalBookmark,
 } from "../jj.js";
 
 export const bookmark = Cli.create("bookmark", {
@@ -15,7 +17,9 @@ export const bookmark = Cli.create("bookmark", {
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
-      const bookmarks = await listLocalBookmarks();
+      const bookmarks = c.options.repo
+        ? await readRepoPage<LocalBookmark>(c.options.repo, "bookmarks?limit=100")
+        : await listLocalBookmarks();
       if (c.format === "json" || c.formatExplicit) {
         return bookmarks;
       }

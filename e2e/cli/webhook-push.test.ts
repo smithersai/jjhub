@@ -1,15 +1,30 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER, API_URL } from "./helpers";
+import { cli, jsonParse, uniqueName, OWNER, API_URL, WRITE_TOKEN } from "./helpers";
 
-const INTERNAL_TOKEN =
-  process.env.JJHUB_REPO_HOST_AUTH_TOKEN ??
-  process.env.REPO_HOST_AUTH_TOKEN ??
-  process.env.JJHUB_AGENT_TOKEN ??
-  "jjhub-repo-host-dev-token";
+const internalUrl = API_URL.replace(/\/api\/?$/, "").replace(/\/$/, "");
+
+function reportPush(body: string, token = process.env.JJHUB_REPO_HOST_AUTH_TOKEN ?? process.env.REPO_HOST_AUTH_TOKEN) {
+  if (!token?.trim()) {
+    throw new Error("Set JJHUB_REPO_HOST_AUTH_TOKEN for the test server and CLI suite");
+  }
+  return fetch(`${internalUrl}/internal/repo-host/push-events`, {
+    method: "POST",
+    redirect: "error",
+    headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+    body,
+  });
+}
 
 describe("CLI: Webhook Push Event Dispatch", () => {
   const repoName = uniqueName("cli-webhook-push");
   const repoSlug = `${OWNER}/${repoName}`;
+  const pushEvent = JSON.stringify({
+    owner: OWNER,
+    repo: repoName,
+    ref_name: "refs/heads/main",
+    pusher_id: 1,
+    pusher_login: OWNER,
+  });
   let hookID = 0;
 
   test("setup: create repo for push webhook tests", async () => {
@@ -25,7 +40,7 @@ describe("CLI: Webhook Push Event Dispatch", () => {
     const result = await cli(
       [
         "webhook", "create",
-        "--url", "https://example.com/cli-push-hook",
+        "--url", "https://127.0.0.1/cli-push-hook",
         "--events", "push",
         "--active",
       ],
@@ -38,27 +53,13 @@ describe("CLI: Webhook Push Event Dispatch", () => {
     hookID = body.id;
   });
 
-  test("internal push-events endpoint creates delivery for push events", async () => {
-    // Call the internal push-events endpoint directly (simulating repo-host)
-    const internalUrl = API_URL.replace(/\/api$/, "").replace(/\/$/, "");
-    const pushEventRes = await fetch(
-      `${internalUrl}/internal/repo-host/push-events`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${INTERNAL_TOKEN}`,
-        },
-        body: JSON.stringify({
-          owner: OWNER,
-          repo: repoName,
-          ref_name: "refs/heads/main",
-          pusher_id: 1,
-          pusher_login: OWNER,
-        }),
-      },
-    );
+  test("an authenticated repository administrator cannot report a push with a user token", async () => {
+    const result = await reportPush(pushEvent, WRITE_TOKEN);
+    expect(result.status).toBe(401);
+  });
 
+  test("internal push-events endpoint creates delivery for push events", async () => {
+    const pushEventRes = await reportPush(pushEvent);
     expect(pushEventRes.status).toBe(204);
 
     // Verify delivery via CLI
@@ -67,49 +68,33 @@ describe("CLI: Webhook Push Event Dispatch", () => {
       { repo: repoSlug, json: true },
     );
 
-    expect(deliveryResult.exitCode).toBe(0);
-    const deliveries = JSON.parse(deliveryResult.stdout) as Array<{ event_type: string }>;
+    const deliveries = jsonParse<Array<{ event_type: string }>>(deliveryResult);
     expect(Array.isArray(deliveries)).toBe(true);
-    const pushDel = deliveries.find((d) => d.event_type === "push");
-    expect(pushDel).toBeDefined();
+    expect(deliveries).toHaveLength(1);
+    expect(deliveries[0]).toMatchObject({
+      event_type: "push", webhook_id: hookID, status: "pending",
+      payload: {
+        action: "pushed", ref: "refs/heads/main",
+        repository: { full_name: repoSlug },
+        sender: { id: 1, login: OWNER },
+      },
+    });
   });
 
   test("push event dispatch returns 404 for non-existent repo", async () => {
-    const internalUrl = API_URL.replace(/\/api$/, "").replace(/\/$/, "");
-    const pushEventRes = await fetch(
-      `${internalUrl}/internal/repo-host/push-events`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${INTERNAL_TOKEN}`,
-        },
-        body: JSON.stringify({
-          owner: "nonexistent",
-          repo: "nonexistent-repo",
-          ref_name: "refs/heads/main",
-          pusher_id: 1,
-          pusher_login: "alice",
-        }),
-      },
-    );
+    const pushEventRes = await reportPush(JSON.stringify({
+      owner: "nonexistent",
+      repo: "nonexistent-repo",
+      ref_name: "refs/heads/main",
+      pusher_id: 1,
+      pusher_login: "alice",
+    }));
 
     expect(pushEventRes.status).toBe(404);
   });
 
   test("push event dispatch returns 400 for invalid JSON", async () => {
-    const internalUrl = API_URL.replace(/\/api$/, "").replace(/\/$/, "");
-    const pushEventRes = await fetch(
-      `${internalUrl}/internal/repo-host/push-events`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${INTERNAL_TOKEN}`,
-        },
-        body: "{invalid json",
-      },
-    );
+    const pushEventRes = await reportPush("{invalid json");
 
     expect(pushEventRes.status).toBe(400);
   });

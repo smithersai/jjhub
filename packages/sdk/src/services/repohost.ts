@@ -10,7 +10,7 @@
  */
 
 import { join } from "node:path";
-import { rm, access, mkdir } from "node:fs/promises";
+import { rm, lstat, mkdir } from "node:fs/promises";
 import { Result } from "better-result";
 import type { Subprocess } from "bun";
 
@@ -114,14 +114,18 @@ async function execJJ(
   repoPath: string,
   args: string[]
 ): Promise<JJExecResult> {
-  const proc = Bun.spawn(["jj", ...args], {
+  const proc = Bun.spawn(["jj", "--no-pager", "--color=never", ...args], {
+    timeout: 10_000,
     cwd: repoPath,
     stdout: "pipe",
     stderr: "pipe",
     env: {
-      ...process.env,
-      // Disable pager and color for programmatic use
-      JJ_CONFIG: "ui.pager=false\nui.color=never",
+      PATH: process.env.PATH,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_TERMINAL_PROMPT: "0",
+      JJ_USER: "JJHub",
+      JJ_EMAIL: "jjhub@localhost",
     },
   });
 
@@ -177,34 +181,21 @@ function getReposBaseDir(): string {
   return join(process.env.JJHUB_DATA_DIR ?? "./data", "repos");
 }
 
-function resolveRepoPath(owner: string, repo: string): string {
-  // Prevent path traversal
-  const safeOwner = owner.replace(/\.\./g, "_").replace(/\//g, "_");
-  const safeRepo = repo.replace(/\.\./g, "_").replace(/\//g, "_");
-  return join(getReposBaseDir(), safeOwner, safeRepo);
-}
-
-async function repoExists(repoPath: string): Promise<boolean> {
-  try {
-    await access(join(repoPath, ".jj"));
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Template strings for jj output
 // ---------------------------------------------------------------------------
 
-// Bookmark template: outputs name, change_id, commit_id, tracking status
+// A bookmark can have a conflicted target. Do not invent a change ID for it.
 const BOOKMARK_TEMPLATE = [
   'name',
-  `" ${FIELD_SEP} "`,
-  'commit_id.short(40)',
-  `" ${FIELD_SEP} "`,
+  `"${FIELD_SEP}"`,
+  'if(normal_target, normal_target.commit_id())',
+  `"${FIELD_SEP}"`,
+  'if(normal_target, normal_target.change_id())',
+  `"${FIELD_SEP}"`,
   'if(tracked, "true", "false")',
-].join(' ++ ');
+  `"${RECORD_SEP}"`,
+].join(" ++ ");
 
 // Change/log template: outputs structured fields per change
 const CHANGE_TEMPLATE = [
@@ -256,9 +247,22 @@ export class RepoHostService {
   }
 
   private async ensureRepo(owner: string, repo: string): Promise<Result<string, APIError>> {
-    const path = this.repoPath(owner, repo);
-    if (!(await repoExists(path))) {
-      return Result.err(notFound(`repository '${owner}/${repo}' not found`));
+    if (![owner, repo].every(name => /^[a-zA-Z0-9_][a-zA-Z0-9_.-]*$/.test(name))) {
+      return Result.err(badRequest("invalid repository location"));
+    }
+    const path = join(this.reposBaseDir, owner, repo);
+    // Do not follow an owner or repository symlink into another user's data.
+    try {
+      for (const dir of [join(this.reposBaseDir, owner), path, join(path, ".jj"), join(path, ".git")]) {
+        if (!(await lstat(dir)).isDirectory()) {
+          return Result.err(internal("invalid repository directory"));
+        }
+      }
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === "ENOENT") {
+        return Result.err(notFound("repository storage not initialized"));
+      }
+      return Result.err(internal("failed to access repository storage"));
     }
     return Result.ok(path);
   }
@@ -363,21 +367,15 @@ export class RepoHostService {
   async listBookmarks(
     owner: string,
     repo: string,
-    _cursor?: string,
-    _limit?: number
+    cursor = "",
+    limit = 30
   ): Promise<Result<{ items: Bookmark[]; nextCursor: string }, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
     if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
-    // Use jj bookmark list with a template that outputs parseable data.
-    // The bookmark template in jj uses a different set of keywords than log.
     const result = await execJJ(repoPath, [
-      "bookmark",
-      "list",
-      "--all",
-      "-T",
-      `name ++ "${FIELD_SEP}" ++ normal_target.map(|c| c.commit_id().short(40)).join(",") ++ "${FIELD_SEP}" ++ normal_target.map(|c| c.change_id()).join(",") ++ "${FIELD_SEP}" ++ if(remote != "", "true", "false") ++ "${RECORD_SEP}"`,
+      "bookmark", "list", "--ignore-working-copy", "-T", BOOKMARK_TEMPLATE,
     ]);
 
     if (result.exitCode !== 0) {
@@ -408,9 +406,10 @@ export class RepoHostService {
       });
     }
 
-    // Simple cursor pagination: no real cursor support from jj CLI,
-    // so we return all bookmarks at once with empty next_cursor.
-    return Result.ok({ items: bookmarks, nextCursor: "" });
+    const offset = Number(cursor);
+    const items = bookmarks.slice(offset, offset + limit);
+    const nextCursor = offset + limit < bookmarks.length ? String(offset + limit) : "";
+    return Result.ok({ items, nextCursor });
   }
 
   /**
@@ -509,6 +508,7 @@ export class RepoHostService {
     const fetchCount = (isNaN(offset) ? 0 : offset) + effectiveLimit + 1;
 
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "log",
       "--no-graph",
       "-T",
@@ -546,6 +546,7 @@ export class RepoHostService {
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "log",
       "--no-graph",
       "-r",
@@ -579,7 +580,8 @@ export class RepoHostService {
   async getChangeDiff(
     owner: string,
     repo: string,
-    changeId: string
+    changeId: string,
+    ignoreWhitespace = false
   ): Promise<Result<ChangeDiff, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
     if (Result.isError(pathResult)) return Result.err(pathResult.error);
@@ -587,10 +589,12 @@ export class RepoHostService {
 
     // Get the unified diff output
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "diff",
       "-r",
       changeId,
       "--git",
+      ...(ignoreWhitespace ? ["--ignore-all-space"] : []),
     ]);
 
     if (result.exitCode !== 0) {
@@ -623,6 +627,7 @@ export class RepoHostService {
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "diff",
       "--summary",
       "-r",
@@ -670,6 +675,7 @@ export class RepoHostService {
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "resolve",
       "--list",
       "-r",
@@ -788,6 +794,7 @@ export class RepoHostService {
     const fetchCount = (isNaN(offset) ? 0 : offset) + effectiveLimit + 1;
 
     const result = await execJJ(repoPath, [
+      "--ignore-working-copy",
       "operation",
       "log",
       "--no-graph",

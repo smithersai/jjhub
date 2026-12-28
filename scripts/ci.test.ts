@@ -23,6 +23,7 @@ test("CLI CI uses the local suite and fails on the first SQL error", () => {
   expect(schema?.run).toContain("-f db/schema.sql -f e2e/cli/fixtures.sql");
   const identities = jobs.e2e.steps.find(step => step.run?.includes("GITHUB_ENV"));
   expect(identities?.run).toContain("JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN");
+  expect(identities?.run).toContain("JJHUB_REPO_HOST_AUTH_TOKEN=$repo_host_token");
   expect(jobs.e2e.steps.indexOf(identities!)).toBeLessThan(jobs.e2e.steps.indexOf(schema!));
   const queries = jobs.e2e.steps.find(step => step.run?.includes("prepare-sdk-queries.ts"));
   expect(queries?.run).toContain("set -euo pipefail");

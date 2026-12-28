@@ -5,7 +5,7 @@
  * Loads config for API URL and auth token.
  */
 import { execSync } from "node:child_process";
-import { requireAuthToken } from "./auth-state.js";
+import { requireAuthToken, resolveAuthTarget, resolveAuthToken } from "./auth-state.js";
 import type { GitProtocol } from "./config.js";
 import { loadConfig, hostFromUrl } from "./config.js";
 
@@ -262,6 +262,22 @@ function detectRepoFromRemotes(): { owner: string; repo: string } | null {
   return fallback;
 }
 
+/** Read an explicitly selected repository, including anonymous public access. */
+export function readRepoApi<T>(repoRef: string, path: string): Promise<T> {
+  const { owner, repo } = resolveRepoRef(repoRef);
+  const auth = resolveAuthToken();
+  return api("GET", `/api/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/${path}`, undefined, {
+    baseUrl: auth?.apiUrl ?? resolveAuthTarget().apiUrl,
+    token: auth?.token ?? "",
+  });
+}
+
+/** Keep the CLI list format stable across cursor-based and legacy servers. */
+export async function readRepoPage<T>(repoRef: string, path: string): Promise<T[]> {
+  const page = await readRepoApi<T[] | { items: T[] }>(repoRef, path);
+  return Array.isArray(page) ? page : page.items;
+}
+
 /** Make an authenticated API request. */
 export async function api<T = unknown>(
   method: string,
@@ -275,9 +291,9 @@ export async function api<T = unknown>(
   const url = `${baseUrl}${path}`;
 
   const headers: Record<string, string> = {
-    Authorization: `token ${token}`,
     Accept: "application/json",
   };
+  if (token) headers.Authorization = `token ${token}`;
   if (body !== undefined) {
     headers["Content-Type"] = "application/json";
   }

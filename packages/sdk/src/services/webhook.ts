@@ -12,6 +12,7 @@ import {
   validationFailed,
 } from "../lib/errors";
 import type { AuthUser } from "../lib/context";
+import { dispatchWebhookEvent } from "./webhook-worker";
 
 import {
   createWebhook,
@@ -53,6 +54,38 @@ export interface UpdateWebhookInput {
   secret?: string;
   events?: string[];
   is_active?: boolean;
+}
+
+interface PushEvent {
+  owner: string;
+  repo: string;
+  ref_name: string;
+  pusher_id: number;
+  pusher_login: string;
+  before?: string;
+  after?: string;
+}
+
+/** Queue on the caller's transaction so the event and its deliveries commit together. */
+export async function queueRepositoryEvent(
+  tx: Pick<Sql, "unsafe">,
+  repository: GetRepoByOwnerAndLowerNameRow,
+  owner: string,
+  sender: Pick<AuthUser, "id" | "username">,
+  eventType: "push" | "issues" | "issue_comment",
+  details: Record<string, unknown>,
+): Promise<void> {
+  const result = await dispatchWebhookEvent(tx, repository.id, eventType, {
+    ...details,
+    repository: {
+      id: Number(repository.id),
+      name: repository.name,
+      full_name: `${owner}/${repository.name}`,
+      owner: { id: Number(repository.userId ?? repository.orgId), login: owner },
+    },
+    sender: { id: sender.id, login: sender.username },
+  });
+  if (result.isErr()) throw result.error;
 }
 
 // ---------------------------------------------------------------------------
@@ -307,6 +340,18 @@ export class WebhookService {
     this.secretCodec = codec ?? new NoopSecretCodec();
   }
 
+  async dispatchPushEvent(event: PushEvent): Promise<void> {
+    const repository = await resolveRepoByOwnerAndName(this.sql, event.owner, event.repo);
+    await this.sql.begin(async tx => {
+      await queueRepositoryEvent(
+        tx, repository, event.owner,
+        { id: event.pusher_id, username: event.pusher_login },
+        "push",
+        { action: "pushed", ref: event.ref_name, before: event.before, after: event.after },
+      );
+    });
+  }
+
   async listWebhooks(
     actor: AuthUser | undefined,
     owner: string,
@@ -544,11 +589,10 @@ export class WebhookService {
       throw notFound("webhook not found");
     }
 
-    const payload = JSON.stringify({ event: "ping" });
     const delivery = await createWebhookDelivery(this.sql, {
       webhookId: hook.id,
       eventType: "ping",
-      payload,
+      payload: { event: "ping" },
       status: "pending",
     });
     if (!delivery) {

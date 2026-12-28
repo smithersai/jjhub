@@ -1,4 +1,5 @@
 import { Cli, z } from "incur";
+import { readRepoApi, readRepoPage } from "../client.js";
 import {
   getLocalChange,
   getLocalChangeDetails,
@@ -6,6 +7,7 @@ import {
   listLocalChangeConflicts,
   listLocalChangeFiles,
   listLocalChanges,
+  type LocalChangeSummary,
 } from "../jj.js";
 
 export const change = Cli.create("change", {
@@ -18,7 +20,9 @@ export const change = Cli.create("change", {
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
-      const changes = await listLocalChanges(c.options.limit);
+      const changes = c.options.repo
+        ? await readRepoPage<LocalChangeSummary>(c.options.repo, `changes?limit=${c.options.limit}`)
+        : await listLocalChanges(c.options.limit);
       if (c.format === "json" || c.formatExplicit) {
         return changes;
       }
@@ -40,10 +44,23 @@ export const change = Cli.create("change", {
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      if (c.options.repo) {
+        return readRepoApi(c.options.repo, `changes/${encodeURIComponent(c.args.id)}`);
+      }
       if (c.format === "json" || c.formatExplicit) {
         return getLocalChangeDetails(c.args.id);
       }
       return getLocalChange(c.args.id);
+    },
+  })
+  .command("view", {
+    description: "View a change by ID",
+    args: z.object({ id: z.string().describe("Change ID") }),
+    options: z.object({ repo: z.string().optional().describe("Repository (OWNER/REPO)") }),
+    async run(c) {
+      return c.options.repo
+        ? readRepoApi(c.options.repo, `changes/${encodeURIComponent(c.args.id)}`)
+        : getLocalChangeDetails(c.args.id);
     },
   })
   .command("diff", {
@@ -55,6 +72,10 @@ export const change = Cli.create("change", {
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      if (c.options.repo) {
+        if (!c.args.id) throw new Error("a change ID is required with --repo");
+        return readRepoApi(c.options.repo, `changes/${encodeURIComponent(c.args.id)}/diff`);
+      }
       const changeId = c.args.id ?? "@";
       return {
         change_id: changeId,
@@ -73,7 +94,9 @@ export const change = Cli.create("change", {
     async run(c) {
       return {
         change_id: c.args.id,
-        files: await listLocalChangeFiles(c.args.id),
+        files: c.options.repo
+          ? await readRepoApi(c.options.repo, `changes/${encodeURIComponent(c.args.id)}/files`)
+          : await listLocalChangeFiles(c.args.id),
       };
     },
   })
@@ -88,7 +111,9 @@ export const change = Cli.create("change", {
     async run(c) {
       return {
         change_id: c.args.id,
-        conflicts: await listLocalChangeConflicts(c.args.id),
+        conflicts: c.options.repo
+          ? await readRepoApi(c.options.repo, `changes/${encodeURIComponent(c.args.id)}/conflicts`)
+          : await listLocalChangeConflicts(c.args.id),
       };
     },
   });

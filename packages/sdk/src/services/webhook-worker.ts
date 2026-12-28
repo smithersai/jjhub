@@ -500,7 +500,7 @@ export class WebhookWorker {
  * @returns Result with the number of deliveries created, or an error
  */
 export async function dispatchWebhookEvent(
-  sql: Sql,
+  sql: Pick<Sql, "unsafe">,
   repoId: string,
   eventType: string,
   payload: unknown,
@@ -511,13 +511,11 @@ export async function dispatchWebhookEvent(
     });
 
     let created = 0;
-    const payloadJson = JSON.stringify(payload);
-
     for (const webhook of webhooks) {
-      // Match if the webhook subscribes to this event type,
-      // or if events list is empty (subscribes to all events).
+      // Both an empty list and the explicit wildcard subscribe to all events.
       if (
         webhook.events.length > 0 &&
+        !webhook.events.includes("*") &&
         !webhook.events.includes(eventType)
       ) {
         continue;
@@ -526,13 +524,14 @@ export async function dispatchWebhookEvent(
       const delivery = await createWebhookDelivery(sql, {
         webhookId: webhook.id,
         eventType,
-        payload: payloadJson,
+        // The driver serializes the JSONB parameter. Stringifying here
+        // would store a JSON string instead of the required object.
+        payload,
         status: "pending",
       });
 
-      if (delivery) {
-        created++;
-      }
+      if (!delivery) return Result.err(new Error("failed to create webhook delivery"));
+      created++;
     }
 
     return Result.ok(created);

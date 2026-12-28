@@ -1,6 +1,7 @@
 import type { Sql } from "postgres";
 import { addReaction as dbAddReaction } from "../db/reactions_sql";
 import type { AuthUser } from "../lib/context";
+import { queueRepositoryEvent } from "./webhook";
 import {
   APIError,
   unauthorized,
@@ -204,6 +205,16 @@ function reactionResponse(id: string, content: string, createdAt: Date, user: { 
 // Internal issue row type (union of all the issue row shapes from sqlc)
 type IssueRow = CreateIssueRow | GetIssueByNumberRow | GetIssueByCommentIDRow;
 
+function issueEventPayload(issue: IssueRow) {
+  return {
+    id: Number(issue.id),
+    number: Number(issue.number),
+    title: issue.title,
+    body: issue.body,
+    state: issue.state,
+  };
+}
+
 // ---------------------------------------------------------------------------
 // IssueService
 // ---------------------------------------------------------------------------
@@ -290,6 +301,9 @@ export class IssueService {
       if (req.labels && req.labels.length > 0) {
         await this.replaceLabels(tx, created.id, repository.id, req.labels);
       }
+      await queueRepositoryEvent(tx, repository, owner, actor, "issues", {
+        action: "opened", issue: issueEventPayload(created),
+      });
       return created;
     });
 
@@ -385,6 +399,10 @@ export class IssueService {
       if (req.labels !== undefined) {
         await this.replaceLabels(tx, updated.id, repository.id, req.labels);
       }
+      await queueRepositoryEvent(tx, repository, owner, actor, "issues", {
+        action: state === current.state ? "edited" : state === "closed" ? "closed" : "reopened",
+        issue: issueEventPayload(updated),
+      });
       return updated;
     });
 
@@ -424,17 +442,22 @@ export class IssueService {
 
     const { repository, issue } = await this.resolveWritableIssue(actor, owner, repo, number);
 
-    const comment = await dbCreateIssueComment(this.sql, {
-      issueId: issue.id,
-      userId: String(actor.id),
-      body,
-      commenter: actor.username,
+    return this.sql.begin(async tx => {
+      const comment = await dbCreateIssueComment(tx, {
+        issueId: issue.id,
+        userId: String(actor.id),
+        body,
+        commenter: actor.username,
+      });
+      if (!comment) throw internal("failed to create issue comment");
+
+      await dbIncrementIssueCommentCount(tx, { id: issue.id });
+      const response = mapIssueComment(comment);
+      await queueRepositoryEvent(tx, repository, owner, actor, "issue_comment", {
+        action: "created", issue: issueEventPayload(issue), comment: response,
+      });
+      return response;
     });
-    if (!comment) throw internal("failed to create issue comment");
-
-    await dbIncrementIssueCommentCount(this.sql, { id: issue.id });
-
-    return mapIssueComment(comment);
   }
 
   async listIssueComments(

@@ -640,139 +640,54 @@ export default (ctx) => (
 
 ## Bookmark Protection
 
-Bookmark protection lets you define rules that gate landing into important bookmarks. When a landing request targets a protected bookmark, it must satisfy all configured rules before it can be merged. This is the jj-native equivalent of Gitea's branch protection.
-
-### Why Bookmark Protection?
-
-Without protection rules, any collaborator with write access can land changes directly into `main` or other critical bookmarks. Protection rules enforce code quality gates:
-
-- Require peer review before landing
-- Require CI status checks to pass
-- Prevent force pushes that rewrite history
-- Automatically dismiss stale reviews when new changes are pushed
+Repository administrators can manage bookmark protection rules through `jjhub api`. Use a token with `read:repository` to inspect rules and `write:repository` to change them. Archived and mirrored repositories are read-only.
 
 ### Setting Up Protection Rules
 
-Use `jjhub bookmark protect` to configure protection on a bookmark pattern:
+Replace `owner/repo` with your repository. Creating a rule returns its numeric `id`. Use that ID for later requests, including for patterns containing a slash.
 
 ```bash
-# Protect the main bookmark - require 1 approval before landing
-jjhub bookmark protect main --require-review --approvals 1
+rules=/api/repos/owner/repo/bookmark-protections
+jjhub api "$rules" -X POST -f 'pattern=release/*' -f require_approvals=2
+jjhub api "$rules"
 
-# Protect all release bookmarks with 2 required approvals
-jjhub bookmark protect "release/*" --require-review --approvals 2
-
-# Require status checks to pass before landing
-jjhub bookmark protect main --require-status-checks
-
-# Combine multiple rules
-jjhub bookmark protect main \
-  --require-review \
-  --approvals 2 \
-  --require-status-checks \
-  --dismiss-stale-reviews \
-  --no-force-push
+# Replace 42 with the ID from the response
+jjhub api "$rules/42" -X PATCH -f require_approvals=3
+jjhub api "$rules/42"
+jjhub api "$rules/42" -X DELETE
 ```
 
-To remove protection from a bookmark pattern:
-
-```bash
-jjhub bookmark unprotect main
-```
-
-To list all protection rules for a repository:
-
-```bash
-jjhub bookmark protections
-```
-
-### Configurable Rules
-
-| Rule | Flag | Description |
-|------|------|-------------|
-| Required reviews | `--require-review` | Landing requests must be reviewed before landing |
-| Required approvals | `--approvals <n>` | Minimum number of approving reviews required (default: 1) |
-| Required status checks | `--require-status-checks` | All CI status checks must pass before landing |
-| Resolved conversations | `--require-resolved-conversations` | All review conversations must be resolved before landing |
-| Dismiss stale reviews | `--dismiss-stale-reviews` | Approvals are dismissed when new changes are pushed to the LR |
-| No force push | `--no-force-push` | Prevent force-pushing to the protected bookmark |
+The list should show `release/*` and two approvals after creation. Fetching the rule after the update should show three approvals. Duplicate patterns return HTTP 409. Update the existing rule to keep its other settings.
 
 ### Pattern Matching
-
-Bookmark protection rules use glob-style pattern matching:
 
 | Pattern | Matches |
 |---------|---------|
 | `main` | Exactly the `main` bookmark |
-| `release/*` | Any bookmark starting with `release/` (e.g., `release/v1.0`, `release/v2.0`) |
-| `staging-*` | Any bookmark starting with `staging-` |
-
-When a landing request targets a bookmark, all matching protection rules are evaluated. If multiple patterns match, the most restrictive combined rules apply. For example, if `main` requires 1 approval and `*` requires status checks, a landing request targeting `main` requires both 1 approval and passing status checks.
-
-### API Endpoints
-
-Bookmark protection rules are managed through the repository API:
-
-```
-GET    /api/repos/:owner/:repo/bookmark-protections              # List protection rules
-POST   /api/repos/:owner/:repo/bookmark-protections              # Create protection rule
-GET    /api/repos/:owner/:repo/bookmark-protections/:pattern     # Get protection rule
-PATCH  /api/repos/:owner/:repo/bookmark-protections/:pattern     # Update protection rule
-DELETE /api/repos/:owner/:repo/bookmark-protections/:pattern     # Delete protection rule
-```
-
-**Create a protection rule:**
-
-```bash
-curl -X POST https://api.jjhub.tech/api/repos/owner/repo/bookmark-protections \
-  -H "Authorization: token jjhub_xxxxx" \
-  -H "Content-Type: application/json" \
-  -d '{
-    "pattern": "main",
-    "require_review": true,
-    "required_approvals": 2,
-    "require_status_checks": true,
-    "dismiss_stale_reviews": true,
-    "no_force_push": true
-  }'
-```
-
-**Response:**
-
-```json
-{
-  "id": 1,
-  "pattern": "main",
-  "require_review": true,
-  "required_approvals": 2,
-  "require_status_checks": true,
-  "dismiss_stale_reviews": true,
-  "no_force_push": true,
-  "created_at": "2024-01-15T10:30:00Z",
-  "updated_at": "2024-01-15T10:30:00Z"
-}
-```
+| `release/*` | One name directly under `release/`, such as `release/v1.0` |
+| `staging-?` | `staging-` followed by one character other than a slash |
 
 ### How Protection Interacts with Landing Requests
 
-When you run `jjhub land land` on a landing request that targets a protected bookmark, JJHub enforces all matching protection rules:
+The server checks the highest approval count among matching rules with `require_review` enabled. By default, a new rule requires one approval. The landing service leaves repositories with protection rules in the queue for processing.
 
-1. **Review check** - If `require_review` is enabled, the LR must have at least `required_approvals` approving reviews. Reviews with "request changes" block landing regardless of approval count.
-2. **Status check** - If `require_status_checks` is enabled, all CI status checks associated with the LR's changes must report a `success` status.
-3. **Resolved conversations** - If `require_resolved_conversations` is enabled, all review comment threads on the LR must be resolved before landing. Use `jjhub land threads 42 --unresolved` to see remaining threads.
-4. **Stale review dismissal** - If `dismiss_stale_reviews` is enabled, pushing new changes to the LR automatically dismisses previous approvals, requiring fresh reviews.
-5. **Force push prevention** - If `no_force_push` is enabled, any attempt to force-push to the protected bookmark is rejected at the git protocol level.
+The API stores `require_status_checks`, `dismiss_stale_reviews`, and `block_force_push`. These settings alone do not enforce CI results, dismiss existing reviews, or block Git pushes in Community Edition. Verify those policies separately in your queue and Git transport before relying on them.
 
-If any rule is not satisfied, the landing is rejected with a clear error message explaining which rules failed:
+### API Endpoints
 
-```bash
-$ jjhub land land 42
-Error: Landing request #42 cannot be landed into protected bookmark "main":
-  - Required approvals: 2 (got 1)
-  - Required status checks: ci/test (pending)
-```
+| Method | Path | Effect |
+|--------|------|--------|
+| GET | `/api/repos/:owner/:repo/bookmark-protections` | List rules in pattern order |
+| POST | `/api/repos/:owner/:repo/bookmark-protections` | Create a rule |
+| GET | `/api/repos/:owner/:repo/bookmark-protections/:id` | Inspect a rule |
+| PATCH | `/api/repos/:owner/:repo/bookmark-protections/:id` | Update only supplied fields |
+| DELETE | `/api/repos/:owner/:repo/bookmark-protections/:id` | Remove a rule |
 
-The `jjhub land view` and `jjhub land checks` commands also display protection rule status, so authors know exactly what is needed before attempting to land.
+JSON clients can send native booleans and non-negative integer approval counts. The API also accepts `required_approvals` for `require_approvals` and `no_force_push` for `block_force_push`. Use only one spelling per field in a request.
+
+### Upgrading an existing database
+
+Back up the database and apply `db/migrations/protected-bookmarks.sql` before starting the updated server. New databases already include this change in `db/schema.sql`. Existing rules retain their approval counts and checks, and `block_force_push` defaults to false. The migration is safe to repeat. If you roll back the server, keep the extra column to preserve the new values.
 
 ---
 

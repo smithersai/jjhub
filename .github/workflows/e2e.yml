@@ -84,6 +84,8 @@ jobs:
             value=$(openssl rand -hex 20)
             echo "${name}=jjhub_${value}" >> "$GITHUB_ENV"
           done
+          repo_host_token=$(openssl rand -hex 32)
+          echo "JJHUB_REPO_HOST_AUTH_TOKEN=$repo_host_token" >> "$GITHUB_ENV"
 
       - name: Initialize CLI test database
         run: psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql

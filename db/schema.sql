@@ -275,6 +275,14 @@ CREATE UNIQUE INDEX uq_repositories_org_lower_name
     ON repositories (org_id, lower_name)
     WHERE org_id IS NOT NULL;
 
+-- Additional landing preferences. Queue mode stays on repositories so that
+-- file-based config sync and the repository API see the same strategy.
+CREATE TABLE IF NOT EXISTS repository_landing_settings (
+    repository_id BIGINT PRIMARY KEY REFERENCES repositories(id) ON DELETE CASCADE,
+    auto_delete_bookmark_on_land BOOLEAN NOT NULL DEFAULT FALSE,
+    require_approval_count INTEGER NOT NULL DEFAULT 0 CHECK (require_approval_count >= 0)
+);
+
 -- Deploy keys (per-repository SSH keys)
 CREATE TABLE IF NOT EXISTS deploy_keys (
     id               BIGSERIAL PRIMARY KEY,
@@ -679,6 +687,7 @@ CREATE TABLE IF NOT EXISTS protected_bookmarks (
     restrict_push_teams TEXT[] NOT NULL DEFAULT '{}'::text[],
     created_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at          TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    block_force_push    BOOLEAN NOT NULL DEFAULT FALSE,
     UNIQUE (repository_id, pattern)
 );
 

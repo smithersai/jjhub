@@ -194,8 +194,14 @@ for name in JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN; do
   value=$(openssl rand -hex 20) || exit 1
   export "$name=jjhub_$value"
 done
+JJHUB_REPO_HOST_AUTH_TOKEN=$(openssl rand -hex 32) || exit 1
+export JJHUB_REPO_HOST_AUTH_TOKEN
 psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql
 ```
+
+The server and the push webhook test must inherit the same disposable
+`JJHUB_REPO_HOST_AUTH_TOKEN`. Keep it separate from the CLI identities.
+The internal push endpoint rejects requests when the repo host token is unset.
 
 Before starting the CLI server, check both database clients with strict indexed access.
 PostgreSQL prepares the SDK statements, then the workspace probe creates a row with

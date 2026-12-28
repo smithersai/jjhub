@@ -141,7 +141,7 @@ export interface ListActiveWebhooksByRepoRow {
     updatedAt: Date;
 }
 
-export async function listActiveWebhooksByRepo(sql: Sql, args: ListActiveWebhooksByRepoArgs): Promise<ListActiveWebhooksByRepoRow[]> {
+export async function listActiveWebhooksByRepo(sql: Pick<Sql, "unsafe">, args: ListActiveWebhooksByRepoArgs): Promise<ListActiveWebhooksByRepoRow[]> {
     return (await sql.unsafe(listActiveWebhooksByRepoQuery, [args.repositoryId]).values()).map(row => ({
         id: row[0],
         repositoryId: row[1],
@@ -301,7 +301,7 @@ export interface CreateWebhookDeliveryRow {
     updatedAt: Date;
 }
 
-export async function createWebhookDelivery(sql: Sql, args: CreateWebhookDeliveryArgs): Promise<CreateWebhookDeliveryRow | null> {
+export async function createWebhookDelivery(sql: Pick<Sql, "unsafe">, args: CreateWebhookDeliveryArgs): Promise<CreateWebhookDeliveryRow | null> {
     const rows = await sql.unsafe(createWebhookDeliveryQuery, [args.webhookId, args.eventType, args.payload, args.status]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;

@@ -14,6 +14,7 @@ import {
 import { Result } from "better-result";
 import { getServices } from "../services";
 import { requireTokenScope } from "../lib/token-scope";
+import repoSettings from "./repo-settings";
 import deployKeys from "./deploy-keys";
 
 // ---------------------------------------------------------------------------
@@ -159,6 +160,7 @@ async function decodeJSONBody<T>(c: { req: { json: () => Promise<T> } }): Promis
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+app.route("/", repoSettings);
 app.route("/api/repos/:owner/:repo/keys", deployKeys);
 
 // ---- POST /api/user/repos ----

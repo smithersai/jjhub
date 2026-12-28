@@ -4,7 +4,7 @@ description: jj-native version control operations - bookmarks, changes, diffs, a
 ---
 
 <Tip>
-  These endpoints expose jj-native VCS operations that have no direct GitHub equivalent. They are proxied through the JJHub API to the Rust repo-host which uses jj-lib natively.
+  Community Edition reads server-side repositories with the jj CLI. Use `-R owner/repo` with `jjhub bookmark list` or `jjhub change list` to select one. Without this option these commands read the local checkout.
 </Tip>
 
 # jj VCS API
@@ -21,65 +21,21 @@ Bookmarks are jj's equivalent of Git branches. Unlike Git branches, bookmarks ar
 GET /api/repos/{owner}/{repo}/bookmarks
 ```
 
-**Response:**
+The bookmarks, changes, and operations endpoints use [cursor pagination](/api-reference/pagination). Requests with legacy `page` or `per_page` parameters return a plain array. The CLI prints the items as an array in JSON mode.
+
 ```json
-[
-  {
+{
+  "items": [{
     "name": "main",
-    "target": "abc123def456...",
-    "remote": "origin",
-    "synced": true
-  }
-]
-```
-
-### Create Bookmark
-
-```
-POST /api/repos/{owner}/{repo}/bookmarks
-```
-
-**Request:**
-```json
-{
-  "name": "feature-xyz",
-  "target": "abc123def456..."
+    "target_change_id": "pymtlxqrxqmmvrylzvmvpvlyxortkpmq",
+    "target_commit_id": "7322a0589291ee997441232caf77ddf29cf9bcd6",
+    "is_tracking_remote": false
+  }],
+  "next_cursor": null
 }
 ```
 
-**Response:**
-```json
-{
-  "name": "feature-xyz",
-  "target": "abc123def456...",
-  "synced": false
-}
-```
-
-### Get Bookmark
-
-```
-GET /api/repos/{owner}/{repo}/bookmarks/{name}
-```
-
-### Update Bookmark
-
-```
-PATCH /api/repos/{owner}/{repo}/bookmarks/{name}
-```
-
-**Request:**
-```json
-{
-  "target": "newchangeid789..."
-}
-```
-
-### Delete Bookmark
-
-```
-DELETE /api/repos/{owner}/{repo}/bookmarks/{name}
-```
+For repository rules, see [Bookmark Protection](/guides/landing-requests#bookmark-protection).
 
 ---
 
@@ -105,26 +61,25 @@ GET /api/repos/{owner}/{repo}/changes
 |-----------|------|-------------|
 | `cursor` | string | Opaque cursor for the next page |
 | `limit` | integer | Results per page (default: 30, max: 100) |
-| `bookmark` | string | Filter to changes reachable from a bookmark |
 
-**Response:**
+A change list includes the current commit ID and parent change IDs.
+
 ```json
-[
-  {
-    "change_id": "wqnwkozpqjlrsurt",
-    "commit_id": "abc123def456...",
-    "description": "feat: add webhook retry backoff",
+{
+  "items": [{
+    "change_id": "pymtlxqrxqmmvrylzvmvpvlyxortkpmq",
+    "commit_id": "7322a0589291ee997441232caf77ddf29cf9bcd6",
+    "description": "Add initial documentation",
     "author_name": "Alice",
     "author_email": "alice@example.com",
-    "timestamp": "2025-01-15T10:30:00Z",
+    "timestamp": "2025-01-15 10:30:00.000 +00:00",
     "has_conflict": false,
     "is_empty": false,
-    "parent_change_ids": ["prevchangeid..."]
-  }
-]
+    "parent_change_ids": ["zzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz"]
+  }],
+  "next_cursor": null
+}
 ```
-
-Pagination metadata is returned in the standard `Link` and `X-Total-Count` headers described in the [Pagination guide](/api-reference/pagination).
 
 ### Get Change
 
@@ -144,30 +99,19 @@ Returns the diff for a specific change.
 GET /api/repos/{owner}/{repo}/changes/{change_id}/diff
 ```
 
-**Query parameters:**
-| Parameter | Type | Description |
-|-----------|------|-------------|
-| `format` | string | Diff format: `unified` (default), `stat` |
-| `context` | integer | Lines of context (default: 3) |
+Set `whitespace=ignore` to ignore whitespace when comparing lines.
 
-**Response:**
 ```json
 {
-  "change_id": "wqnwkozpqjlrsurt",
-  "files": [
-    {
-      "path": "internal/routes/webhooks.go",
-      "status": "modified",
-      "additions": 42,
-      "deletions": 7,
-      "diff": "@@ -1,7 +1,42 @@\n ..."
-    }
-  ],
-  "stats": {
-    "files_changed": 1,
-    "additions": 42,
-    "deletions": 7
-  }
+  "change_id": "pymtlxqrxqmmvrylzvmvpvlyxortkpmq",
+  "file_diffs": [{
+    "path": "README.md",
+    "change_type": "added",
+    "is_binary": false,
+    "additions": 1,
+    "deletions": 0,
+    "patch": "@@ -0,0 +1,1 @@\n+Welcome\n"
+  }]
 }
 ```
 

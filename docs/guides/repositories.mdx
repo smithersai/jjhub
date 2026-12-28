@@ -105,7 +105,7 @@ Bookmarks are jj's replacement for git branches. They are named pointers to chan
 jjhub bookmark list
 
 # List bookmarks from remote API
-jjhub bookmark list --remote
+jjhub bookmark list -R owner/repo
 
 # Create a bookmark at the current working copy
 jjhub bookmark create feature-auth
@@ -115,47 +115,20 @@ jjhub bookmark create feature-auth --change-id kxyz1234
 
 # Delete a bookmark
 jjhub bookmark delete feature-auth
-
-# Remote operations
-jjhub bookmark create feature-auth --remote --change-id kxyz1234 -R owner/repo
-jjhub bookmark delete feature-auth --remote -R owner/repo
 ```
+
+A public repository allows anonymous reads. A new repository returns an empty list before its first push. The server reads colocated jj repositories from `$JJHUB_DATA_DIR/repos/<owner>/<repo>` using the installed `jj` executable.
 
 ### Bookmark Protection
 
-Protect important bookmarks with rules that gate landing:
+Repository administrators can create and inspect rules with the API.
 
 ```bash
-# Require 1 approval before landing into main
-jjhub bookmark protect main --require-review --approvals 1
-
-# Require CI checks and 2 approvals
-jjhub bookmark protect main \
-  --require-review \
-  --approvals 2 \
-  --require-status-checks \
-  --dismiss-stale-reviews \
-  --no-force-push
-
-# Protect release bookmarks with a glob pattern
-jjhub bookmark protect "release/*" --require-review --approvals 2
-
-# View all protection rules
-jjhub bookmark protections
-
-# Remove protection
-jjhub bookmark unprotect main
+jjhub api /api/repos/owner/repo/bookmark-protections -X POST -f pattern=main -f require_approvals=1
+jjhub api /api/repos/owner/repo/bookmark-protections
 ```
 
-See the [Landing Requests guide](/guides/landing-requests#bookmark-protection) for full details on protection rules.
-
-### API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/repos/:owner/:repo/bookmarks` | List bookmarks |
-| `POST` | `/api/repos/:owner/:repo/bookmarks` | Create a bookmark |
-| `DELETE` | `/api/repos/:owner/:repo/bookmarks/:name` | Delete a bookmark |
+See [Bookmark Protection](/guides/landing-requests#bookmark-protection) for updates, removal, and enforcement limits.
 
 ## Changes & Change IDs
 
@@ -167,7 +140,12 @@ Changes are the fundamental unit of work in jj. Every edit you make creates a ch
 # List recent changes (local jj-lib operation)
 jjhub change list
 
-# Show details for a specific change
+# Inspect a remote repository and use the change ID returned by the list
+jjhub change list -R owner/repo --limit 10
+jjhub change view qzknlmop -R owner/repo
+jjhub change diff qzknlmop -R owner/repo
+
+# Show details for a local change
 jjhub change show kxyz1234
 
 # Show the diff for a change
@@ -234,6 +212,43 @@ curl -X PATCH https://api.jjhub.tech/api/repos/owner/repo \
   -H "Content-Type: application/json" \
   -d '{"private": true}'
 ```
+
+### Direct collaborators
+
+Repository administrators can grant an existing user `read`, `write`, or `admin` access. Repeat the PUT with another permission to change an existing grant.
+
+```bash
+jjhub api /api/repos/alice/my-project/collaborators/bob -X PUT -f permission=write
+jjhub api /api/repos/alice/my-project/collaborators
+jjhub api /api/repos/alice/my-project/collaborators/bob
+jjhub api /api/repos/alice/my-project/collaborators/bob -X DELETE
+```
+
+Signed-in readers can list and inspect direct grants. The lookup returns Bob's username and permission until you remove the grant, then returns HTTP 404. A team can still grant Bob access separately. A token with only `read:repository` cannot change grants, even when the account has admin access.
+
+### Landing settings
+
+Anyone who can read the repository can retrieve its settings. Changing them requires repository write access and, for token users, the `write:repository` scope.
+
+```bash
+jjhub api /api/repos/alice/my-project/config -X PUT \
+  -f landing_queue_strategy=parallel \
+  -f auto_delete_bookmark_on_land=true \
+  -f require_approval_count=1
+jjhub api /api/repos/alice/my-project/config
+```
+
+Both commands return the saved settings. You can update one field at a time. Omitted values stay unchanged, and an invalid field rejects the whole update.
+
+| Field | Accepted values | Default for new repositories |
+|---|---|---|
+| `landing_queue_strategy` | `serialized` or `parallel` | `serialized` |
+| `auto_delete_bookmark_on_land` | `true` or `false` | `false` |
+| `require_approval_count` | Nonnegative 32-bit integer | `0` |
+
+The API stores landing preferences. Use [bookmark protection](/guides/landing-requests#bookmark-protection) to enforce review requirements.
+
+For an existing Community Edition database, apply `db/migrations/repository-landing-settings.sql` before deploying the updated server. The migration preserves the existing queue strategy and collaborator grants. Fresh installs already include the table in `db/schema.sql`.
 
 ### Topics
 
