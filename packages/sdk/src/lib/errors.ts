@@ -99,5 +99,19 @@ export function writeRouteError(c: Context, err: unknown): Response {
   if (err instanceof APIError) {
     return writeError(c, err);
   }
+  console.error(`[route] ${c.req.method} failed:`, describeCause(err));
   return writeError(c, internal("internal server error"));
+}
+
+/**
+ * Name the cause of a generic 500 for the server log. The message, the database
+ * detail and the query parameters are left out: they can hold credentials.
+ */
+function describeCause(err: unknown): string {
+  if (!(err instanceof Error)) return `non-error ${typeof err}`;
+  const { code, table_name, constraint_name } = err as Error & Record<string, unknown>;
+  const labels = Object.entries({ code, table_name, constraint_name })
+    .filter(([, value]) => typeof value === "string").map(([key, value]) => ` ${key}=${value}`);
+  const frames = (err.stack ?? "").split("\n").filter((line) => /^\s+at /.test(line)).slice(0, 8);
+  return [err.name + labels.join(""), ...frames].join("\n");
 }

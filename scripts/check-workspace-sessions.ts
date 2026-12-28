@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { Sql } from "../packages/sdk/src/lib/db";
 import type { ContainerStatus } from "../packages/sdk/src/services/container-sandbox";
 import { WorkspaceService } from "../packages/sdk/src/services/workspace";
-import { getWorkspace } from "../packages/sdk/src/db/workspace_sql";
+import { getWorkspace, getWorkspaceSession } from "../packages/sdk/src/db/workspace_sql";
 
 // Reuse the disposable workspace in check-workspace.ts. Only the container
 // boundary is simulated. All session and workspace state lives in PostgreSQL.
@@ -92,4 +92,13 @@ export async function checkWorkspaceSessions(sql: Sql, workspaceID: string) {
   vm.health = "healthy";
   assert.equal((await resume())?.status, "running");
   assert.equal(await status(), "running");
+
+  // Reconnecting saves how to reach the session, but not the live token.
+  const info = await reconnect();
+  assert(info?.access_token);
+  const { access_token: token, command, ...connection } = info;
+  assert(command.includes(token));
+  const saved = await getWorkspaceSession(sql, { id: first.id });
+  assert.deepEqual(saved?.sshConnectionInfo, connection);
+  assert.equal(saved?.status, "running");
 }

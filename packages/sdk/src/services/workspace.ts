@@ -694,10 +694,12 @@ export class WorkspaceService {
       command: `ssh ${vmId}+${this.username}:${rawToken}@${this.sshHost}`,
     };
 
-    // Persist SSH connection info to session
+    // The driver encodes JSONB values itself, so pass an object, not JSON text.
+    // Only a hash of the token is stored, so leave out the fields that carry it.
+    const { access_token: _token, command: _command, ...connection } = info;
     await dbUpdateWorkspaceSessionSSHConnectionInfo(this.sql, {
       id: session.id,
-      sshConnectionInfo: JSON.stringify(info),
+      sshConnectionInfo: connection,
     });
 
     // Mark session running if not already

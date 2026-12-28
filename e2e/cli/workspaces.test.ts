@@ -1,5 +1,24 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER, READ_TOKEN } from "./helpers";
+import { ContainerSandboxClient } from "../../packages/sdk/src/services/container-sandbox";
+import { API_URL, cli, jsonParse, uniqueName, OWNER, READ_TOKEN, WRITE_TOKEN } from "./helpers";
+
+async function sshBanner(port: number): Promise<string> {
+  const { promise, resolve, reject } = Promise.withResolvers<string>();
+  const socket = await Bun.connect({
+    hostname: "127.0.0.1",
+    port,
+    socket: {
+      data: (_socket, chunk) => resolve(chunk.toString()),
+      error: (_socket, error) => reject(error),
+      close: () => reject(new Error("SSH closed before sending its banner")),
+    },
+  });
+  try {
+    return await promise;
+  } finally {
+    socket.end();
+  }
+}
 
 describe("CLI: Workspaces", () => {
   const repoName = uniqueName("cli-workspaces");
@@ -79,6 +98,53 @@ describe("CLI: Workspaces", () => {
     const body = jsonParse<{ id: string; status: string }>(result);
     expect(body.id).toBe(workspaceID);
     expect(body.status).toBe("running");
+  }, lifecycleTimeoutMs);
+
+  test("live sessions keep the container running until the last one closes", async () => {
+    const request = async (suffix: string, method: "GET" | "POST", status: number, body?: unknown) => {
+      const response = await fetch(`${API_URL}/api/repos/${repoSlug}/workspace/sessions${suffix}`, {
+        method,
+        headers: { Authorization: `token ${WRITE_TOKEN}`, "Content-Type": "application/json" },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      });
+      expect(response.status).toBe(status);
+      return response;
+    };
+    const open = async (cols: number, rows: number) => {
+      const response = await request("", "POST", 201, { workspace_id: workspaceID, cols, rows });
+      const session = await response.json() as { id: string };
+      expect(session).toMatchObject({ workspace_id: workspaceID, status: "running", cols, rows });
+      return session.id;
+    };
+    const close = (id: string) => request(`/${id}/destroy`, "POST", 204);
+
+    const first = await open(80, 24);
+    const second = await open(120, 40);
+    expect(second).not.toBe(first);
+    const { vm_id: vmID } = await (await request(`/${first}/ssh`, "GET", 200)).json() as { vm_id: string };
+
+    // Read the container from the runtime, not from the server under test.
+    const runtime = await ContainerSandboxClient.create();
+    const inspectRunning = async () => {
+      const container = await runtime.getVM(vmID);
+      expect(container).toMatchObject({ state: "running", health: "healthy" });
+      const port = container.ports.find((mapping) => mapping.containerPort === 22)?.hostPort ?? 0;
+      expect(await sshBanner(port)).toStartWith("SSH-2.0-");
+      return container.startedAt;
+    };
+    const startedAt = await inspectRunning();
+
+    await close(first);
+    expect(await inspectRunning()).toBe(startedAt);
+
+    await close(second);
+    expect((await runtime.getVM(vmID)).state).toBe("stopped");
+    const suspended = await cli(["workspace", "view", workspaceID], { repo: repoSlug, json: true });
+    expect(jsonParse(suspended)).toMatchObject({ id: workspaceID, status: "suspended" });
+
+    // Opening a session cold-starts the same container and publishes SSH again.
+    await open(80, 24);
+    expect(await inspectRunning()).not.toBe(startedAt);
   }, lifecycleTimeoutMs);
 
   test("jjhub workspace delete removes the workspace from the owner's list and view", async () => {
