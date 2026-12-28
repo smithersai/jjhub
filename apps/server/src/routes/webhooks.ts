@@ -15,9 +15,9 @@ import { getServices } from "../services";
 
 interface CreateWebhookRequest {
   url: string;
-  secret: string;
-  events: string[];
-  is_active: boolean;
+  secret?: string;
+  events?: string[];
+  is_active?: boolean;
 }
 
 interface PatchWebhookRequest {
@@ -62,10 +62,10 @@ function mapWebhookResponse(row: any): any {
   if (!row) return row;
   if (Array.isArray(row)) return row.map(mapWebhookResponse);
   return {
-    id: row.id,
+    id: Number.isSafeInteger(Number(row.id)) ? Number(row.id) : row.id,
     repository_id: row.repositoryId ?? row.repository_id,
     url: row.url,
-    secret: row.secret,
+    secret: row.secret ? "********" : "",
     events: row.events,
     is_active: row.isActive ?? row.is_active,
     last_delivery_at: row.lastDeliveryAt ?? row.last_delivery_at ?? null,
@@ -79,6 +79,15 @@ function mapWebhookResponse(row: any): any {
 // ---------------------------------------------------------------------------
 
 const app = new Hono();
+
+function validWebhookFields(body: PatchWebhookRequest): boolean {
+  return body !== null && typeof body === "object" && !Array.isArray(body) &&
+    (body.url === undefined || typeof body.url === "string") &&
+    (body.secret === undefined || typeof body.secret === "string") &&
+    (body.events === undefined || (Array.isArray(body.events) &&
+      body.events.every(event => typeof event === "string"))) &&
+    (body.is_active === undefined || typeof body.is_active === "boolean");
+}
 
 // GET /api/repos/:owner/:repo/hooks
 app.get("/api/repos/:owner/:repo/hooks", async (c) => {
@@ -108,12 +117,15 @@ app.post("/api/repos/:owner/:repo/hooks", async (c) => {
     return writeError(c, badRequest("invalid request body"));
   }
 
+  if (!validWebhookFields(body) || typeof body.url !== "string") {
+    return writeError(c, badRequest("invalid webhook configuration"));
+  }
   try {
     const created = await service().createWebhook(actor, owner, repo, {
       url: body.url,
-      secret: body.secret,
-      events: body.events,
-      is_active: body.is_active,
+      secret: body.secret ?? "",
+      events: body.events ?? [],
+      is_active: body.is_active ?? true,
     });
     return writeJSON(c, 201, mapWebhookResponse(created));
   } catch (err) {
@@ -159,6 +171,9 @@ app.patch("/api/repos/:owner/:repo/hooks/:id", async (c) => {
     return writeError(c, badRequest("invalid request body"));
   }
 
+  if (!validWebhookFields(body)) {
+    return writeError(c, badRequest("invalid webhook configuration"));
+  }
   try {
     const updated = await service().updateWebhook(
       actor,

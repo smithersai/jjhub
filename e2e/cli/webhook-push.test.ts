@@ -116,7 +116,7 @@ describe("CLI: Webhook Push Event Dispatch", () => {
 
   test("cleanup: delete webhook", async () => {
     const result = await cli(
-      ["webhook", "delete", String(hookID), "--yes"],
+      ["webhook", "delete", String(hookID)],
       { repo: repoSlug, json: true },
     );
     expect(result.exitCode).toBe(0);

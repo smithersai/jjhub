@@ -19,19 +19,18 @@ export const webhook = Cli.create("webhook", {
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
+      if (c.options["content-type"] !== "json") {
+        throw new Error("JJHub supports only JSON webhook payloads");
+      }
       const secret = c.options["secret-stdin"]
         ? await readStdinText("webhook secret", { allowEmpty: true })
         : undefined;
       const { owner, repo } = resolveRepoRef(c.options.repo);
       return api("POST", `/api/repos/${owner}/${repo}/hooks`, {
-        type: "jjhub",
-        config: {
-          url: c.options.url,
-          content_type: c.options["content-type"],
-          ...(secret !== undefined ? { secret } : {}),
-        },
+        url: c.options.url,
+        secret: secret ?? "",
         events: c.options.events,
-        active: c.options.active,
+        is_active: c.options.active,
       });
     },
   })
@@ -80,13 +79,10 @@ export const webhook = Cli.create("webhook", {
         : undefined;
       const { owner, repo } = resolveRepoRef(c.options.repo);
       const body: Record<string, unknown> = {};
-      if (c.options.url) {
-        body.config = { url: c.options.url, ...(secret !== undefined ? { secret } : {}) };
-      } else if (secret !== undefined) {
-        body.config = { secret };
-      }
+      if (c.options.url !== undefined) body.url = c.options.url;
+      if (secret !== undefined) body.secret = secret;
       if (c.options.events) body.events = c.options.events;
-      if (c.options.active !== undefined) body.active = c.options.active;
+      if (c.options.active !== undefined) body.is_active = c.options.active;
       return api("PATCH", `/api/repos/${owner}/${repo}/hooks/${c.args.id}`, body);
     },
   })

@@ -20,11 +20,11 @@ describe("CLI: Webhooks", () => {
       [
         "webhook", "create",
         "--url", "https://example.com/cli-hook",
-        "--secret", "cli-test-secret",
+        "--secret-stdin",
         "--events", "push",
         "--active",
       ],
-      { repo: repoSlug, json: true },
+      { repo: repoSlug, json: true, stdin: "cli-test-secret" },
     );
 
     const body = jsonParse<{
@@ -53,9 +53,28 @@ describe("CLI: Webhooks", () => {
     expect(body.some((h) => h.id === hookID)).toBe(true);
   });
 
+  test("jjhub webhook update changes URL and events without clearing other fields", async () => {
+    const options = { repo: repoSlug, json: true };
+    const url = "https://example.com/updated-hook";
+    const updated = await cli(
+      ["webhook", "update", String(hookID), "--url", url, "--events", "issues"],
+      options,
+    );
+    const hook = jsonParse<{ url: string; events: string[]; secret: string; is_active: boolean }>(updated);
+    expect(hook.url).toBe(url);
+    expect(hook.events).toEqual(["issues"]);
+    expect(hook.is_active).toBe(true);
+    expect(hook.secret).toBe("********");
+    const view = await cli(["webhook", "view", String(hookID)], options);
+    const saved = jsonParse<{ hook: typeof hook }>(view).hook;
+    expect(saved.url).toBe(url);
+    expect(saved.events).toEqual(["issues"]);
+    expect(saved.secret).toBe("********");
+  });
+
   test("jjhub webhook delete removes a webhook", async () => {
     const result = await cli(
-      ["webhook", "delete", String(hookID), "--yes"],
+      ["webhook", "delete", String(hookID)],
       { repo: repoSlug, json: true },
     );
 
@@ -66,9 +85,7 @@ describe("CLI: Webhooks", () => {
       ["webhook", "list"],
       { repo: repoSlug, json: true },
     );
-    if (listResult.exitCode === 0) {
-      const hooks = JSON.parse(listResult.stdout) as Array<{ id: number }>;
-      expect(hooks.some((h) => h.id === hookID)).toBe(false);
-    }
+    const hooks = jsonParse<Array<{ id: number }>>(listResult);
+    expect(hooks.some((h) => h.id === hookID)).toBe(false);
   });
 });

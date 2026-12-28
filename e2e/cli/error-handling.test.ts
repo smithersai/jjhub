@@ -46,7 +46,7 @@ describe("CLI: Error Handling", () => {
 
   test("404: deleting a nonexistent webhook", async () => {
     const result = await cli(
-      ["webhook", "delete", "99999", "--yes"],
+      ["webhook", "delete", "99999"],
       { repo: repoSlug, json: true },
     );
 

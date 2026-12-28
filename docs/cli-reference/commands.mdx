@@ -1247,7 +1247,7 @@ Manage repository webhooks
 
 ### jjhub webhook create
 
-Create a new webhook
+Create a new webhook with an HTTPS URL. Payloads use JSON. A configured secret appears as `********` in responses.
 
 #### Options
 
@@ -1255,8 +1255,12 @@ Create a new webhook
 |------|------|---------|-------------|
 | `--url` | `string` | yes | Payload URL |
 | `--secret-stdin` | `boolean` | `false` | Read the HMAC secret from stdin |
-| `--events` | `string` | `*` | Comma-separated event types |
+| `--events` | `string[]` | `push` | Repeat the flag for each event type |
 | `--repo` | `string` |  | Repository (OWNER/REPO) |
+
+### jjhub webhook update
+
+Use `jjhub webhook update ID --url URL --events issues --repo OWNER/REPO` to change the URL and event list. Omitted fields keep their existing values. Use `--secret-stdin` to replace a secret.
 
 ### jjhub webhook delete
 

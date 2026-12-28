@@ -26,6 +26,7 @@ interface CliOptions {
   token?: string;
   repo?: string;
   json?: boolean;
+  stdin?: string;
 }
 
 export function createCli(command: string[], apiUrl: string, defaultToken: string) {
@@ -47,6 +48,7 @@ export function createCli(command: string[], apiUrl: string, defaultToken: strin
       writeFileSync(join(configHome, "jjhub", "config.toon"), JSON.stringify({ api_url: apiUrl }));
 
       const proc = Bun.spawn(cmd, {
+        stdin: opts.stdin === undefined ? "ignore" : new Blob([opts.stdin]),
         stdout: "pipe",
         stderr: "pipe",
         env: {
