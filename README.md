@@ -88,7 +88,12 @@ AGPL-3.0 — see [LICENSE](LICENSE).
 
 ## Tested behavior
 
-The [tray tests](apps/desktop/test/sync-status.test.ts) start a local daemon and check that the tray reads its queue depth. Invalid counts leave the previous counts intact. Forcing a sync reports a refused request and refreshes the status after a successful one.
+The [tray tests](apps/desktop/test/sync-status.test.ts) check the sync status that the desktop tray shows:
+
+- The tray reads the daemon's status, queue depth, unread count and recent repositories. It updates only when one of them changes.
+- An invalid status or count shows an error and keeps the previous counts.
+- Forcing a sync reports a refused request, and refreshes the status after a successful one.
+- A poll can't replace a forced sync in progress. A late poll response can't replace the refreshed queue count.
 
 Run the linked tests from the repository root.
 
