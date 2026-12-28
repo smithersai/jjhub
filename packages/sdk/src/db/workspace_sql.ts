@@ -68,7 +68,8 @@ export async function createWorkspace(sql: Sql, args: CreateWorkspaceArgs): Prom
 export const getWorkspaceQuery = `-- name: GetWorkspace :one
 SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_snapshot_id, vm_id, status, last_activity_at, idle_timeout_secs, suspended_at, created_at, updated_at
 FROM workspaces
-WHERE id = $1`;
+WHERE id = $1
+  AND deleted_at IS NULL`;
 
 export interface GetWorkspaceArgs {
     id: string;
@@ -120,7 +121,8 @@ SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_sn
 FROM workspaces
 WHERE id = $1
   AND repository_id = $2
-  AND user_id = $3`;
+  AND user_id = $3
+  AND deleted_at IS NULL`;
 
 export interface GetWorkspaceForUserRepoArgs {
     id: string;
@@ -174,6 +176,7 @@ SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_sn
 FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
+  AND deleted_at IS NULL
 ORDER BY created_at DESC
 LIMIT $4 OFFSET $3`;
 
@@ -224,7 +227,8 @@ export const countWorkspacesByRepoQuery = `-- name: CountWorkspacesByRepo :one
 SELECT COUNT(*)
 FROM workspaces
 WHERE repository_id = $1
-  AND user_id = $2`;
+  AND user_id = $2
+  AND deleted_at IS NULL`;
 
 export interface CountWorkspacesByRepoArgs {
     repositoryId: string;
@@ -252,6 +256,7 @@ FROM workspaces
 WHERE repository_id = $1
   AND user_id = $2
   AND is_fork = FALSE
+  AND deleted_at IS NULL
   AND (
     status IN ('running', 'suspended')
     OR (status = 'starting' AND vm_id <> '')
@@ -1129,6 +1134,7 @@ export const listIdleWorkspacesQuery = `-- name: ListIdleWorkspaces :many
 SELECT w.id, w.repository_id, w.user_id, w.name, w.is_fork, w.parent_workspace_id, w.source_snapshot_id, w.vm_id, w.status, w.last_activity_at, w.idle_timeout_secs, w.suspended_at, w.created_at, w.updated_at
 FROM workspaces w
 WHERE w.status = 'running'
+  AND w.deleted_at IS NULL
   AND NOW() > w.last_activity_at + make_interval(secs => w.idle_timeout_secs)`;
 
 export interface ListIdleWorkspacesRow {
@@ -1172,6 +1178,7 @@ SELECT id, repository_id, user_id, name, is_fork, parent_workspace_id, source_sn
 FROM workspaces
 WHERE status IN ('pending', 'starting')
   AND vm_id = ''
+  AND deleted_at IS NULL
   AND updated_at < NOW() - make_interval(secs => $1::int)
 ORDER BY updated_at ASC`;
 

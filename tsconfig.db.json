@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true },
+  "include": ["apps/server/src/db/*_sql.ts", "packages/sdk/src/db/*_sql.ts", "scripts/check-workspace.ts"]
+}

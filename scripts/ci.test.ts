@@ -16,6 +16,9 @@ test("CLI CI uses the local suite and fails on the first SQL error", () => {
   expect(pkg.scripts["test:e2e"]).toBe("bun test --preload ./e2e/cli/pace.ts e2e/cli/");
   expect(entry?.env?.API_URL).toBe("http://127.0.0.1:3000");
   const schema = jobs.e2e.steps.find(step => step.run?.includes("db/schema.sql"));
+  const clients = jobs.e2e.steps.findIndex(step => step.run === "bun run check:db");
+  expect(clients).toBeGreaterThanOrEqual(0);
+  expect(clients).toBeLessThan(jobs.e2e.steps.indexOf(schema!));
   expect(schema?.run).toContain("ON_ERROR_STOP=1");
   expect(schema?.run).toContain("-f db/schema.sql -f e2e/cli/fixtures.sql");
   const identities = jobs.e2e.steps.find(step => step.run?.includes("GITHUB_ENV"));
@@ -25,7 +28,9 @@ test("CLI CI uses the local suite and fails on the first SQL error", () => {
   expect(queries?.run).toContain("set -euo pipefail");
   expect(queries?.run).toContain("ON_ERROR_STOP=1");
   expect(jobs.e2e.steps.indexOf(schema!)).toBeLessThan(jobs.e2e.steps.indexOf(queries!));
-  expect(jobs.e2e.steps.indexOf(queries!)).toBeLessThan(jobs.e2e.steps.indexOf(entry!));
+  const probe = jobs.e2e.steps.findIndex(step => step.run === "bun scripts/check-workspace.ts");
+  expect(jobs.e2e.steps.indexOf(queries!)).toBeLessThan(probe);
+  expect(probe).toBeLessThan(jobs.e2e.steps.indexOf(entry!));
 });
 
 // Run the actual orchestration against doubles. A successful probe must

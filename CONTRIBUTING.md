@@ -196,11 +196,18 @@ done
 psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql
 ```
 
-Check the SDK’s workspace and workflow SQL against this schema before running the CLI. PostgreSQL prepares each statement without executing the underlying reads or writes. Keep the SDK’s public result fields compatible when the underlying column names change.
+Before starting the CLI server, check both database clients with strict indexed access.
+PostgreSQL prepares the SDK statements, then the workspace probe creates a row with
+the server client, reads and updates it with the SDK, and checks that both clients
+hide it after deletion. The probe rolls back its transaction, including on failure.
+Use the same disposable local PostgreSQL service as above. Leave
+`JJHUB_DATABASE_URL` unset and set `JJHUB_DB_PASSWORD` for that service if needed.
 
 ```bash
 set -o pipefail
+bun run check:db
 bun scripts/prepare-sdk-queries.ts | psql -X -q -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub
+bun scripts/check-workspace.ts
 ```
 
 The fixture adds Alice (administrator and owner of `acme`), Bob (member with read scopes), and Charlie (nonmember with write scopes). It refuses a populated user or organization table. Wait for HTTP 200 from `/readyz` before starting the suite.

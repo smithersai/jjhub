@@ -60,6 +60,9 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      - name: Type check server and SDK database clients
+        run: bun run check:db
+
       - name: Generate disposable CLI test identities
         run: |
           set -euo pipefail
@@ -79,6 +82,9 @@ jobs:
           bun scripts/prepare-sdk-queries.ts | psql -X -q -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub
         env:
           PGPASSWORD: jjhub
+
+      - name: Check workspace lifecycle across the server and SDK
+        run: bun scripts/check-workspace.ts
 
       - name: Run CLI E2E tests against the local server
         env:
