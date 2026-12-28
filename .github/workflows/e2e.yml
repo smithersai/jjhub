@@ -106,6 +106,7 @@ jobs:
         run: bun test tests/cli/cli-workspace-lifecycle.test.ts
 
       - name: Build the workspace SSH image locally
+        id: workspace_image
         run: |
           set -euo pipefail
           tag="jjhub-workspace:${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
@@ -123,9 +124,9 @@ jobs:
           JJHUB_SECRET_KEY="$(openssl rand -hex 32)" bun apps/server/src/index.ts &
           server_pid=$!
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
-          for i in {1..30}; do
+          for attempt in {1..30}; do
             if ! kill -0 "$server_pid" 2>/dev/null; then
-              echo "::error::JJHub exited before the CLI suite could start"
+              echo "::error::JJHub exited before the CLI suite could start (probe $attempt)"
               exit 1
             fi
             if status=$(curl --silent --max-time 2 --output /dev/null --write-out '%{http_code}' "$API_URL/readyz") && [[ "$status" == 200 ]]; then
@@ -134,11 +135,16 @@ jobs:
             fi
             sleep 1
           done
-          echo "::error::JJHub did not become ready at $API_URL/readyz"
+          echo "::error::JJHub did not become ready at $API_URL/readyz after $attempt probes"
           exit 1
 
       - name: Verify workspace container cleanup
+        if: ${{ always() && steps.workspace_image.outcome == 'success' }}
         run: |
           set -euo pipefail
           remaining=$(docker ps -aq --filter label=tech.jjhub.workspace=true --filter "ancestor=$JJHUB_WORKSPACE_IMAGE_ID")
-          test -z "$remaining"
+          if [[ -n "$remaining" ]]; then
+            echo "::error::Workspace containers remain after the CLI suite"
+            printf '%s\n' "$remaining"
+            exit 1
+          fi

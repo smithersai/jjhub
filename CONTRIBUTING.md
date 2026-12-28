@@ -219,6 +219,27 @@ bun scripts/check-workspace.ts
 
 The fixture adds Alice (administrator and owner of `acme`), Bob (member with read scopes), and Charlie (nonmember with write scopes). It refuses a populated user or organization table. Wait for HTTP 200 from `/readyz` before starting the suite.
 
+The landing fixtures need `jj` on your path. CI uses jj 0.39.0. For the workspace
+tests, start Docker and build the [local SSH image](docs/guides/workspaces.mdx)
+**before starting the server**. In the same shell as the database setup, run
+
+```bash
+jj --version
+docker build --target workspace-ssh --tag jjhub-workspace:local - < packages/sdk/src/services/workspace.Dockerfile
+JJHUB_WORKSPACE_IMAGE_ID=$(docker image inspect --format '{{.Id}}' jjhub-workspace:local) || exit 1
+export JJHUB_WORKSPACE_IMAGE_ID
+docker run --rm --pull=never --network=none "$JJHUB_WORKSPACE_IMAGE_ID" /usr/sbin/sshd -t
+```
+
+Once CI builds the image, it checks for leftover containers even if a test
+fails. Run the same read-only check after testing. An empty result means
+there are no matching containers. On a shared daemon, confirm which run
+owns any listed IDs before removing anything.
+
+```bash
+docker ps -aq --filter label=tech.jjhub.workspace=true --filter "ancestor=$JJHUB_WORKSPACE_IMAGE_ID"
+```
+
 The helper reads `API_URL` (default `http://localhost:3000`) and writes that target into a temporary CLI configuration for each command. It removes this configuration after the command returns. The offline tooling suite checks isolation without contacting a service.
 
 ```bash
