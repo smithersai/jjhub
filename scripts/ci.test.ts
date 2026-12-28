@@ -13,7 +13,7 @@ const { jobs } = Bun.YAML.parse(workflow) as { jobs: { e2e: { steps: Step[] } } 
 const entry = jobs.e2e.steps.find(step => step.run?.includes("bun run test:e2e"));
 
 test("CLI CI uses the local suite and fails on the first SQL error", () => {
-  expect(pkg.scripts["test:e2e"]).toBe("bun test e2e/cli/");
+  expect(pkg.scripts["test:e2e"]).toBe("bun test --preload ./e2e/cli/pace.ts e2e/cli/");
   expect(entry?.env?.API_URL).toBe("http://127.0.0.1:3000");
   const schema = jobs.e2e.steps.find(step => step.run?.includes("db/schema.sql"));
   expect(schema?.run).toContain("ON_ERROR_STOP=1");

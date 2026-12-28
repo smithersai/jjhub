@@ -233,6 +233,8 @@ describe("my-feature", () => {
 });
 ```
 
+The full `bun run test:e2e` command spaces out CLI invocations between tests to respect the server's 120 requests per minute. A focused `bun test e2e/cli/issues.test.ts` run does not load that hook. Give the server a minute to reset between repeated focused runs if it returns HTTP 429.
+
 The `cli()` helper spawns the CLI binary with the correct environment (API URL, auth token). Use `{ json: true }` for `--format json` output and `jsonParse()` to extract the response.
 
 ### Type checking

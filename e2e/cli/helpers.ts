@@ -1,3 +1,4 @@
+import { commandBudget } from "./budget";
 import { expect } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -29,6 +30,7 @@ interface CliOptions {
 
 export function createCli(command: string[], apiUrl: string, defaultToken: string) {
   return async (args: string[], opts: CliOptions = {}): Promise<CommandResult> => {
+    commandBudget.start(performance.now());
     const cmd = [...command];
     // Bare --json can consume the command name as a field selector.
     if (opts.json) cmd.push("--format", "json");
