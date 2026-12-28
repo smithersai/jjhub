@@ -79,3 +79,15 @@ e2e/
 ## License
 
 AGPL-3.0 — see [LICENSE](LICENSE).
+
+## Tested behavior
+
+The [tray tests](apps/desktop/test/sync-status.test.ts) start a local daemon and check that the tray reads its queue depth. Invalid counts leave the previous counts intact. Forcing a sync reports a refused request and refreshes the status after a successful one.
+
+Run the linked tests from the repository root.
+
+```sh
+bun test apps/desktop/test/sync-status.test.ts
+```
+
+If you change a linked test, update this page in the same change. [How Smithers checks the links](https://github.com/smithersai/action/blob/2c1ef951d3fdb397325333f7c3a26429e5a315af/docs/impact.md)
