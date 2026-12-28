@@ -93,10 +93,8 @@ describe("CLI: Variables", () => {
       ["variable", "list"],
       { repo: repoSlug, json: true },
     );
-    if (listResult.exitCode === 0) {
-      const vars = JSON.parse(listResult.stdout) as Array<{ name: string }>;
-      expect(vars.some((v) => v.name === varName)).toBe(false);
-    }
+    const vars = jsonParse<Array<{ name: string }>>(listResult);
+    expect(vars.some((v) => v.name === varName)).toBe(false);
   });
 
   test("jjhub variable get returns error for non-existent variable", async () => {
@@ -106,6 +104,8 @@ describe("CLI: Variables", () => {
     );
 
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("404");
+    expect(result.stderr).toContain("variable not found");
   });
 
   test("jjhub variable delete on non-existent variable fails gracefully", async () => {
@@ -115,18 +115,19 @@ describe("CLI: Variables", () => {
     );
 
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("404");
+    expect(result.stderr).toContain("variable not found");
   });
 
   test("multiple variables can coexist", async () => {
     // Set two variables
-    await cli(
-      ["variable", "set", "VAR_A", "--body", "value-a"],
-      { repo: repoSlug, json: true },
-    );
-    await cli(
-      ["variable", "set", "VAR_B", "--body", "value-b"],
-      { repo: repoSlug, json: true },
-    );
+    for (const [name, value] of [["VAR_A", "value-a"], ["VAR_B", "value-b"]] as const) {
+      const saved = await cli(
+        ["variable", "set", name, "--body", value],
+        { repo: repoSlug, json: true },
+      );
+      expect(saved.exitCode).toBe(0);
+    }
 
     // List should show both
     const result = await cli(
@@ -139,7 +140,9 @@ describe("CLI: Variables", () => {
     expect(body.some((v) => v.name === "VAR_B")).toBe(true);
 
     // Cleanup
-    await cli(["variable", "delete", "VAR_A"], { repo: repoSlug, json: true });
-    await cli(["variable", "delete", "VAR_B"], { repo: repoSlug, json: true });
+    for (const name of ["VAR_A", "VAR_B"]) {
+      const deleted = await cli(["variable", "delete", name], { repo: repoSlug, json: true });
+      expect(deleted.exitCode).toBe(0);
+    }
   });
 });

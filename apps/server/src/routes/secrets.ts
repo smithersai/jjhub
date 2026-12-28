@@ -188,6 +188,28 @@ app.get("/api/repos/:owner/:repo/variables", async (c) => {
   }
 });
 
+// GET /api/repos/:owner/:repo/variables/:name
+app.get("/api/repos/:owner/:repo/variables/:name", async (c) => {
+  const actor = getUser(c);
+  const { owner, repo, name } = c.req.param();
+
+  const nameErr = validateSecretVariableName(name, "Variable");
+  if (nameErr) {
+    return writeError(c, validationFailed(nameErr));
+  }
+
+  try {
+    const repoId = await resolveRepoId(actor, owner, repo);
+    const result = await secretService().getVariable(repoId, name);
+    if (Result.isError(result)) {
+      return writeRouteError(c, result.error);
+    }
+    return writeJSON(c, 200, result.value);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
+
 // POST /api/repos/:owner/:repo/variables
 app.post("/api/repos/:owner/:repo/variables", async (c) => {
   const actor = getUser(c);

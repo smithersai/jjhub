@@ -1,6 +1,8 @@
 import { Cli, z } from "incur";
 import { api, resolveRepoRef } from "../client.js";
 
+const variableName = z.string().max(255).regex(/^[a-zA-Z_][a-zA-Z0-9_]*$/).describe("Variable name");
+
 export const variable = Cli.create("variable", {
   description: "Manage variables",
 })
@@ -17,7 +19,7 @@ export const variable = Cli.create("variable", {
   .command("get", {
     description: "Get a variable value",
     args: z.object({
-      name: z.string().describe("Variable name"),
+      name: variableName,
     }),
     options: z.object({
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
@@ -30,7 +32,7 @@ export const variable = Cli.create("variable", {
   .command("set", {
     description: "Set a variable",
     args: z.object({
-      name: z.string().describe("Variable name"),
+      name: variableName,
     }),
     options: z.object({
       body: z.string().describe("Variable value"),
@@ -38,7 +40,7 @@ export const variable = Cli.create("variable", {
     }),
     async run(c) {
       const { owner, repo } = resolveRepoRef(c.options.repo);
-      return api("PUT", `/api/repos/${owner}/${repo}/variables`, {
+      return api("POST", `/api/repos/${owner}/${repo}/variables`, {
         name: c.args.name,
         value: c.options.body,
       });
@@ -47,7 +49,7 @@ export const variable = Cli.create("variable", {
   .command("delete", {
     description: "Delete a variable",
     args: z.object({
-      name: z.string().describe("Variable name"),
+      name: variableName,
     }),
     options: z.object({
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),

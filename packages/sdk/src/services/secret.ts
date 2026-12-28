@@ -21,7 +21,7 @@ import {
   createOrUpdateVariable,
   getVariableByName,
   listVariables,
-  deleteVariable,
+  deleteVariableQuery,
 } from "../db/variables_sql";
 
 // ---------------------------------------------------------------------------
@@ -434,7 +434,10 @@ export class SecretService {
       return Result.err(badRequest("variable name is required"));
     }
 
-    await deleteVariable(this.sql, { repositoryId, name: name.trim() });
+    // The generated :exec wrapper discards the row count. Check the DELETE
+    // itself so two simultaneous requests cannot both report success.
+    const result = await this.sql.unsafe(deleteVariableQuery, [repositoryId, name.trim()]);
+    if (result.count === 0) return Result.err(notFound("variable not found"));
     return Result.ok(undefined);
   }
 }
