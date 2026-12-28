@@ -6,6 +6,10 @@ describe("CLI: Workspaces", () => {
   const repoSlug = `${OWNER}/${repoName}`;
   let workspaceID = "";
 
+  // Docker can spend longer than Bun's five-second default waiting for SSH
+  // health or stopping a container. Keep the ordinary timeout for reads.
+  const lifecycleTimeoutMs = 30_000;
+
   test("setup: create repo for workspace tests", async () => {
     const result = await cli(
       ["repo", "create", repoName, "--description", "CLI workspaces e2e"],
@@ -30,7 +34,7 @@ describe("CLI: Workspaces", () => {
     expect(body.name).toBe("cli-ws");
     expect(body.status).toBe("running");
     workspaceID = body.id;
-  });
+  }, lifecycleTimeoutMs);
 
   test("jjhub workspace list lists workspaces", async () => {
     const result = await cli(
@@ -64,7 +68,7 @@ describe("CLI: Workspaces", () => {
 
     const visible = await cli(["workspace", "view", workspaceID], { repo: repoSlug, json: true });
     expect(jsonParse(visible)).toMatchObject({ id: workspaceID, status: "suspended" });
-  });
+  }, lifecycleTimeoutMs);
 
   test("jjhub workspace resume resumes a workspace", async () => {
     const result = await cli(
@@ -75,7 +79,7 @@ describe("CLI: Workspaces", () => {
     const body = jsonParse<{ id: string; status: string }>(result);
     expect(body.id).toBe(workspaceID);
     expect(body.status).toBe("running");
-  });
+  }, lifecycleTimeoutMs);
 
   test("jjhub workspace delete removes the workspace from the owner's list and view", async () => {
     const result = await cli(
@@ -91,5 +95,5 @@ describe("CLI: Workspaces", () => {
     expect(hidden.exitCode).not.toBe(0);
     expect(hidden.stderr).toContain("404");
     expect(hidden.stderr).toContain("workspace not found");
-  });
+  }, lifecycleTimeoutMs);
 });
