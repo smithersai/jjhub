@@ -163,6 +163,21 @@ export function getToken(): string | null {
 
 // ---- Repo context detection ----
 
+// Read the remote subsection and URL subset of Git config. A URL in a
+// comment, a pushurl, or another section (e.g. submodule) is not a fetch URL.
+function* remoteUrls(config: string): Generator<string> {
+  let inRemote = false;
+  for (const raw of config.split("\n")) {
+    const line = raw.trim();
+    if (line.startsWith("[")) {
+      inRemote = /^\[remote(?:\s+"(?:[^"\\]|\\.)+"|\.[\w.-]+)\s*\]\s*(?:[#;].*)?$/i.test(line);
+    } else if (inRemote) {
+      const entry = /^url\s*=\s*(?:"([^"]+)"|([^\s";#]+))\s*(?:[#;].*)?$/i.exec(line);
+      if (entry) yield entry[1] ?? entry[2]!;
+    }
+  }
+}
+
 /**
  * Detect the current repository context from the working directory.
  *
@@ -188,11 +203,13 @@ export function detectRepoContext(cwd?: string): RepoContext | null {
   ]) {
     if (!existsSync(path)) continue;
     try {
-      const remote = readFileSync(path, "utf-8").match(
-        /(?:^|[\s@"\/])jjhub\.tech(?::\d+)?[:/]([^/\s"]+)\/([^/\s"?#]+)/im,
-      );
-      if (remote) {
-        return { owner: remote[1]!, repo: remote[2]!.replace(/\.git$/, "") };
+      for (const url of remoteUrls(readFileSync(path, "utf-8"))) {
+        const remote = url.match(
+          /^(?:[\w+.-]+:\/\/)?(?:[^@/\s]+@)?jjhub\.tech(?::\d+)?[:/]([^/\s]+)\/([^/\s?#]+)\/?(?:[?#].*)?$/i,
+        );
+        if (remote) {
+          return { owner: remote[1]!, repo: remote[2]!.replace(/\.git$/, "") };
+        }
       }
     } catch {
       // Continue to the next available store layout.

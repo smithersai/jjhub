@@ -44,3 +44,27 @@ for (const [layout, url] of [
     }
   });
 }
+
+test("only active remote URL entries identify the repository", (t) => {
+  const dir = mkdtempSync(join(tmpdir(), "jjhub-fixture-"));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, ".jj", "repo"), { recursive: true });
+  mkdirSync(join(dir, ".git"));
+  const config = join(dir, ".git", "config");
+  const comments = `
+    # url = https://jjhub.tech/old/comment.git
+    ; url = git@jjhub.tech:old/other.git
+  `;
+  writeFileSync(config, comments);
+  assert.equal(detectRepoContext(dir), null);
+  writeFileSync(config, `${comments}
+    [submodule "lib"]
+      url = https://jjhub.tech/old/submodule.git
+    [remote "other"]
+      url = https://example.com/jjhub.tech/old/path.git
+      pushurl = git@jjhub.tech:old/push.git
+    [Remote "origin"] ; preferred
+      URL = "https://jjhub.tech/live/project.git" # active
+  `);
+  assert.deepEqual(detectRepoContext(dir), { owner: "live", repo: "project" });
+});
