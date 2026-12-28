@@ -1,5 +1,15 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
+import {
+  forbidden,
+  getAuthInfo,
+  getUser,
+  parsePagination as parseStatusPagination,
+  repoOwnerAndName,
+  requireStringParam,
+  writeRouteError,
+} from "@jjhub/sdk";
+import { getServices } from "../services";
 
 // ---------------------------------------------------------------------------
 // Types — mirrors Go structs in internal/routes/jj_vcs.go & internal/repohost/client.go
@@ -310,32 +320,56 @@ app.get("/api/repos/:owner/:repo/operations", async (c) => {
 
 // ================================ Commit Statuses ================================
 
+function requireStatusScope(c: Context, write: boolean) {
+  const auth = getAuthInfo(c);
+  if (!auth?.isTokenAuth) return;
+  const scopes = auth.rawScopes.toLowerCase().split(/[,\s]+/);
+  if (scopes.some(scope => ["all", "repo", "repository", "write:repository"].includes(scope))) return;
+  if (!write && scopes.includes("read:repository")) return;
+  throw forbidden("insufficient repository scope");
+}
+
 // ---- POST /api/repos/:owner/:repo/statuses/:sha ----
 app.post("/api/repos/:owner/:repo/statuses/:sha", async (c) => {
-  const owner = c.req.param("owner")?.trim();
-  const repoName = c.req.param("repo")?.trim();
-  if (!owner) return writeError(c, badRequest("owner is required"));
-  if (!repoName) return writeError(c, badRequest("repository name is required"));
+  try {
+    requireStatusScope(c, true);
+    const { owner, repo } = repoOwnerAndName(c);
+    const sha = requireStringParam(c, "sha", "sha is required");
+    const services = getServices();
+    const repository = await services.repo.getWritableRepo(getUser(c) ?? null, owner, repo);
+    if (repository.isErr()) return writeRouteError(c, repository.error);
 
-  const sha = c.req.param("sha")?.trim();
-  if (!sha) return writeError(c, badRequest("sha is required"));
-
-  // Service call: CreateCommitStatus — stubbed
-  return writeError(c, notImplementedErr("create commit status not implemented"));
+    const body = await c.req.json<unknown>().catch(() => null);
+    const result = await services.workflow.createCommitStatus(repository.value.id, sha, body);
+    if (result.isErr()) return writeRouteError(c, result.error);
+    return c.json(result.value, 201);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
 });
 
-// ---- GET /api/repos/:owner/:repo/commits/:ref/statuses ----
-app.get("/api/repos/:owner/:repo/commits/:ref/statuses", async (c) => {
-  const owner = c.req.param("owner")?.trim();
-  const repoName = c.req.param("repo")?.trim();
-  if (!owner) return writeError(c, badRequest("owner is required"));
-  if (!repoName) return writeError(c, badRequest("repository name is required"));
+async function listCommitStatuses(c: Context) {
+  try {
+    requireStatusScope(c, false);
+    const { owner, repo } = repoOwnerAndName(c);
+    const matchChange = c.req.param("ref") !== undefined;
+    const ref = requireStringParam(c, matchChange ? "ref" : "sha", "ref is required");
+    const { cursor, limit } = parseStatusPagination(c);
+    const offset = Number(cursor);
+    if (!/^\d*$/.test(cursor) || !Number.isSafeInteger(offset)) {
+      return writeError(c, badRequest("invalid cursor value"));
+    }
 
-  const ref = c.req.param("ref")?.trim();
-  if (!ref) return writeError(c, badRequest("ref is required"));
+    const services = getServices();
+    const repository = await services.repo.getRepo(getUser(c) ?? null, owner, repo);
+    if (repository.isErr()) return writeRouteError(c, repository.error);
+    return c.json(await services.workflow.listCommitStatuses(repository.value.id, ref, matchChange, offset, limit));
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+}
 
-  // Service call: ListCommitStatuses — stubbed
-  return writeError(c, notImplementedErr("list commit statuses not implemented"));
-});
+app.get("/api/repos/:owner/:repo/statuses/:sha", listCommitStatuses);
+app.get("/api/repos/:owner/:repo/commits/:ref/statuses", listCommitStatuses);
 
 export default app;

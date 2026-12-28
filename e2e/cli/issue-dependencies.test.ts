@@ -95,4 +95,29 @@ describe("CLI: Issue Dependencies", () => {
 
     expect(result.exitCode).not.toBe(0);
   });
+
+  test("issue link and dependency list report both directions with local issue numbers", async () => {
+    const options = { repo: repoSlug, json: true };
+    const link = await cli(["issue", "link", String(childIssue2), "--blocks", String(childIssue1)], options);
+    expect(link.exitCode).toBe(0);
+    const related = jsonParse(await cli(["issue", "dependency", "list", String(childIssue1)], options));
+    expect(related).toEqual({
+      blocked_by: [{ number: childIssue2, title: "Child task 2", state: "open" }],
+      blocks: [{ number: parentIssue, title: "Parent task", state: "open" }],
+    });
+  });
+
+  test("a rejected transitive cycle leaves both sides of the graph intact", async () => {
+    const options = { repo: repoSlug, json: true };
+    const cycle = await cli(
+      ["issue", "dependency", "add", String(childIssue2), "--blocked-by", String(parentIssue)], options,
+    );
+    expect(cycle.exitCode).not.toBe(0);
+    expect(cycle.stdout + cycle.stderr).toContain("circular issue dependency");
+    const related = jsonParse(await cli(["issue", "dependency", "list", String(childIssue2)], options));
+    expect(related).toEqual({
+      blocked_by: [],
+      blocks: [{ number: childIssue1, title: "Child task 1", state: "open" }],
+    });
+  });
 });

@@ -11,8 +11,8 @@ import {
 type IssueRecord = Record<string, unknown>;
 
 function parseIssueNumber(value: string, label = "issue number"): number {
-  const parsed = Number.parseInt(value, 10);
-  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+  const parsed = Number(value);
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(parsed) || parsed <= 0) {
     throw new Error(`invalid ${label}`);
   }
   return parsed;
@@ -25,9 +25,54 @@ function handleIssueApiError(error: unknown): never {
   throw error instanceof Error ? error : new Error(String(error));
 }
 
+const dependencyArgs = z.object({ number: z.string().describe("Issue number") });
+const dependencyOptions = z.object({
+  "blocked-by": z.string().describe("Number of the issue blocking this issue"),
+  repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+});
+
+function dependenciesPath(issue: string, repoRef?: string) {
+  const number = parseIssueNumber(issue);
+  const { owner, repo } = resolveRepoRef(repoRef);
+  return `/api/repos/${owner}/${repo}/issues/${number}/dependencies`;
+}
+
+const dependency = Cli.create("dependency", {
+  description: "Manage issue dependencies",
+})
+  .command("add", {
+    description: "Add a blocker to an issue",
+    args: dependencyArgs,
+    options: dependencyOptions,
+    async run(c) {
+      const blocked_by = parseIssueNumber(c.options["blocked-by"], "blocking issue number");
+      return api("POST", dependenciesPath(c.args.number, c.options.repo), { blocked_by });
+    },
+  })
+  .command("list", {
+    description: "Show the issues blocking and blocked by this issue",
+    args: dependencyArgs,
+    options: z.object({ repo: z.string().optional().describe("Repository (OWNER/REPO)") }),
+    async run(c) {
+      return api("GET", dependenciesPath(c.args.number, c.options.repo));
+    },
+  })
+  .command("remove", {
+    description: "Remove a blocker from an issue",
+    args: dependencyArgs,
+    options: dependencyOptions,
+    async run(c) {
+      const blocked_by = parseIssueNumber(c.options["blocked-by"], "blocking issue number");
+      const path = dependenciesPath(c.args.number, c.options.repo);
+      await api("DELETE", `${path}/${blocked_by}`);
+      return { status: "removed", blocked_by };
+    },
+  });
+
 export const issue = Cli.create("issue", {
   description: "Manage issues",
 })
+  .command(dependency)
   .command("create", {
     description: "Create an issue",
     args: z.object({
@@ -65,6 +110,7 @@ export const issue = Cli.create("issue", {
     description: "List issues",
     options: z.object({
       state: z.enum(["open", "closed", "all"]).default("open").describe("Filter by state"),
+      pinned: z.boolean().default(false).describe("List only pinned issues"),
       page: z.number().default(1).describe("Page number"),
       limit: z.number().default(30).describe("Results per page"),
       "per-page": z.coerce.number().int().min(1).max(100).optional().describe("Override the page size"),
@@ -83,7 +129,7 @@ export const issue = Cli.create("issue", {
 
         const issues = await api<IssueRecord[]>(
           "GET",
-          `/api/repos/${owner}/${repo}/issues?${query.toString()}`,
+          `/api/repos/${owner}/${repo}/issues${c.options.pinned ? "/pinned" : ""}?${query.toString()}`,
         );
         if (shouldReturnStructuredOutput(c)) {
           return issues;
@@ -273,6 +319,17 @@ export const issue = Cli.create("issue", {
       } catch (error) {
         handleIssueApiError(error);
       }
+    },
+  })
+  .command("unpin", {
+    description: "Unpin an issue",
+    args: z.object({ number: z.string().describe("Issue number") }),
+    options: z.object({ repo: z.string().optional().describe("Repository (OWNER/REPO)") }),
+    async run(c) {
+      const number = parseIssueNumber(c.args.number);
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      await api("DELETE", `/api/repos/${owner}/${repo}/issues/${number}/pin`);
+      return shouldReturnStructuredOutput(c) ? { status: "unpinned", number } : `Unpinned issue #${number}`;
     },
   })
   .command("lock", {

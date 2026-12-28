@@ -99,4 +99,32 @@ describe("CLI: Pinned Issues", () => {
     expect(body.some((i) => i.number === issue1)).toBe(false);
     expect(body.some((i) => i.number === issue2)).toBe(true);
   });
+
+  test("issue pin fills a vacant slot and repeating it keeps one entry", async () => {
+    const options = { repo: repoSlug, json: true };
+    for (const number of [issue3, issue3, issue1]) {
+      const result = await cli(["issue", "pin", String(number)], options);
+      expect(jsonParse(result)).toEqual({ number, pinned: true });
+    }
+  });
+
+  test("a fourth pin fails without displacing an existing pin", async () => {
+    const options = { repo: repoSlug, json: true };
+    const fourth = jsonParse<{ number: number }>(await cli(["issue", "create", "--title", "Overflow"], options));
+    const overflow = await cli(["issue", "pin", String(fourth.number)], options);
+    expect(overflow.exitCode).not.toBe(0);
+    expect(overflow.stdout + overflow.stderr).toContain("at most three pinned issues");
+    const pins = jsonParse<Array<{ number: number; pinned: boolean }>>(
+      await cli(["issue", "list", "--pinned"], options),
+    );
+    expect(pins.map(pin => pin.number)).toEqual([issue3, issue2, issue1]);
+    expect(pins.every(pin => pin.pinned)).toBe(true);
+  });
+
+  test("issue unpin removes only the selected issue", async () => {
+    const options = { repo: repoSlug, json: true };
+    expect((await cli(["issue", "unpin", String(issue2)], options)).exitCode).toBe(0);
+    const pins = jsonParse<Array<{ number: number }>>(await cli(["issue", "list", "--pinned"], options));
+    expect(pins.map(pin => pin.number)).toEqual([issue3, issue1]);
+  });
 });

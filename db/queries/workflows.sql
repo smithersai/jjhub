@@ -402,6 +402,21 @@ FROM commit_statuses
 WHERE repository_id = $1
   AND (change_id = sqlc.arg(ref) OR commit_sha = sqlc.arg(ref));
 
+-- name: ListLatestCommitStatuses :many
+-- Keep the history used by workflow runs, but expose only the newest report
+-- for each check on a commit. Apply pagination after selecting those reports.
+SELECT *
+FROM (
+  SELECT DISTINCT ON (commit_sha, context) *
+  FROM commit_statuses
+  WHERE repository_id = $1
+    AND (commit_sha = sqlc.arg(ref) OR (sqlc.arg(match_change)::boolean AND change_id = sqlc.arg(ref)))
+  ORDER BY commit_sha, context, created_at DESC, id DESC
+) latest
+ORDER BY created_at DESC, id DESC
+LIMIT sqlc.arg(page_size)
+OFFSET sqlc.arg(page_offset);
+
 -- name: GetLatestCommitStatusBySHA :one
 SELECT *
 FROM commit_statuses

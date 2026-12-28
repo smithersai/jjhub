@@ -1,4 +1,4 @@
-import { Hono } from "hono";
+import { Hono, type Context } from "hono";
 import {
   badRequest,
   internal,
@@ -194,6 +194,87 @@ app.post("/api/repos/:owner/:repo/issues", async (c) => {
       milestone: body.milestone,
     });
     return writeJSON(c, 201, created);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
+
+// Register the literal path before /issues/:number.
+app.get("/api/repos/:owner/:repo/issues/pinned", async (c) => {
+  try {
+    const { owner, repo } = repoOwnerAndName(c);
+    const { cursor, limit } = parsePagination(c);
+    const { items, total } = await getServices().issue.listPinnedIssues(
+      getUser(c) ?? null, owner, repo, cursorToPage(cursor, limit), limit, c.req.query("state") ?? "",
+    );
+    setPaginationHeaders(c, total);
+    return writeJSON(c, 200, items);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
+
+function issueNumberParam(c: Context, key = "number"): number {
+  const raw = c.req.param(key) ?? "";
+  const number = Number(raw);
+  if (!/^\d+$/.test(raw) || !Number.isSafeInteger(number) || number <= 0) {
+    throw badRequest("invalid issue number");
+  }
+  return number;
+}
+
+async function setPinned(c: Context, pinned: boolean) {
+  try {
+    const { owner, repo } = repoOwnerAndName(c);
+    const number = issueNumberParam(c);
+    await getServices().issue.setIssuePinned(getUser(c) ?? null, owner, repo, number, pinned);
+    return writeJSON(c, 200, { number, pinned });
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+}
+
+app.on(["PUT", "POST"], "/api/repos/:owner/:repo/issues/:number/pin", c => setPinned(c, true));
+app.delete("/api/repos/:owner/:repo/issues/:number/pin", c => setPinned(c, false));
+app.post("/api/repos/:owner/:repo/issues/:number/unpin", c => setPinned(c, false));
+
+app.get("/api/repos/:owner/:repo/issues/:number/dependencies", async (c) => {
+  try {
+    const { owner, repo } = repoOwnerAndName(c);
+    const related = await getServices().issue.listRelatedIssues(getUser(c) ?? null, owner, repo, issueNumberParam(c));
+    return writeJSON(c, 200, related);
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
+
+app.post("/api/repos/:owner/:repo/issues/:number/dependencies", async (c) => {
+  try {
+    const { owner, repo } = repoOwnerAndName(c);
+    const number = issueNumberParam(c);
+    const body = await decodeJSONBody<{ blocked_by?: number; blocks?: number }>(c);
+    if ((body?.blocked_by === undefined) === (body?.blocks === undefined)) {
+      throw badRequest("provide either blocked_by or blocks");
+    }
+    const other = body.blocked_by ?? body.blocks;
+    if (typeof other !== "number" || !Number.isSafeInteger(other) || other <= 0) {
+      throw badRequest("invalid related issue number");
+    }
+    const [blocked, blocker] = body.blocks === undefined ? [number, other] : [other, number];
+    await getServices().issue.addDependency(getUser(c) ?? null, owner, repo, blocked, blocker);
+    return writeJSON(c, 201, { number: blocked, blocked_by: blocker });
+  } catch (err) {
+    return writeRouteError(c, err);
+  }
+});
+
+app.delete("/api/repos/:owner/:repo/issues/:number/dependencies/:blocker", async (c) => {
+  try {
+    const { owner, repo } = repoOwnerAndName(c);
+    await getServices().issue.removeDependency(
+      getUser(c) ?? null, owner, repo, issueNumberParam(c), issueNumberParam(c, "blocker"),
+    );
+    return c.body(null, 204);
   } catch (err) {
     return writeRouteError(c, err);
   }

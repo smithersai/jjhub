@@ -8,9 +8,13 @@ import {
   conflict,
   internal,
   notFound,
+  validationFailed,
 } from "../lib/errors";
 
 import {
+  createCommitStatus,
+  type CreateCommitStatusRow,
+  listLatestCommitStatuses,
   listWorkflowDefinitionsByRepo,
   getWorkflowDefinition,
   ensureWorkflowDefinitionReference,
@@ -765,6 +769,52 @@ async function resolveSourceWorkflowName(
 
 export class WorkflowService {
   constructor(private readonly sql: Sql) {}
+
+  async createCommitStatus(repositoryId: string, sha: string, body: unknown) {
+    if (typeof body !== "object" || body === null || Array.isArray(body)) {
+      return Result.err(badRequest("invalid request body"));
+    }
+    const input = body as Record<string, unknown>;
+    const invalid = (field: string) => Result.err(
+      validationFailed({ resource: "CommitStatus", field, code: "invalid" })
+    );
+    if (!/^[a-f0-9]{4,64}$/i.test(sha)) return invalid("sha");
+    // The REST API calls this field state. The CLI and database use status.
+    const status = input.status === undefined ? input.state : input.status;
+    if (typeof status !== "string" || !["pending", "success", "failure", "error", "cancelled"].includes(status)
+      || (input.state !== undefined && input.state !== status)) return invalid("status");
+    const context = input.context === undefined ? "default" : input.context;
+    if (typeof context !== "string" || !context.trim() || context.length > 255) return invalid("context");
+    const description = input.description ?? "";
+    if (typeof description !== "string" || description.length > 255) return invalid("description");
+    const targetUrl = input.target_url ?? "";
+    if (typeof targetUrl !== "string" || (targetUrl && (!URL.canParse(targetUrl)
+      || !["http:", "https:"].includes(new URL(targetUrl).protocol)))) return invalid("target_url");
+    const changeId = input.change_id ?? null;
+    if (changeId !== null && (typeof changeId !== "string" || !changeId.trim() || changeId.length > 255)) {
+      return invalid("change_id");
+    }
+
+    const row = await createCommitStatus(this.sql, {
+      repositoryId,
+      commitSha: sha,
+      context: context.trim(),
+      status,
+      description,
+      targetUrl,
+      changeId,
+      workflowRunId: null,
+    });
+    if (!row) return Result.err(internal("failed to create commit status"));
+    return Result.ok(mapCommitStatus(row));
+  }
+
+  async listCommitStatuses(repositoryId: string, ref: string, matchChange: boolean, offset: number, limit: number) {
+    const rows = await listLatestCommitStatuses(this.sql, {
+      repositoryId, ref, matchChange, pageOffset: String(offset), pageSize: String(limit),
+    });
+    return rows.map(mapCommitStatus);
+  }
 
   // ---- Definition reads ----
 
@@ -1535,6 +1585,23 @@ function normalizePagination(
 function toISO(d: Date | string): string {
   if (d instanceof Date) return d.toISOString();
   return String(d);
+}
+
+function mapCommitStatus(row: CreateCommitStatusRow) {
+  return {
+    id: Number(row.id),
+    repository_id: Number(row.repositoryId),
+    commit_sha: row.commitSha,
+    change_id: row.changeId,
+    context: row.context,
+    status: row.status,
+    state: row.status,
+    description: row.description,
+    target_url: row.targetUrl,
+    workflow_run_id: row.workflowRunId === null ? null : Number(row.workflowRunId),
+    created_at: toISO(row.createdAt),
+    updated_at: toISO(row.updatedAt),
+  };
 }
 
 function mapWorkflowRunRow(r: {

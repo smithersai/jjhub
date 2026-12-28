@@ -20,7 +20,7 @@ export interface PinIssueRow {
     pinnedAt: Date;
 }
 
-export async function pinIssue(sql: Sql, args: PinIssueArgs): Promise<PinIssueRow | null> {
+export async function pinIssue(sql: Pick<Sql, "unsafe">, args: PinIssueArgs): Promise<PinIssueRow | null> {
     const rows = await sql.unsafe(pinIssueQuery, [args.repositoryId, args.issueId, args.pinnedById, args.position]).values();
     if (rows.length !== 1 || rows[0] === undefined) {
         return null;
@@ -53,7 +53,7 @@ export interface ListPinnedIssuesRow {
     pinnedAt: Date;
 }
 
-export async function listPinnedIssues(sql: Sql, args: ListPinnedIssuesArgs): Promise<ListPinnedIssuesRow[]> {
+export async function listPinnedIssues(sql: Pick<Sql, "unsafe">, args: ListPinnedIssuesArgs): Promise<ListPinnedIssuesRow[]> {
     return (await sql.unsafe(listPinnedIssuesQuery, [args.repositoryId]).values()).map(row => ({
         repositoryId: row[0],
         issueId: row[1],
@@ -73,7 +73,7 @@ export interface UnpinIssueArgs {
     issueId: string;
 }
 
-export async function unpinIssue(sql: Sql, args: UnpinIssueArgs): Promise<void> {
+export async function unpinIssue(sql: Pick<Sql, "unsafe">, args: UnpinIssueArgs): Promise<void> {
     await sql.unsafe(unpinIssueQuery, [args.repositoryId, args.issueId]);
 }
 

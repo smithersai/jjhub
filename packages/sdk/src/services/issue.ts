@@ -6,6 +6,7 @@ import {
   forbidden,
   notFound,
   badRequest,
+  conflict,
   internal,
   validationFailed,
 } from "../lib/errors";
@@ -14,6 +15,7 @@ import {
   createIssue as dbCreateIssue,
   getIssueByNumber as dbGetIssueByNumber,
   getIssueByID as dbGetIssueByID,
+  lockRepoIssues as dbLockRepoIssues,
   listIssuesByRepoFiltered as dbListIssuesByRepoFiltered,
   countIssuesByRepoFiltered as dbCountIssuesByRepoFiltered,
   updateIssue as dbUpdateIssue,
@@ -73,6 +75,8 @@ import {
 
 import {
   addIssueDependency as dbAddIssueDependency,
+  checkIssueDependency as dbCheckIssueDependency,
+  listRelatedIssues as dbListRelatedIssues,
   listIssueDependencies as dbListIssueDependencies,
   listIssueDependents as dbListIssueDependents,
   deleteIssueDependency as dbDeleteIssueDependency,
@@ -80,6 +84,12 @@ import {
   type ListIssueDependenciesRow,
   type ListIssueDependentsRow,
 } from "../db/issue_dependencies_sql";
+
+import {
+  listPinnedIssues as dbListPinnedIssues,
+  pinIssue as dbPinIssue,
+  unpinIssue as dbUnpinIssue,
+} from "../db/pinned_issues_sql";
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -128,6 +138,12 @@ interface UpdateIssueCommentInput {
 interface IssueUserSummary {
   id: number;
   login: string;
+}
+
+interface RelatedIssue {
+  number: number;
+  title: string;
+  state: string;
 }
 
 interface LabelSummary {
@@ -560,11 +576,19 @@ export class IssueService {
     const issue = await this.getIssueByNumber(repository.id, issueNumber);
     const dependsOn = await this.getIssueByNumber(repository.id, dependsOnNumber);
 
-    const result = await dbAddIssueDependency(this.sql, {
-      issueId: issue.id,
-      dependsOnIssueId: dependsOn.id,
+    await this.sql.begin(async (tx) => {
+      // Serialize additions so two concurrent edges cannot form a cycle.
+      if (!await dbLockRepoIssues(tx, { repositoryId: repository.id })) throw notFound("repository not found");
+      const path = await dbCheckIssueDependency(tx, { issueId: issue.id, blockerId: dependsOn.id });
+      if (!path) throw internal("failed to check issue dependency");
+      if (path.cycle) throw badRequest("circular issue dependency");
+      if (path.duplicate) throw conflict("issue dependency already exists");
+      const result = await dbAddIssueDependency(tx, {
+        issueId: issue.id,
+        dependsOnIssueId: dependsOn.id,
+      });
+      if (!result) throw internal("failed to add issue dependency");
     });
-    if (!result) throw internal("failed to add issue dependency");
   }
 
   async removeDependency(
@@ -605,6 +629,78 @@ export class IssueService {
       dependencies: dependencies.map(mapDependencyRow),
       dependents: dependents.map(mapDependencyRow),
     };
+  }
+
+  async listRelatedIssues(
+    viewer: AuthUser | null,
+    owner: string,
+    repo: string,
+    issueNumber: number,
+  ): Promise<{ blocked_by: RelatedIssue[]; blocks: RelatedIssue[] }> {
+    const { repository, issue } = await this.resolveReadableIssue(viewer, owner, repo, issueNumber);
+    // Return repository-local numbers, not the global IDs stored on the edges.
+    const rows = await dbListRelatedIssues(this.sql, { issueId: issue.id, repositoryId: repository.id });
+    const blocked_by: RelatedIssue[] = [];
+    const blocks: RelatedIssue[] = [];
+    for (const row of rows) {
+      const items = row.blocker ? blocked_by : blocks;
+      items.push({ number: Number(row.number), title: row.title, state: row.state });
+    }
+    return { blocked_by, blocks };
+  }
+
+  // -------------------------------------------------------------------------
+  // Pinned issues
+  // -------------------------------------------------------------------------
+
+  async setIssuePinned(
+    actor: AuthUser | null,
+    owner: string,
+    repo: string,
+    number: number,
+    pinned: boolean,
+  ): Promise<void> {
+    if (!actor) throw unauthorized("authentication required");
+    const repository = await this.resolveRepoByOwnerAndName(owner, repo);
+    const { isOwner, permission } = await this.repoPermissionForUser(repository, actor.id);
+    if (!isOwner && permission !== "admin") throw forbidden("permission denied");
+    const issue = await this.getIssueByNumber(repository.id, number);
+    const key = { repositoryId: repository.id, issueId: issue.id };
+    await this.sql.begin(async (tx) => {
+      // Allocate one of the three unique slots under a repository lock.
+      if (!await dbLockRepoIssues(tx, { repositoryId: repository.id })) throw notFound("repository not found");
+      if (!pinned) return dbUnpinIssue(tx, key);
+      const pins = await dbListPinnedIssues(tx, { repositoryId: repository.id });
+      if (pins.some(pin => pin.issueId === issue.id)) return;
+      const position = [1, 2, 3].find(slot => !pins.some(pin => pin.position === slot));
+      if (!position) throw conflict("a repository can have at most three pinned issues");
+      const pin = await dbPinIssue(tx, { ...key, pinnedById: String(actor.id), position });
+      if (!pin) throw internal("failed to pin issue");
+    });
+  }
+
+  async listPinnedIssues(
+    viewer: AuthUser | null,
+    owner: string,
+    repo: string,
+    page: number,
+    perPage: number,
+    state: string,
+  ) {
+    const repository = await this.resolveRepoByOwnerAndName(owner, repo);
+    await this.requireReadAccess(repository, viewer);
+    const filter = normalizeIssueFilterState(state);
+    const { pageSize, pageOffset } = normalizePage(page, perPage);
+    const pins = await dbListPinnedIssues(this.sql, { repositoryId: repository.id });
+    const issues: IssueRow[] = [];
+    for (const pin of pins) {
+      const issue = await dbGetIssueByID(this.sql, { id: pin.issueId });
+      if (issue?.repositoryId === repository.id && (!filter || issue.state === filter)) issues.push(issue);
+    }
+    const items = await Promise.all(issues.slice(pageOffset, pageOffset + pageSize).map(async issue =>
+      ({ ...await this.mapIssue(issue), pinned: true }),
+    ));
+    return { items, total: issues.length };
   }
 
   // -------------------------------------------------------------------------
@@ -691,7 +787,7 @@ export class IssueService {
   // -------------------------------------------------------------------------
 
   private async getIssueByNumber(repositoryId: string, number: number): Promise<GetIssueByNumberRow> {
-    if (number <= 0) throw badRequest("invalid issue number");
+    if (!Number.isSafeInteger(number) || number <= 0) throw badRequest("invalid issue number");
     const issue = await dbGetIssueByNumber(this.sql, {
       repositoryId,
       number: String(number),

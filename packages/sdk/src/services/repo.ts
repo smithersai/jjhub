@@ -332,6 +332,24 @@ export class RepoService {
     return this.resolveReadableRepo(viewer, owner, repo);
   }
 
+  async getWritableRepo(
+    actor: RepoActor | null,
+    owner: string,
+    repo: string
+  ): Promise<Result<RepoRow, APIError>> {
+    if (!actor) return Result.err(unauthorized("authentication required"));
+    const repository = await this.resolveRepoByOwnerAndName(owner, repo);
+    if (Result.isError(repository)) return repository;
+
+    const access = await this.repoPermissionForUser(repository.value, actor.id);
+    if (Result.isError(access)) return Result.err(access.error);
+    const { permission, isOwner } = access.value;
+    if (!isOwner && permission !== "write" && permission !== "admin") {
+      return Result.err(forbidden("permission denied"));
+    }
+    return repository;
+  }
+
   // ---- Topics ----
 
   async getRepoTopics(

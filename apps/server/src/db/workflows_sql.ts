@@ -1547,6 +1547,57 @@ export async function countCommitStatusesByRef(sql: Sql, args: CountCommitStatus
     };
 }
 
+export const listLatestCommitStatusesQuery = `-- name: ListLatestCommitStatuses :many
+SELECT id, repository_id, change_id, commit_sha, context, status, description, target_url, workflow_run_id, created_at, updated_at
+FROM (
+  SELECT DISTINCT ON (commit_sha, context) id, repository_id, change_id, commit_sha, context, status, description, target_url, workflow_run_id, created_at, updated_at
+  FROM commit_statuses
+  WHERE repository_id = $1
+    AND (commit_sha = $2 OR ($3::boolean AND change_id = $2))
+  ORDER BY commit_sha, context, created_at DESC, id DESC
+) latest
+ORDER BY created_at DESC, id DESC
+LIMIT $5
+OFFSET $4`;
+
+export interface ListLatestCommitStatusesArgs {
+    repositoryId: string;
+    ref: string | null;
+    matchChange: boolean;
+    pageOffset: string;
+    pageSize: string;
+}
+
+export interface ListLatestCommitStatusesRow {
+    id: string;
+    repositoryId: string;
+    changeId: string | null;
+    commitSha: string | null;
+    context: string;
+    status: string;
+    description: string;
+    targetUrl: string;
+    workflowRunId: string | null;
+    createdAt: Date;
+    updatedAt: Date;
+}
+
+export async function listLatestCommitStatuses(sql: Sql, args: ListLatestCommitStatusesArgs): Promise<ListLatestCommitStatusesRow[]> {
+    return (await sql.unsafe(listLatestCommitStatusesQuery, [args.repositoryId, args.ref, args.matchChange, args.pageOffset, args.pageSize]).values()).map(row => ({
+        id: row[0],
+        repositoryId: row[1],
+        changeId: row[2],
+        commitSha: row[3],
+        context: row[4],
+        status: row[5],
+        description: row[6],
+        targetUrl: row[7],
+        workflowRunId: row[8],
+        createdAt: row[9],
+        updatedAt: row[10]
+    }));
+}
+
 export const getLatestCommitStatusBySHAQuery = `-- name: GetLatestCommitStatusBySHA :one
 SELECT id, repository_id, change_id, commit_sha, context, status, description, target_url, workflow_run_id, created_at, updated_at
 FROM commit_statuses

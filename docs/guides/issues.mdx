@@ -24,8 +24,6 @@ Key flags:
 | `-b, --body <text>` | Issue body (Markdown supported) |
 | `-a, --assignee <username>` | Assign to a user (repeatable for multiple assignees) |
 | `-T, --template <name>` | Use an issue template |
-| `--blocks <number>` | Mark this issue as blocking another (repeatable) |
-| `--blocked-by <number>` | Mark this issue as blocked by another (repeatable) |
 
 Examples:
 
@@ -42,8 +40,10 @@ jjhub issue create \
 # Issue from a template
 jjhub issue create --template bug-report
 
-# Issue with dependencies
-jjhub issue create -t "Deploy v2.0" --blocked-by 15 --blocked-by 16
+# If the new issue is #17, add two blockers
+jjhub issue create --title "Deploy v2.0"
+jjhub issue dependency add 17 --blocked-by 15
+jjhub issue dependency add 17 --blocked-by 16
 ```
 
 ### Via API
@@ -173,6 +173,15 @@ Milestones group issues into time-boxed goals. They help track progress toward r
 ### Managing Milestones
 
 ```bash
+jjhub milestone create "v1.0 Release" --description "First stable release" --due-date 2030-04-22
+jjhub milestone list --state open
+```
+
+Use `--state closed` for completed milestones. Omit `--state` to include both open and closed milestones.
+
+### Via API
+
+```bash
 # List milestones
 curl -H "Authorization: token jjhub_xxxxx" \
   https://api.jjhub.tech/api/repos/owner/repo/milestones
@@ -184,7 +193,7 @@ curl -X POST https://api.jjhub.tech/api/repos/owner/repo/milestones \
   -d '{
     "title": "v1.0 Release",
     "description": "First stable release",
-    "due_on": "2025-06-01T00:00:00Z"
+    "due_date": "2030-04-22T00:00:00Z"
   }'
 ```
 
@@ -205,49 +214,40 @@ Issues can have blocking/blocked-by relationships to model task dependencies. A 
 - **Blocked by**: Issue B is *blocked by* issue A means B depends on A being resolved first
 - Circular dependencies are rejected at creation time
 
-### Creating Dependencies
+### Managing Dependencies
 
 ```bash
-# Create an issue that blocks issue #5
-jjhub issue create -t "Add auth middleware" --blocks 5
+# Issue #7 needs #2 to finish first
+jjhub issue dependency add 7 --blocked-by 2
 
-# Create an issue blocked by issues #3 and #4
-jjhub issue create -t "Deploy to production" --blocked-by 3 --blocked-by 4
+# Issue #10 needs #7 to finish first
+jjhub issue link 7 --blocks 10
 
-# Add a dependency to an existing issue
-jjhub issue edit 7 --blocks 10
-jjhub issue edit 7 --blocked-by 2
+# Inspect both relationships
+jjhub --format json issue dependency list 7
+
+# Remove #2 as a blocker for #7
+jjhub issue dependency remove 7 --blocked-by 2
 ```
 
-### Viewing the Dependency Graph
-
-```bash
-# View full dependency graph for an issue
-jjhub issue deps 7
-
-# JSON output
-jjhub issue deps 7 --json
-```
-
-The output shows all issues that block the given issue and all issues it blocks, with their current state.
+The list uses repository issue numbers. Here, `blocked_by` contains issue #2 and `blocks` contains issue #10. Each entry includes the issue title and current state.
 
 ### Behavior
 
 - Blocked issues can still receive comments and updates
-- Closing a blocked issue while its blockers are open displays a warning
-- When a blocking issue is closed, dependents are automatically updated and fully unblocked issues are surfaced in notifications
+- Adding a duplicate or circular dependency leaves the existing links unchanged
 
 ### API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | `GET` | `/api/repos/:owner/:repo/issues/:number/dependencies` | List dependencies |
-| `POST` | `/api/repos/:owner/:repo/issues/:number/dependencies` | Create a dependency |
-| `DELETE` | `/api/repos/:owner/:repo/issues/:number/dependencies/:id` | Remove a dependency |
+| `POST` | `/api/repos/:owner/:repo/issues/:number/dependencies` | Supply one issue number in `blocked_by` or `blocks` |
+| `DELETE` | `/api/repos/:owner/:repo/issues/:number/dependencies/:blocker` | Remove the blocker by issue number |
 
 ## Pinning Issues
 
-Pin up to 3 important issues to the top of the issue list. Pinned issues appear before all other issues regardless of sort order.
+Each repository can have up to three pinned issues. Pinning the same issue again keeps its position.
 
 ```bash
 # Pin an issue
@@ -256,8 +256,8 @@ jjhub issue pin 42
 # Unpin an issue
 jjhub issue unpin 42
 
-# List only pinned issues
-jjhub issue list --pinned
+# Include both open and closed pins
+jjhub issue list --pinned --state all
 ```
 
 Only repository admins and owners can pin or unpin issues. Both open and closed issues can be pinned.
@@ -268,6 +268,7 @@ Only repository admins and owners can pin or unpin issues. Both open and closed 
 |--------|----------|-------------|
 | `PUT` | `/api/repos/:owner/:repo/issues/:number/pin` | Pin an issue (max 3 per repo) |
 | `DELETE` | `/api/repos/:owner/:repo/issues/:number/pin` | Unpin an issue |
+| `GET` | `/api/repos/:owner/:repo/issues/pinned` | List pinned issues in position order |
 
 ## Locking Issues
 

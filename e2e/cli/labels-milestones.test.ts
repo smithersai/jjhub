@@ -61,4 +61,13 @@ describe("CLI: Labels and Milestones", () => {
     expect(Array.isArray(body)).toBe(true);
     expect(body.some((m) => m.title === "v1.0")).toBe(true);
   });
+
+  test("milestones preserve due dates and support filtering by state", async () => {
+    const options = { repo: repoSlug, json: true };
+    const result = await cli(["milestone", "create", "v2.0", "--due-date", "2030-04-22"], options);
+    const milestone = jsonParse<{ due_date: string; state: string }>(result);
+    expect(milestone.due_date).toBe("2030-04-22T00:00:00.000Z");
+    expect(milestone.state).toBe("open");
+    expect(jsonParse(await cli(["milestone", "list", "--state", "closed"], options))).toEqual([]);
+  });
 });

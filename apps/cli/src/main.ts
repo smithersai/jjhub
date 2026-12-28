@@ -10,6 +10,7 @@ import { workflow, run } from "./commands/workflow.js";
 import { workspace } from "./commands/workspace.js";
 import { search } from "./commands/search.js";
 import { label } from "./commands/label.js";
+import { milestone } from "./commands/milestone.js";
 import { secret } from "./commands/secret.js";
 import { variable } from "./commands/variable.js";
 import { sshKey } from "./commands/ssh-key.js";
@@ -306,6 +307,7 @@ const cli = Cli.create("jjhub", {
   .command(workspace)
   .command(search)
   .command(label)
+  .command(milestone)
   .command(secret)
   .command(variable)
   .command(sshKey)

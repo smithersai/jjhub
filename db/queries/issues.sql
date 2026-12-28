@@ -147,3 +147,7 @@ UPDATE repositories
 SET num_closed_issues = GREATEST(num_closed_issues - 1, 0),
     updated_at = NOW()
 WHERE id = $1;
+
+-- name: LockRepoIssues :one
+-- Serialize dependency checks and pin allocation for this repository.
+SELECT id FROM repositories WHERE id = sqlc.arg(repository_id) FOR UPDATE;

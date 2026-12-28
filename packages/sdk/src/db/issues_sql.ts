@@ -754,3 +754,25 @@ export async function decrementRepoClosedIssueCount(sql: Pick<Sql, "unsafe">, ar
     await sql.unsafe(decrementRepoClosedIssueCountQuery, [args.id]);
 }
 
+export const lockRepoIssuesQuery = `-- name: LockRepoIssues :one
+SELECT id FROM repositories WHERE id = $1 FOR UPDATE`;
+
+export interface LockRepoIssuesArgs {
+    repositoryId: string;
+}
+
+export interface LockRepoIssuesRow {
+    id: string;
+}
+
+export async function lockRepoIssues(sql: Pick<Sql, "unsafe">, args: LockRepoIssuesArgs): Promise<LockRepoIssuesRow | null> {
+    const rows = await sql.unsafe(lockRepoIssuesQuery, [args.repositoryId]).values();
+    if (rows.length !== 1 || rows[0] === undefined) {
+        return null;
+    }
+    const row = rows[0];
+    return {
+        id: row[0]
+    };
+}
+

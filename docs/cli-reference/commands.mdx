@@ -1176,7 +1176,30 @@ List SSH keys
 
 ### jjhub status
 
-Show working copy status
+Show the local working copy status.
+
+### jjhub status create
+
+Report a check for a commit. You need write access to the repository. A new
+report for the same commit and context replaces the previous result in the list.
+
+```bash
+jjhub status create abc123def456 --status pending --context ci/build -R alice/project
+jjhub status create abc123def456 --status success --context ci/build --target-url https://ci.example.org/build/1 -R alice/project
+```
+
+Use `pending`, `success`, `failure`, `error`, or `cancelled` for `--status`.
+The context defaults to `default`. Add `--description` for a summary or
+`--change-id` to associate the report with a jj change. The aliases `status set`
+and `--state` are also supported.
+
+### jjhub status list
+
+List the latest checks for a commit SHA or associated change ID, newest first.
+
+```bash
+jjhub status list abc123def456 -R alice/project --format json
+```
 
 ## jjhub variable
 
