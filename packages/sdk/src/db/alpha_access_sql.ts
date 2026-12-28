@@ -39,7 +39,7 @@ export interface AddWhitelistEntryRow {
 
 export async function addWhitelistEntry(sql: Sql, args: AddWhitelistEntryArgs): Promise<AddWhitelistEntryRow | null> {
     const rows = await sql.unsafe(addWhitelistEntryQuery, [args.identityType, args.identityValue, args.lowerIdentityValue, args.createdBy]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -110,7 +110,7 @@ export interface IsWhitelistedIdentityRow {
 
 export async function isWhitelistedIdentity(sql: Sql, args: IsWhitelistedIdentityArgs): Promise<IsWhitelistedIdentityRow | null> {
     const rows = await sql.unsafe(isWhitelistedIdentityQuery, [args.identityType, args.lowerIdentityValue]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -172,7 +172,7 @@ export interface UpsertWaitlistEntryRow {
 
 export async function upsertWaitlistEntry(sql: Sql, args: UpsertWaitlistEntryArgs): Promise<UpsertWaitlistEntryRow | null> {
     const rows = await sql.unsafe(upsertWaitlistEntryQuery, [args.email, args.lowerEmail, args.note, args.source]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -214,7 +214,7 @@ export interface GetWaitlistEntryByLowerEmailRow {
 
 export async function getWaitlistEntryByLowerEmail(sql: Sql, args: GetWaitlistEntryByLowerEmailArgs): Promise<GetWaitlistEntryByLowerEmailRow | null> {
     const rows = await sql.unsafe(getWaitlistEntryByLowerEmailQuery, [args.lowerEmail]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -295,7 +295,7 @@ export interface CountWaitlistEntriesRow {
 
 export async function countWaitlistEntries(sql: Sql, args: CountWaitlistEntriesArgs): Promise<CountWaitlistEntriesRow | null> {
     const rows = await sql.unsafe(countWaitlistEntriesQuery, [args.statusFilter]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -333,7 +333,7 @@ export interface ApproveWaitlistEntryByLowerEmailRow {
 
 export async function approveWaitlistEntryByLowerEmail(sql: Sql, args: ApproveWaitlistEntryByLowerEmailArgs): Promise<ApproveWaitlistEntryByLowerEmailRow | null> {
     const rows = await sql.unsafe(approveWaitlistEntryByLowerEmailQuery, [args.approvedBy, args.lowerEmail]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

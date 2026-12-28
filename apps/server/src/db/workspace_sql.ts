@@ -45,7 +45,7 @@ export interface CreateWorkspaceRow {
 
 export async function createWorkspace(sql: Sql, args: CreateWorkspaceArgs): Promise<CreateWorkspaceRow | null> {
     const rows = await sql.unsafe(createWorkspaceQuery, [args.repositoryId, args.userId, args.name, args.isFork, args.parentWorkspaceId, args.sourceSnapshotId, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -100,7 +100,7 @@ export interface GetWorkspaceRow {
 
 export async function getWorkspace(sql: Sql, args: GetWorkspaceArgs): Promise<GetWorkspaceRow | null> {
     const rows = await sql.unsafe(getWorkspaceQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -154,7 +154,7 @@ export interface GetWorkspaceIncludingDeletedRow {
 
 export async function getWorkspaceIncludingDeleted(sql: Sql, args: GetWorkspaceIncludingDeletedArgs): Promise<GetWorkspaceIncludingDeletedRow | null> {
     const rows = await sql.unsafe(getWorkspaceIncludingDeletedQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -213,7 +213,7 @@ export interface GetWorkspaceForUserRepoRow {
 
 export async function getWorkspaceForUserRepo(sql: Sql, args: GetWorkspaceForUserRepoArgs): Promise<GetWorkspaceForUserRepoRow | null> {
     const rows = await sql.unsafe(getWorkspaceForUserRepoQuery, [args.id, args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -311,7 +311,7 @@ export interface CountWorkspacesByRepoRow {
 
 export async function countWorkspacesByRepo(sql: Sql, args: CountWorkspacesByRepoArgs): Promise<CountWorkspacesByRepoRow | null> {
     const rows = await sql.unsafe(countWorkspacesByRepoQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -336,7 +336,7 @@ export interface CountActiveWorkspacesByUserRow {
 
 export async function countActiveWorkspacesByUser(sql: Sql, args: CountActiveWorkspacesByUserArgs): Promise<CountActiveWorkspacesByUserRow | null> {
     const rows = await sql.unsafe(countActiveWorkspacesByUserQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -384,7 +384,7 @@ export interface GetActiveWorkspaceForUserRepoRow {
 
 export async function getActiveWorkspaceForUserRepo(sql: Sql, args: GetActiveWorkspaceForUserRepoArgs): Promise<GetActiveWorkspaceForUserRepoRow | null> {
     const rows = await sql.unsafe(getActiveWorkspaceForUserRepoQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -446,7 +446,7 @@ export interface UpdateWorkspaceStatusRow {
 
 export async function updateWorkspaceStatus(sql: Sql, args: UpdateWorkspaceStatusArgs): Promise<UpdateWorkspaceStatusRow | null> {
     const rows = await sql.unsafe(updateWorkspaceStatusQuery, [args.id, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -510,7 +510,7 @@ export interface UpdateWorkspaceExecutionInfoRow {
 
 export async function updateWorkspaceExecutionInfo(sql: Sql, args: UpdateWorkspaceExecutionInfoArgs): Promise<UpdateWorkspaceExecutionInfoRow | null> {
     const rows = await sql.unsafe(updateWorkspaceExecutionInfoQuery, [args.id, args.vmId, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -567,7 +567,7 @@ export interface SoftDeleteWorkspaceRow {
 
 export async function softDeleteWorkspace(sql: Sql, args: SoftDeleteWorkspaceArgs): Promise<SoftDeleteWorkspaceRow | null> {
     const rows = await sql.unsafe(softDeleteWorkspaceQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -620,7 +620,7 @@ export interface UpdateWorkspaceSessionSSHConnectionInfoRow {
 
 export async function updateWorkspaceSessionSSHConnectionInfo(sql: Sql, args: UpdateWorkspaceSessionSSHConnectionInfoArgs): Promise<UpdateWorkspaceSessionSSHConnectionInfoRow | null> {
     const rows = await sql.unsafe(updateWorkspaceSessionSSHConnectionInfoQuery, [args.id, args.sshConnectionInfo]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -673,7 +673,7 @@ export interface CreateWorkspaceSnapshotRow {
 
 export async function createWorkspaceSnapshot(sql: Sql, args: CreateWorkspaceSnapshotArgs): Promise<CreateWorkspaceSnapshotRow | null> {
     const rows = await sql.unsafe(createWorkspaceSnapshotQuery, [args.repositoryId, args.userId, args.workspaceId, args.name, args.snapshotId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -711,7 +711,7 @@ export interface GetWorkspaceSnapshotRow {
 
 export async function getWorkspaceSnapshot(sql: Sql, args: GetWorkspaceSnapshotArgs): Promise<GetWorkspaceSnapshotRow | null> {
     const rows = await sql.unsafe(getWorkspaceSnapshotQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -753,7 +753,7 @@ export interface GetWorkspaceSnapshotForUserRepoRow {
 
 export async function getWorkspaceSnapshotForUserRepo(sql: Sql, args: GetWorkspaceSnapshotForUserRepoArgs): Promise<GetWorkspaceSnapshotForUserRepoRow | null> {
     const rows = await sql.unsafe(getWorkspaceSnapshotForUserRepoQuery, [args.id, args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -825,7 +825,7 @@ export interface CountWorkspaceSnapshotsByRepoRow {
 
 export async function countWorkspaceSnapshotsByRepo(sql: Sql, args: CountWorkspaceSnapshotsByRepoArgs): Promise<CountWorkspaceSnapshotsByRepoRow | null> {
     const rows = await sql.unsafe(countWorkspaceSnapshotsByRepoQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -890,7 +890,7 @@ export interface UpsertWorkspaceWorkflowDefinitionRow {
 
 export async function upsertWorkspaceWorkflowDefinition(sql: Sql, args: UpsertWorkspaceWorkflowDefinitionArgs): Promise<UpsertWorkspaceWorkflowDefinitionRow | null> {
     const rows = await sql.unsafe(upsertWorkspaceWorkflowDefinitionQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -937,7 +937,7 @@ export interface CreateWorkspaceSessionRow {
 
 export async function createWorkspaceSession(sql: Sql, args: CreateWorkspaceSessionArgs): Promise<CreateWorkspaceSessionRow | null> {
     const rows = await sql.unsafe(createWorkspaceSessionQuery, [args.workspaceId, args.repositoryId, args.userId, args.cols, args.rows]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -983,7 +983,7 @@ export interface GetWorkspaceSessionRow {
 
 export async function getWorkspaceSession(sql: Sql, args: GetWorkspaceSessionArgs): Promise<GetWorkspaceSessionRow | null> {
     const rows = await sql.unsafe(getWorkspaceSessionQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1033,7 +1033,7 @@ export interface GetWorkspaceSessionForUserRepoRow {
 
 export async function getWorkspaceSessionForUserRepo(sql: Sql, args: GetWorkspaceSessionForUserRepoArgs): Promise<GetWorkspaceSessionForUserRepoRow | null> {
     const rows = await sql.unsafe(getWorkspaceSessionForUserRepoQuery, [args.id, args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1117,7 +1117,7 @@ export interface CountWorkspaceSessionsByRepoRow {
 
 export async function countWorkspaceSessionsByRepo(sql: Sql, args: CountWorkspaceSessionsByRepoArgs): Promise<CountWorkspaceSessionsByRepoRow | null> {
     const rows = await sql.unsafe(countWorkspaceSessionsByRepoQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1154,7 +1154,7 @@ export interface UpdateWorkspaceSessionStatusRow {
 
 export async function updateWorkspaceSessionStatus(sql: Sql, args: UpdateWorkspaceSessionStatusArgs): Promise<UpdateWorkspaceSessionStatusRow | null> {
     const rows = await sql.unsafe(updateWorkspaceSessionStatusQuery, [args.id, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1327,7 +1327,7 @@ export interface CountUserWorkspacesAcrossReposRow {
 
 export async function countUserWorkspacesAcrossRepos(sql: Sql, args: CountUserWorkspacesAcrossReposArgs): Promise<CountUserWorkspacesAcrossReposRow | null> {
     const rows = await sql.unsafe(countUserWorkspacesAcrossReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1395,7 +1395,7 @@ export interface CountActiveSessionsForWorkspaceRow {
 
 export async function countActiveSessionsForWorkspace(sql: Sql, args: CountActiveSessionsForWorkspaceArgs): Promise<CountActiveSessionsForWorkspaceRow | null> {
     const rows = await sql.unsafe(countActiveSessionsForWorkspaceQuery, [args.workspaceId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1420,7 +1420,7 @@ export interface CountActiveSessionsForUserRow {
 
 export async function countActiveSessionsForUser(sql: Sql, args: CountActiveSessionsForUserArgs): Promise<CountActiveSessionsForUserRow | null> {
     const rows = await sql.unsafe(countActiveSessionsForUserQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -46,7 +46,7 @@ export interface CreateOAuth2ApplicationRow {
 
 export async function createOAuth2Application(sql: Sql, args: CreateOAuth2ApplicationArgs): Promise<CreateOAuth2ApplicationRow | null> {
     const rows = await sql.unsafe(createOAuth2ApplicationQuery, [args.clientId, args.clientSecretHash, args.name, args.redirectUris, args.scopes, args.ownerId, args.confidential]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -88,7 +88,7 @@ export interface GetOAuth2ApplicationByIDRow {
 
 export async function getOAuth2ApplicationByID(sql: Sql, args: GetOAuth2ApplicationByIDArgs): Promise<GetOAuth2ApplicationByIDRow | null> {
     const rows = await sql.unsafe(getOAuth2ApplicationByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -130,7 +130,7 @@ export interface GetOAuth2ApplicationByClientIDRow {
 
 export async function getOAuth2ApplicationByClientID(sql: Sql, args: GetOAuth2ApplicationByClientIDArgs): Promise<GetOAuth2ApplicationByClientIDRow | null> {
     const rows = await sql.unsafe(getOAuth2ApplicationByClientIDQuery, [args.clientId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -221,7 +221,7 @@ export interface UpdateOAuth2ApplicationRow {
 
 export async function updateOAuth2Application(sql: Sql, args: UpdateOAuth2ApplicationArgs): Promise<UpdateOAuth2ApplicationRow | null> {
     const rows = await sql.unsafe(updateOAuth2ApplicationQuery, [args.name, args.redirectUris, args.scopes, args.confidential, args.id, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -313,7 +313,7 @@ export interface ConsumeOAuth2AuthorizationCodeRow {
 
 export async function consumeOAuth2AuthorizationCode(sql: Sql, args: ConsumeOAuth2AuthorizationCodeArgs): Promise<ConsumeOAuth2AuthorizationCodeRow | null> {
     const rows = await sql.unsafe(consumeOAuth2AuthorizationCodeQuery, [args.codeHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -376,7 +376,7 @@ export interface CreateOAuth2AccessTokenRow {
 
 export async function createOAuth2AccessToken(sql: Sql, args: CreateOAuth2AccessTokenArgs): Promise<CreateOAuth2AccessTokenRow | null> {
     const rows = await sql.unsafe(createOAuth2AccessTokenQuery, [args.tokenHash, args.appId, args.userId, args.scopes, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -413,7 +413,7 @@ export interface GetOAuth2AccessTokenByHashRow {
 
 export async function getOAuth2AccessTokenByHash(sql: Sql, args: GetOAuth2AccessTokenByHashArgs): Promise<GetOAuth2AccessTokenByHashRow | null> {
     const rows = await sql.unsafe(getOAuth2AccessTokenByHashQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -495,7 +495,7 @@ export interface CreateOAuth2RefreshTokenRow {
 
 export async function createOAuth2RefreshToken(sql: Sql, args: CreateOAuth2RefreshTokenArgs): Promise<CreateOAuth2RefreshTokenRow | null> {
     const rows = await sql.unsafe(createOAuth2RefreshTokenQuery, [args.tokenHash, args.appId, args.userId, args.scopes, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -532,7 +532,7 @@ export interface GetOAuth2RefreshTokenByHashRow {
 
 export async function getOAuth2RefreshTokenByHash(sql: Sql, args: GetOAuth2RefreshTokenByHashArgs): Promise<GetOAuth2RefreshTokenByHashRow | null> {
     const rows = await sql.unsafe(getOAuth2RefreshTokenByHashQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -569,7 +569,7 @@ export interface ConsumeOAuth2RefreshTokenRow {
 
 export async function consumeOAuth2RefreshToken(sql: Sql, args: ConsumeOAuth2RefreshTokenArgs): Promise<ConsumeOAuth2RefreshTokenRow | null> {
     const rows = await sql.unsafe(consumeOAuth2RefreshTokenQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

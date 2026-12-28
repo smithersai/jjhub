@@ -53,7 +53,7 @@ export interface CreateRepoRow {
 
 export async function createRepo(sql: Sql, args: CreateRepoArgs): Promise<CreateRepoRow | null> {
     const rows = await sql.unsafe(createRepoQuery, [args.userId, args.name, args.lowerName, args.description, args.shardId, args.isPublic, args.defaultBookmark]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -147,7 +147,7 @@ export interface CreateOrgRepoRow {
 
 export async function createOrgRepo(sql: Sql, args: CreateOrgRepoArgs): Promise<CreateOrgRepoRow | null> {
     const rows = await sql.unsafe(createOrgRepoQuery, [args.orgId, args.name, args.lowerName, args.description, args.shardId, args.isPublic, args.defaultBookmark]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -229,7 +229,7 @@ export interface GetRepoByOwnerAndNameRow {
 
 export async function getRepoByOwnerAndName(sql: Sql, args: GetRepoByOwnerAndNameArgs): Promise<GetRepoByOwnerAndNameRow | null> {
     const rows = await sql.unsafe(getRepoByOwnerAndNameQuery, [args.name, args.owner]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -265,7 +265,7 @@ export interface IsOrgOwnerForRepoUserRow {
 
 export async function isOrgOwnerForRepoUser(sql: Sql, args: IsOrgOwnerForRepoUserArgs): Promise<IsOrgOwnerForRepoUserRow | null> {
     const rows = await sql.unsafe(isOrgOwnerForRepoUserQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -302,7 +302,7 @@ export interface GetHighestTeamPermissionForRepoUserRow {
 
 export async function getHighestTeamPermissionForRepoUser(sql: Sql, args: GetHighestTeamPermissionForRepoUserArgs): Promise<GetHighestTeamPermissionForRepoUserRow | null> {
     const rows = await sql.unsafe(getHighestTeamPermissionForRepoUserQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -358,7 +358,7 @@ export interface GetRepoByIDRow {
 
 export async function getRepoByID(sql: Sql, args: GetRepoByIDArgs): Promise<GetRepoByIDRow | null> {
     const rows = await sql.unsafe(getRepoByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -454,7 +454,7 @@ export interface GetRepoByOwnerAndLowerNameRow {
 
 export async function getRepoByOwnerAndLowerName(sql: Sql, args: GetRepoByOwnerAndLowerNameArgs): Promise<GetRepoByOwnerAndLowerNameRow | null> {
     const rows = await sql.unsafe(getRepoByOwnerAndLowerNameQuery, [args.lowerName, args.owner]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -909,7 +909,7 @@ export interface UpdateRepoRow {
 
 export async function updateRepo(sql: Sql, args: UpdateRepoArgs): Promise<UpdateRepoRow | null> {
     const rows = await sql.unsafe(updateRepoQuery, [args.name, args.lowerName, args.description, args.isPublic, args.defaultBookmark, args.topics, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1000,7 +1000,7 @@ export interface UpdateRepoTopicsRow {
 
 export async function updateRepoTopics(sql: Sql, args: UpdateRepoTopicsArgs): Promise<UpdateRepoTopicsRow | null> {
     const rows = await sql.unsafe(updateRepoTopicsQuery, [args.topics, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1109,7 +1109,7 @@ export interface UpdateRepoConfigStateRow {
 
 export async function updateRepoConfigState(sql: Sql, args: UpdateRepoConfigStateArgs): Promise<UpdateRepoConfigStateRow | null> {
     const rows = await sql.unsafe(updateRepoConfigStateQuery, [args.description, args.isPublic, args.topics, args.isMirror, args.mirrorDestination, args.workspaceIdleTimeoutSecs, args.workspacePersistence, args.workspaceDependencies, args.landingQueueMode, args.landingQueueRequiredChecks, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1207,7 +1207,7 @@ export interface CountUserReposRow {
 
 export async function countUserRepos(sql: Sql, args: CountUserReposArgs): Promise<CountUserReposRow | null> {
     const rows = await sql.unsafe(countUserReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1232,7 +1232,7 @@ export interface CountPublicUserReposRow {
 
 export async function countPublicUserRepos(sql: Sql, args: CountPublicUserReposArgs): Promise<CountPublicUserReposRow | null> {
     const rows = await sql.unsafe(countPublicUserReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1256,7 +1256,7 @@ export interface CountOrgReposRow {
 
 export async function countOrgRepos(sql: Sql, args: CountOrgReposArgs): Promise<CountOrgReposRow | null> {
     const rows = await sql.unsafe(countOrgReposQuery, [args.orgId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1281,7 +1281,7 @@ export interface CountPublicOrgReposRow {
 
 export async function countPublicOrgRepos(sql: Sql, args: CountPublicOrgReposArgs): Promise<CountPublicOrgReposRow | null> {
     const rows = await sql.unsafe(countPublicOrgReposQuery, [args.orgId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1386,7 +1386,7 @@ export interface CountAllReposRow {
 
 export async function countAllRepos(sql: Sql): Promise<CountAllReposRow | null> {
     const rows = await sql.unsafe(countAllReposQuery, []).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1445,7 +1445,7 @@ export interface ArchiveRepoRow {
 
 export async function archiveRepo(sql: Sql, args: ArchiveRepoArgs): Promise<ArchiveRepoRow | null> {
     const rows = await sql.unsafe(archiveRepoQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1536,7 +1536,7 @@ export interface UnarchiveRepoRow {
 
 export async function unarchiveRepo(sql: Sql, args: UnarchiveRepoArgs): Promise<UnarchiveRepoRow | null> {
     const rows = await sql.unsafe(unarchiveRepoQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1628,7 +1628,7 @@ export interface TransferRepoToUserRow {
 
 export async function transferRepoToUser(sql: Sql, args: TransferRepoToUserArgs): Promise<TransferRepoToUserRow | null> {
     const rows = await sql.unsafe(transferRepoToUserQuery, [args.newUserId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1720,7 +1720,7 @@ export interface TransferRepoToOrgRow {
 
 export async function transferRepoToOrg(sql: Sql, args: TransferRepoToOrgArgs): Promise<TransferRepoToOrgRow | null> {
     const rows = await sql.unsafe(transferRepoToOrgQuery, [args.newOrgId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1839,7 +1839,7 @@ export interface CreateForkRepoRow {
 
 export async function createForkRepo(sql: Sql, args: CreateForkRepoArgs): Promise<CreateForkRepoRow | null> {
     const rows = await sql.unsafe(createForkRepoQuery, [args.userId, args.name, args.lowerName, args.description, args.shardId, args.isPublic, args.defaultBookmark, args.forkId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1895,7 +1895,7 @@ export interface CountRepoForksRow {
 
 export async function countRepoForks(sql: Sql, args: CountRepoForksArgs): Promise<CountRepoForksRow | null> {
     const rows = await sql.unsafe(countRepoForksQuery, [args.forkId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -2013,7 +2013,7 @@ export interface AddCollaboratorRow {
 
 export async function addCollaborator(sql: Sql, args: AddCollaboratorArgs): Promise<AddCollaboratorRow | null> {
     const rows = await sql.unsafe(addCollaboratorQuery, [args.repositoryId, args.userId, args.permission]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -2043,7 +2043,7 @@ export interface GetCollaboratorPermissionForRepoUserRow {
 
 export async function getCollaboratorPermissionForRepoUser(sql: Sql, args: GetCollaboratorPermissionForRepoUserArgs): Promise<GetCollaboratorPermissionForRepoUserRow | null> {
     const rows = await sql.unsafe(getCollaboratorPermissionForRepoUserQuery, [args.repositoryId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -2139,7 +2139,7 @@ export interface CountReadableReposForUserRow {
 
 export async function countReadableReposForUser(sql: Sql, args: CountReadableReposForUserArgs): Promise<CountReadableReposForUserRow | null> {
     const rows = await sql.unsafe(countReadableReposForUserQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

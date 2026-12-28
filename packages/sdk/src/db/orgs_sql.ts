@@ -26,7 +26,7 @@ export interface CreateOrganizationRow {
 
 export async function createOrganization(sql: Sql, args: CreateOrganizationArgs): Promise<CreateOrganizationRow | null> {
     const rows = await sql.unsafe(createOrganizationQuery, [args.name, args.lowerName, args.description, args.visibility]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -65,7 +65,7 @@ export interface AddOrgMemberRow {
 
 export async function addOrgMember(sql: Sql, args: AddOrgMemberArgs): Promise<AddOrgMemberRow | null> {
     const rows = await sql.unsafe(addOrgMemberQuery, [args.organizationId, args.userId, args.role]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -105,7 +105,7 @@ export interface CreateTeamRow {
 
 export async function createTeam(sql: Sql, args: CreateTeamArgs): Promise<CreateTeamRow | null> {
     const rows = await sql.unsafe(createTeamQuery, [args.organizationId, args.name, args.lowerName, args.description, args.permission]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -140,7 +140,7 @@ export interface AddTeamMemberRow {
 
 export async function addTeamMember(sql: Sql, args: AddTeamMemberArgs): Promise<AddTeamMemberRow | null> {
     const rows = await sql.unsafe(addTeamMemberQuery, [args.teamId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -178,7 +178,7 @@ export interface AddTeamMemberIfOrgMemberRow {
 
 export async function addTeamMemberIfOrgMember(sql: Sql, args: AddTeamMemberIfOrgMemberArgs): Promise<AddTeamMemberIfOrgMemberRow | null> {
     const rows = await sql.unsafe(addTeamMemberIfOrgMemberQuery, [args.teamId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -209,7 +209,7 @@ export interface AddTeamRepoRow {
 
 export async function addTeamRepo(sql: Sql, args: AddTeamRepoArgs): Promise<AddTeamRepoRow | null> {
     const rows = await sql.unsafe(addTeamRepoQuery, [args.teamId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -247,7 +247,7 @@ export interface AddTeamRepoIfOrgRepoRow {
 
 export async function addTeamRepoIfOrgRepo(sql: Sql, args: AddTeamRepoIfOrgRepoArgs): Promise<AddTeamRepoIfOrgRepoRow | null> {
     const rows = await sql.unsafe(addTeamRepoIfOrgRepoQuery, [args.teamId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -282,7 +282,7 @@ export interface GetOrgByIDRow {
 
 export async function getOrgByID(sql: Sql, args: GetOrgByIDArgs): Promise<GetOrgByIDRow | null> {
     const rows = await sql.unsafe(getOrgByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -322,7 +322,7 @@ export interface GetOrgByLowerNameRow {
 
 export async function getOrgByLowerName(sql: Sql, args: GetOrgByLowerNameArgs): Promise<GetOrgByLowerNameRow | null> {
     const rows = await sql.unsafe(getOrgByLowerNameQuery, [args.lowerName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -375,7 +375,7 @@ export interface UpdateOrganizationRow {
 
 export async function updateOrganization(sql: Sql, args: UpdateOrganizationArgs): Promise<UpdateOrganizationRow | null> {
     const rows = await sql.unsafe(updateOrganizationQuery, [args.name, args.lowerName, args.description, args.visibility, args.website, args.location, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -489,7 +489,7 @@ export interface GetOrgMemberRow {
 
 export async function getOrgMember(sql: Sql, args: GetOrgMemberArgs): Promise<GetOrgMemberRow | null> {
     const rows = await sql.unsafe(getOrgMemberQuery, [args.organizationId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -590,7 +590,7 @@ export interface CountUserOrgsRow {
 
 export async function countUserOrgs(sql: Sql, args: CountUserOrgsArgs): Promise<CountUserOrgsRow | null> {
     const rows = await sql.unsafe(countUserOrgsQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -659,7 +659,7 @@ export interface GetTeamByIDRow {
 
 export async function getTeamByID(sql: Sql, args: GetTeamByIDArgs): Promise<GetTeamByIDRow | null> {
     const rows = await sql.unsafe(getTeamByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -699,7 +699,7 @@ export interface GetTeamByOrgAndLowerNameRow {
 
 export async function getTeamByOrgAndLowerName(sql: Sql, args: GetTeamByOrgAndLowerNameArgs): Promise<GetTeamByOrgAndLowerNameRow | null> {
     const rows = await sql.unsafe(getTeamByOrgAndLowerNameQuery, [args.organizationId, args.lowerName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -746,7 +746,7 @@ export interface UpdateTeamRow {
 
 export async function updateTeam(sql: Sql, args: UpdateTeamArgs): Promise<UpdateTeamRow | null> {
     const rows = await sql.unsafe(updateTeamQuery, [args.name, args.lowerName, args.description, args.permission, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -848,7 +848,7 @@ export interface CountTeamMembersRow {
 
 export async function countTeamMembers(sql: Sql, args: CountTeamMembersArgs): Promise<CountTeamMembersRow | null> {
     const rows = await sql.unsafe(countTeamMembersQuery, [args.teamId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -975,7 +975,7 @@ export interface CountTeamReposRow {
 
 export async function countTeamRepos(sql: Sql, args: CountTeamReposArgs): Promise<CountTeamReposRow | null> {
     const rows = await sql.unsafe(countTeamReposQuery, [args.teamId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1013,7 +1013,7 @@ export interface CountOrgMembersRow {
 
 export async function countOrgMembers(sql: Sql, args: CountOrgMembersArgs): Promise<CountOrgMembersRow | null> {
     const rows = await sql.unsafe(countOrgMembersQuery, [args.organizationId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1037,7 +1037,7 @@ export interface CountOrgTeamsRow {
 
 export async function countOrgTeams(sql: Sql, args: CountOrgTeamsArgs): Promise<CountOrgTeamsRow | null> {
     const rows = await sql.unsafe(countOrgTeamsQuery, [args.organizationId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1061,7 +1061,7 @@ export interface CountOrgOwnersRow {
 
 export async function countOrgOwners(sql: Sql, args: CountOrgOwnersArgs): Promise<CountOrgOwnersRow | null> {
     const rows = await sql.unsafe(countOrgOwnersQuery, [args.organizationId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1118,7 +1118,7 @@ export interface CountAllOrgsRow {
 
 export async function countAllOrgs(sql: Sql): Promise<CountAllOrgsRow | null> {
     const rows = await sql.unsafe(countAllOrgsQuery, []).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -19,7 +19,7 @@ export interface StarRepoRow {
 
 export async function starRepo(sql: Sql, args: StarRepoArgs): Promise<StarRepoRow | null> {
     const rows = await sql.unsafe(starRepoQuery, [args.userId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -69,7 +69,7 @@ export interface WatchRepoRow {
 
 export async function watchRepo(sql: Sql, args: WatchRepoArgs): Promise<WatchRepoRow | null> {
     const rows = await sql.unsafe(watchRepoQuery, [args.userId, args.repositoryId, args.mode]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -116,7 +116,7 @@ export interface IsRepoStarredRow {
 
 export async function isRepoStarred(sql: Sql, args: IsRepoStarredArgs): Promise<IsRepoStarredRow | null> {
     const rows = await sql.unsafe(isRepoStarredQuery, [args.userId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -229,7 +229,7 @@ export interface CountUserStarredReposRow {
 
 export async function countUserStarredRepos(sql: Sql, args: CountUserStarredReposArgs): Promise<CountUserStarredReposRow | null> {
     const rows = await sql.unsafe(countUserStarredReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -345,7 +345,7 @@ export interface CountPublicUserStarredReposRow {
 
 export async function countPublicUserStarredRepos(sql: Sql, args: CountPublicUserStarredReposArgs): Promise<CountPublicUserStarredReposRow | null> {
     const rows = await sql.unsafe(countPublicUserStarredReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -498,7 +498,7 @@ export interface GetWatchStatusRow {
 
 export async function getWatchStatus(sql: Sql, args: GetWatchStatusArgs): Promise<GetWatchStatusRow | null> {
     const rows = await sql.unsafe(getWatchStatusQuery, [args.userId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -527,7 +527,7 @@ export interface CountRepoStarsRow {
 
 export async function countRepoStars(sql: Sql, args: CountRepoStarsArgs): Promise<CountRepoStarsRow | null> {
     const rows = await sql.unsafe(countRepoStarsQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -551,7 +551,7 @@ export interface CountRepoWatchersRow {
 
 export async function countRepoWatchers(sql: Sql, args: CountRepoWatchersArgs): Promise<CountRepoWatchersRow | null> {
     const rows = await sql.unsafe(countRepoWatchersQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -668,7 +668,7 @@ export interface CountUserWatchedReposRow {
 
 export async function countUserWatchedRepos(sql: Sql, args: CountUserWatchedReposArgs): Promise<CountUserWatchedReposRow | null> {
     const rows = await sql.unsafe(countUserWatchedReposQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

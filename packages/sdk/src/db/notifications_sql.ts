@@ -76,7 +76,7 @@ export interface CreateNotificationRow {
 
 export async function createNotification(sql: Sql, args: CreateNotificationArgs): Promise<CreateNotificationRow | null> {
     const rows = await sql.unsafe(createNotificationQuery, [args.userId, args.sourceType, args.sourceId, args.subject, args.body]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -109,7 +109,7 @@ export interface CountNotificationsByUserRow {
 
 export async function countNotificationsByUser(sql: Sql, args: CountNotificationsByUserArgs): Promise<CountNotificationsByUserRow | null> {
     const rows = await sql.unsafe(countNotificationsByUserQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

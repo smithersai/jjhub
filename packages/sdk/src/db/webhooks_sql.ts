@@ -25,9 +25,9 @@ export interface CreateWebhookRow {
     updatedAt: Date;
 }
 
-export async function createWebhook(sql: Sql, args: CreateWebhookArgs): Promise<CreateWebhookRow | null> {
+export async function createWebhook(sql: Pick<Sql, "unsafe">, args: CreateWebhookArgs): Promise<CreateWebhookRow | null> {
     const rows = await sql.unsafe(createWebhookQuery, [args.repositoryId, args.url, args.secret, args.events, args.isActive]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -65,7 +65,7 @@ export interface GetWebhookByIDRow {
 
 export async function getWebhookByID(sql: Sql, args: GetWebhookByIDArgs): Promise<GetWebhookByIDRow | null> {
     const rows = await sql.unsafe(getWebhookByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -206,7 +206,7 @@ export interface CountWebhooksByRepoRow {
 
 export async function countWebhooksByRepo(sql: Sql, args: CountWebhooksByRepoArgs): Promise<CountWebhooksByRepoRow | null> {
     const rows = await sql.unsafe(countWebhooksByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -303,7 +303,7 @@ export interface CreateWebhookDeliveryRow {
 
 export async function createWebhookDelivery(sql: Sql, args: CreateWebhookDeliveryArgs): Promise<CreateWebhookDeliveryRow | null> {
     const rows = await sql.unsafe(createWebhookDeliveryQuery, [args.webhookId, args.eventType, args.payload, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -484,9 +484,9 @@ export interface UpdateWebhookByIDRow {
     updatedAt: Date;
 }
 
-export async function updateWebhookByID(sql: Sql, args: UpdateWebhookByIDArgs): Promise<UpdateWebhookByIDRow | null> {
+export async function updateWebhookByID(sql: Pick<Sql, "unsafe">, args: UpdateWebhookByIDArgs): Promise<UpdateWebhookByIDRow | null> {
     const rows = await sql.unsafe(updateWebhookByIDQuery, [args.repositoryId, args.id, args.url, args.secret, args.events, args.isActive]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -513,7 +513,7 @@ export interface DeleteWebhookByIDArgs {
     id: string;
 }
 
-export async function deleteWebhookByID(sql: Sql, args: DeleteWebhookByIDArgs): Promise<void> {
+export async function deleteWebhookByID(sql: Pick<Sql, "unsafe">, args: DeleteWebhookByIDArgs): Promise<void> {
     await sql.unsafe(deleteWebhookByIDQuery, [args.repositoryId, args.id]);
 }
 
@@ -547,7 +547,7 @@ export interface GetRepoWebhookByOwnerAndRepoRow {
 
 export async function getRepoWebhookByOwnerAndRepo(sql: Sql, args: GetRepoWebhookByOwnerAndRepoArgs): Promise<GetRepoWebhookByOwnerAndRepoRow | null> {
     const rows = await sql.unsafe(getRepoWebhookByOwnerAndRepoQuery, [args.webhookId, args.owner, args.repo]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -604,7 +604,7 @@ export interface UpdateRepoWebhookByOwnerAndRepoRow {
 
 export async function updateRepoWebhookByOwnerAndRepo(sql: Sql, args: UpdateRepoWebhookByOwnerAndRepoArgs): Promise<UpdateRepoWebhookByOwnerAndRepoRow | null> {
     const rows = await sql.unsafe(updateRepoWebhookByOwnerAndRepoQuery, [args.url, args.secret, args.events, args.isActive, args.webhookId, args.owner, args.repo]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

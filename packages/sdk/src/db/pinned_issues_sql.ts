@@ -22,7 +22,7 @@ export interface PinIssueRow {
 
 export async function pinIssue(sql: Sql, args: PinIssueArgs): Promise<PinIssueRow | null> {
     const rows = await sql.unsafe(pinIssueQuery, [args.repositoryId, args.issueId, args.pinnedById, args.position]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -100,7 +100,7 @@ export interface UpdatePinnedIssuePositionRow {
 
 export async function updatePinnedIssuePosition(sql: Sql, args: UpdatePinnedIssuePositionArgs): Promise<UpdatePinnedIssuePositionRow | null> {
     const rows = await sql.unsafe(updatePinnedIssuePositionQuery, [args.position, args.repositoryId, args.issueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

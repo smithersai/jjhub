@@ -30,7 +30,7 @@ export interface UpsertRunnerRow {
 
 export async function upsertRunner(sql: Sql, args: UpsertRunnerArgs): Promise<UpsertRunnerRow | null> {
     const rows = await sql.unsafe(upsertRunnerQuery, [args.name, args.metadata]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -68,7 +68,7 @@ export interface TouchRunnerHeartbeatRow {
 
 export async function touchRunnerHeartbeat(sql: Sql, args: TouchRunnerHeartbeatArgs): Promise<TouchRunnerHeartbeatRow | null> {
     const rows = await sql.unsafe(touchRunnerHeartbeatQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -107,7 +107,7 @@ export interface ClaimIdleRunnerRow {
 
 export async function claimIdleRunner(sql: Sql, args: ClaimIdleRunnerArgs): Promise<ClaimIdleRunnerRow | null> {
     const rows = await sql.unsafe(claimIdleRunnerQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -157,7 +157,7 @@ export interface TerminateRunnerRow {
 
 export async function terminateRunner(sql: Sql, args: TerminateRunnerArgs): Promise<TerminateRunnerRow | null> {
     const rows = await sql.unsafe(terminateRunnerQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -240,7 +240,7 @@ export interface ClaimAvailableRunnerRow {
 
 export async function claimAvailableRunner(sql: Sql, args: ClaimAvailableRunnerArgs): Promise<ClaimAvailableRunnerRow | null> {
     const rows = await sql.unsafe(claimAvailableRunnerQuery, [args.maxStaleness]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -312,7 +312,7 @@ export interface CountRunnersRow {
 
 export async function countRunners(sql: Sql, args: CountRunnersArgs): Promise<CountRunnersRow | null> {
     const rows = await sql.unsafe(countRunnersQuery, [args.statusFilter]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

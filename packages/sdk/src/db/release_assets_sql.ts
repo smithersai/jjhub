@@ -72,7 +72,7 @@ export interface CreateReleaseAssetRow {
 
 export async function createReleaseAsset(sql: Sql, args: CreateReleaseAssetArgs): Promise<CreateReleaseAssetRow | null> {
     const rows = await sql.unsafe(createReleaseAssetQuery, [args.releaseId, args.uploaderId, args.name, args.size, args.repositoryId, args.contentType]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -132,7 +132,7 @@ export interface GetReleaseAssetByIDRow {
 
 export async function getReleaseAssetByID(sql: Sql, args: GetReleaseAssetByIDArgs): Promise<GetReleaseAssetByIDRow | null> {
     const rows = await sql.unsafe(getReleaseAssetByIDQuery, [args.releaseId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -221,7 +221,7 @@ export interface CountReleaseAssetsRow {
 
 export async function countReleaseAssets(sql: Sql, args: CountReleaseAssetsArgs): Promise<CountReleaseAssetsRow | null> {
     const rows = await sql.unsafe(countReleaseAssetsQuery, [args.releaseId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -273,7 +273,7 @@ export interface UpdateReleaseAssetRow {
 
 export async function updateReleaseAsset(sql: Sql, args: UpdateReleaseAssetArgs): Promise<UpdateReleaseAssetRow | null> {
     const rows = await sql.unsafe(updateReleaseAssetQuery, [args.name, args.releaseId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -336,7 +336,7 @@ export interface ConfirmReleaseAssetUploadRow {
 
 export async function confirmReleaseAssetUpload(sql: Sql, args: ConfirmReleaseAssetUploadArgs): Promise<ConfirmReleaseAssetUploadRow | null> {
     const rows = await sql.unsafe(confirmReleaseAssetUploadQuery, [args.releaseId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -412,7 +412,7 @@ export interface DeleteReleaseAssetRow {
 
 export async function deleteReleaseAsset(sql: Sql, args: DeleteReleaseAssetArgs): Promise<DeleteReleaseAssetRow | null> {
     const rows = await sql.unsafe(deleteReleaseAssetQuery, [args.releaseId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

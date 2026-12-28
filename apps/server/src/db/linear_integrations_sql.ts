@@ -49,7 +49,7 @@ export interface CreateLinearIntegrationRow {
 
 export async function createLinearIntegration(sql: Sql, args: CreateLinearIntegrationArgs): Promise<CreateLinearIntegrationRow | null> {
     const rows = await sql.unsafe(createLinearIntegrationQuery, [args.userId, args.orgId, args.linearTeamId, args.linearTeamName, args.linearTeamKey, args.accessTokenEncrypted, args.refreshTokenEncrypted, args.tokenExpiresAt, args.webhookSecret, args.jjhubRepoId, args.jjhubRepoOwner, args.jjhubRepoName, args.linearActorId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -105,7 +105,7 @@ export interface GetLinearIntegrationRow {
 
 export async function getLinearIntegration(sql: Sql, args: GetLinearIntegrationArgs): Promise<GetLinearIntegrationRow | null> {
     const rows = await sql.unsafe(getLinearIntegrationQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -162,7 +162,7 @@ export interface GetLinearIntegrationByUserAndIDRow {
 
 export async function getLinearIntegrationByUserAndID(sql: Sql, args: GetLinearIntegrationByUserAndIDArgs): Promise<GetLinearIntegrationByUserAndIDRow | null> {
     const rows = await sql.unsafe(getLinearIntegrationByUserAndIDQuery, [args.id, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -220,7 +220,7 @@ export interface GetLinearIntegrationByLinearTeamIDRow {
 
 export async function getLinearIntegrationByLinearTeamID(sql: Sql, args: GetLinearIntegrationByLinearTeamIDArgs): Promise<GetLinearIntegrationByLinearTeamIDRow | null> {
     const rows = await sql.unsafe(getLinearIntegrationByLinearTeamIDQuery, [args.linearTeamId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -490,7 +490,7 @@ export interface CreateLinearIssueMapRow {
 
 export async function createLinearIssueMap(sql: Sql, args: CreateLinearIssueMapArgs): Promise<CreateLinearIssueMapRow | null> {
     const rows = await sql.unsafe(createLinearIssueMapQuery, [args.integrationId, args.jjhubIssueId, args.jjhubIssueNumber, args.linearIssueId, args.linearIdentifier]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -528,7 +528,7 @@ export interface GetLinearIssueMapByJJHubIssueRow {
 
 export async function getLinearIssueMapByJJHubIssue(sql: Sql, args: GetLinearIssueMapByJJHubIssueArgs): Promise<GetLinearIssueMapByJJHubIssueRow | null> {
     const rows = await sql.unsafe(getLinearIssueMapByJJHubIssueQuery, [args.integrationId, args.jjhubIssueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -566,7 +566,7 @@ export interface GetLinearIssueMapByLinearIssueRow {
 
 export async function getLinearIssueMapByLinearIssue(sql: Sql, args: GetLinearIssueMapByLinearIssueArgs): Promise<GetLinearIssueMapByLinearIssueRow | null> {
     const rows = await sql.unsafe(getLinearIssueMapByLinearIssueQuery, [args.integrationId, args.linearIssueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -636,7 +636,7 @@ export interface CreateLinearCommentMapRow {
 
 export async function createLinearCommentMap(sql: Sql, args: CreateLinearCommentMapArgs): Promise<CreateLinearCommentMapRow | null> {
     const rows = await sql.unsafe(createLinearCommentMapQuery, [args.issueMapId, args.jjhubCommentId, args.linearCommentId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -668,7 +668,7 @@ export interface GetLinearCommentMapByJJHubCommentRow {
 
 export async function getLinearCommentMapByJJHubComment(sql: Sql, args: GetLinearCommentMapByJJHubCommentArgs): Promise<GetLinearCommentMapByJJHubCommentRow | null> {
     const rows = await sql.unsafe(getLinearCommentMapByJJHubCommentQuery, [args.issueMapId, args.jjhubCommentId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -700,7 +700,7 @@ export interface GetLinearCommentMapByLinearCommentRow {
 
 export async function getLinearCommentMapByLinearComment(sql: Sql, args: GetLinearCommentMapByLinearCommentArgs): Promise<GetLinearCommentMapByLinearCommentRow | null> {
     const rows = await sql.unsafe(getLinearCommentMapByLinearCommentQuery, [args.issueMapId, args.linearCommentId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -772,7 +772,7 @@ export interface LogLinearSyncOpRow {
 
 export async function logLinearSyncOp(sql: Sql, args: LogLinearSyncOpArgs): Promise<LogLinearSyncOpRow | null> {
     const rows = await sql.unsafe(logLinearSyncOpQuery, [args.integrationId, args.source, args.target, args.entity, args.entityId, args.action, args.status, args.errorMessage]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -814,7 +814,7 @@ export interface RecentLinearSyncOpExistsRow {
 
 export async function recentLinearSyncOpExists(sql: Sql, args: RecentLinearSyncOpExistsArgs): Promise<RecentLinearSyncOpExistsRow | null> {
     const rows = await sql.unsafe(recentLinearSyncOpExistsQuery, [args.integrationId, args.entity, args.entityId, args.action]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

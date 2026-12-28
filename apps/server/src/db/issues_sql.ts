@@ -31,7 +31,7 @@ export interface CreateIssueRow {
 
 export async function createIssue(sql: Sql, args: CreateIssueArgs): Promise<CreateIssueRow | null> {
     const rows = await sql.unsafe(createIssueQuery, [args.repositoryId, args.title, args.body, args.authorId, args.milestoneId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -81,7 +81,7 @@ export interface GetIssueByNumberRow {
 
 export async function getIssueByNumber(sql: Sql, args: GetIssueByNumberArgs): Promise<GetIssueByNumberRow | null> {
     const rows = await sql.unsafe(getIssueByNumberQuery, [args.repositoryId, args.number]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -129,7 +129,7 @@ export interface GetIssueByIDRow {
 
 export async function getIssueByID(sql: Sql, args: GetIssueByIDArgs): Promise<GetIssueByIDRow | null> {
     const rows = await sql.unsafe(getIssueByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -217,7 +217,7 @@ export interface CountIssuesByRepoFilteredRow {
 
 export async function countIssuesByRepoFiltered(sql: Sql, args: CountIssuesByRepoFilteredArgs): Promise<CountIssuesByRepoFilteredRow | null> {
     const rows = await sql.unsafe(countIssuesByRepoFilteredQuery, [args.repositoryId, args.state]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -264,7 +264,7 @@ export interface UpdateIssueRow {
 
 export async function updateIssue(sql: Sql, args: UpdateIssueArgs): Promise<UpdateIssueRow | null> {
     const rows = await sql.unsafe(updateIssueQuery, [args.title, args.body, args.state, args.milestoneId, args.closedAt, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -303,7 +303,7 @@ export interface AddIssueAssigneeRow {
 
 export async function addIssueAssignee(sql: Sql, args: AddIssueAssigneeArgs): Promise<AddIssueAssigneeRow | null> {
     const rows = await sql.unsafe(addIssueAssigneeQuery, [args.issueId, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -390,7 +390,7 @@ export interface CreateIssueCommentRow {
 
 export async function createIssueComment(sql: Sql, args: CreateIssueCommentArgs): Promise<CreateIssueCommentRow | null> {
     const rows = await sql.unsafe(createIssueCommentQuery, [args.issueId, args.userId, args.body, args.commenter]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -434,7 +434,7 @@ export interface CreateIssueEventRow {
 
 export async function createIssueEvent(sql: Sql, args: CreateIssueEventArgs): Promise<CreateIssueEventRow | null> {
     const rows = await sql.unsafe(createIssueEventQuery, [args.issueId, args.actorId, args.eventType, args.payload]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -535,7 +535,7 @@ export interface CountIssueCommentsByIssueRow {
 
 export async function countIssueCommentsByIssue(sql: Sql, args: CountIssueCommentsByIssueArgs): Promise<CountIssueCommentsByIssueRow | null> {
     const rows = await sql.unsafe(countIssueCommentsByIssueQuery, [args.issueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -566,7 +566,7 @@ export interface GetIssueCommentByIDRow {
 
 export async function getIssueCommentByID(sql: Sql, args: GetIssueCommentByIDArgs): Promise<GetIssueCommentByIDRow | null> {
     const rows = await sql.unsafe(getIssueCommentByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -607,7 +607,7 @@ export interface UpdateIssueCommentRow {
 
 export async function updateIssueComment(sql: Sql, args: UpdateIssueCommentArgs): Promise<UpdateIssueCommentRow | null> {
     const rows = await sql.unsafe(updateIssueCommentQuery, [args.body, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -663,7 +663,7 @@ export interface GetIssueByCommentIDRow {
 
 export async function getIssueByCommentID(sql: Sql, args: GetIssueByCommentIDArgs): Promise<GetIssueByCommentIDRow | null> {
     const rows = await sql.unsafe(getIssueByCommentIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

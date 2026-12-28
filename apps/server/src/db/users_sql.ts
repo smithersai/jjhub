@@ -36,7 +36,7 @@ export interface CreateUserRow {
 
 export async function createUser(sql: Sql, args: CreateUserArgs): Promise<CreateUserRow | null> {
     const rows = await sql.unsafe(createUserQuery, [args.username, args.lowerUsername, args.email, args.lowerEmail, args.displayName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -97,7 +97,7 @@ export interface CreateUserWithWalletRow {
 
 export async function createUserWithWallet(sql: Sql, args: CreateUserWithWalletArgs): Promise<CreateUserWithWalletRow | null> {
     const rows = await sql.unsafe(createUserWithWalletQuery, [args.username, args.lowerUsername, args.displayName, args.walletAddress]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -161,7 +161,7 @@ export interface GetAuthInfoByTokenHashRow {
 
 export async function getAuthInfoByTokenHash(sql: Sql, args: GetAuthInfoByTokenHashArgs): Promise<GetAuthInfoByTokenHashRow | null> {
     const rows = await sql.unsafe(getAuthInfoByTokenHashQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -221,7 +221,7 @@ export interface GetUserByIDRow {
 
 export async function getUserByID(sql: Sql, args: GetUserByIDArgs): Promise<GetUserByIDRow | null> {
     const rows = await sql.unsafe(getUserByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -280,7 +280,7 @@ export interface GetUserByLowerUsernameRow {
 
 export async function getUserByLowerUsername(sql: Sql, args: GetUserByLowerUsernameArgs): Promise<GetUserByLowerUsernameRow | null> {
     const rows = await sql.unsafe(getUserByLowerUsernameQuery, [args.lowerUsername]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -340,7 +340,7 @@ export interface GetUserByWalletAddressRow {
 
 export async function getUserByWalletAddress(sql: Sql, args: GetUserByWalletAddressArgs): Promise<GetUserByWalletAddressRow | null> {
     const rows = await sql.unsafe(getUserByWalletAddressQuery, [args.walletAddress]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -399,7 +399,7 @@ export interface GetUserByLowerEmailRow {
 
 export async function getUserByLowerEmail(sql: Sql, args: GetUserByLowerEmailArgs): Promise<GetUserByLowerEmailRow | null> {
     const rows = await sql.unsafe(getUserByLowerEmailQuery, [args.lowerEmail]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -468,7 +468,7 @@ export interface UpdateUserRow {
 
 export async function updateUser(sql: Sql, args: UpdateUserArgs): Promise<UpdateUserRow | null> {
     const rows = await sql.unsafe(updateUserQuery, [args.displayName, args.bio, args.avatarUrl, args.email, args.lowerEmail, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -667,7 +667,7 @@ export interface CountUsersRow {
 
 export async function countUsers(sql: Sql): Promise<CountUsersRow | null> {
     const rows = await sql.unsafe(countUsersQuery, []).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -711,7 +711,7 @@ export interface UpdateUserNotificationPreferencesRow {
 
 export async function updateUserNotificationPreferences(sql: Sql, args: UpdateUserNotificationPreferencesArgs): Promise<UpdateUserNotificationPreferencesRow | null> {
     const rows = await sql.unsafe(updateUserNotificationPreferencesQuery, [args.emailNotificationsEnabled, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -753,7 +753,7 @@ export interface GetUserNotificationPreferencesRow {
 
 export async function getUserNotificationPreferences(sql: Sql, args: GetUserNotificationPreferencesArgs): Promise<GetUserNotificationPreferencesRow | null> {
     const rows = await sql.unsafe(getUserNotificationPreferencesQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

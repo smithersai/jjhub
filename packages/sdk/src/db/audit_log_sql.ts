@@ -175,7 +175,7 @@ export interface CountPublicAuditLogsByActorRow {
 
 export async function countPublicAuditLogsByActor(sql: Sql, args: CountPublicAuditLogsByActorArgs): Promise<CountPublicAuditLogsByActorRow | null> {
     const rows = await sql.unsafe(countPublicAuditLogsByActorQuery, [args.actorId, args.since]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -11,7 +11,7 @@
     "build:server": "bun run --filter '@jjhub/server' build",
     "build:cli": "bun run --filter '@jjhub/cli' build",
     "test:e2e": "bun test e2e/cli/",
-    "sqlc": "sqlc generate -f db/sqlc.yaml",
+    "sqlc": "sqlc generate -f db/sqlc.yaml && bun scripts/guard-sqlc.ts",
     "check": "bun run --filter '*' check",
     "lint": "bun scripts/lint.ts",
     "test:tooling": "bun test ./scripts/",

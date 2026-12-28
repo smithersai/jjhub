@@ -34,7 +34,7 @@ export interface UpsertDevtoolsSnapshotRow {
 
 export async function upsertDevtoolsSnapshot(sql: Sql, args: UpsertDevtoolsSnapshotArgs): Promise<UpsertDevtoolsSnapshotRow | null> {
     const rows = await sql.unsafe(upsertDevtoolsSnapshotQuery, [args.sessionId, args.repositoryId, args.kind, args.payload]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -66,7 +66,7 @@ export interface GetDevtoolsSnapshotRow {
 
 export async function getDevtoolsSnapshot(sql: Sql, args: GetDevtoolsSnapshotArgs): Promise<GetDevtoolsSnapshotRow | null> {
     const rows = await sql.unsafe(getDevtoolsSnapshotQuery, [args.sessionId, args.kind]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

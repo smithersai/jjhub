@@ -23,7 +23,7 @@ export interface CreateLinearOAuthSetupRow {
 
 export async function createLinearOAuthSetup(sql: Sql, args: CreateLinearOAuthSetupArgs): Promise<CreateLinearOAuthSetupRow | null> {
     const rows = await sql.unsafe(createLinearOAuthSetupQuery, [args.setupKey, args.userId, args.payloadEncrypted, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -74,7 +74,7 @@ export interface GetLinearOAuthSetupByUserRow {
 
 export async function getLinearOAuthSetupByUser(sql: Sql, args: GetLinearOAuthSetupByUserArgs): Promise<GetLinearOAuthSetupByUserRow | null> {
     const rows = await sql.unsafe(getLinearOAuthSetupByUserQuery, [args.setupKey, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -116,7 +116,7 @@ export interface ConsumeLinearOAuthSetupByUserRow {
 
 export async function consumeLinearOAuthSetupByUser(sql: Sql, args: ConsumeLinearOAuthSetupByUserArgs): Promise<ConsumeLinearOAuthSetupByUserRow | null> {
     const rows = await sql.unsafe(consumeLinearOAuthSetupByUserQuery, [args.setupKey, args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

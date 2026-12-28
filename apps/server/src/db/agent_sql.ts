@@ -29,7 +29,7 @@ export interface CreateAgentSessionRow {
 
 export async function createAgentSession(sql: Sql, args: CreateAgentSessionArgs): Promise<CreateAgentSessionRow | null> {
     const rows = await sql.unsafe(createAgentSessionQuery, [args.id, args.repositoryId, args.userId, args.title, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -73,7 +73,7 @@ export interface GetAgentSessionRow {
 
 export async function getAgentSession(sql: Sql, args: GetAgentSessionArgs): Promise<GetAgentSessionRow | null> {
     const rows = await sql.unsafe(getAgentSessionQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -117,7 +117,7 @@ export interface GetAgentSessionAnyStateRow {
 
 export async function getAgentSessionAnyState(sql: Sql, args: GetAgentSessionAnyStateArgs): Promise<GetAgentSessionAnyStateRow | null> {
     const rows = await sql.unsafe(getAgentSessionAnyStateQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -194,7 +194,7 @@ export interface CountAgentSessionsByRepoRow {
 
 export async function countAgentSessionsByRepo(sql: Sql, args: CountAgentSessionsByRepoArgs): Promise<CountAgentSessionsByRepoRow | null> {
     const rows = await sql.unsafe(countAgentSessionsByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -230,7 +230,7 @@ export interface UpdateAgentSessionStatusRow {
 
 export async function updateAgentSessionStatus(sql: Sql, args: UpdateAgentSessionStatusArgs): Promise<UpdateAgentSessionStatusRow | null> {
     const rows = await sql.unsafe(updateAgentSessionStatusQuery, [args.id, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -276,7 +276,7 @@ export interface UpdateAgentSessionStartedAtRow {
 
 export async function updateAgentSessionStartedAt(sql: Sql, args: UpdateAgentSessionStartedAtArgs): Promise<UpdateAgentSessionStartedAtRow | null> {
     const rows = await sql.unsafe(updateAgentSessionStartedAtQuery, [args.id, args.startedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -323,7 +323,7 @@ export interface UpdateAgentSessionTerminalStatusRow {
 
 export async function updateAgentSessionTerminalStatus(sql: Sql, args: UpdateAgentSessionTerminalStatusArgs): Promise<UpdateAgentSessionTerminalStatusRow | null> {
     const rows = await sql.unsafe(updateAgentSessionTerminalStatusQuery, [args.id, args.status, args.finishedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -369,7 +369,7 @@ export interface UpdateAgentSessionTimedOutRow {
 
 export async function updateAgentSessionTimedOut(sql: Sql, args: UpdateAgentSessionTimedOutArgs): Promise<UpdateAgentSessionTimedOutRow | null> {
     const rows = await sql.unsafe(updateAgentSessionTimedOutQuery, [args.id, args.finishedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -404,7 +404,7 @@ export interface LockAgentSessionForAppendRow {
 
 export async function lockAgentSessionForAppend(sql: Sql, args: LockAgentSessionForAppendArgs): Promise<LockAgentSessionForAppendRow | null> {
     const rows = await sql.unsafe(lockAgentSessionForAppendQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -441,7 +441,7 @@ export interface UpdateAgentSessionWorkflowRunRow {
 
 export async function updateAgentSessionWorkflowRun(sql: Sql, args: UpdateAgentSessionWorkflowRunArgs): Promise<UpdateAgentSessionWorkflowRunRow | null> {
     const rows = await sql.unsafe(updateAgentSessionWorkflowRunQuery, [args.workflowRunId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -497,7 +497,7 @@ export interface CreateAgentMessageRow {
 
 export async function createAgentMessage(sql: Sql, args: CreateAgentMessageArgs): Promise<CreateAgentMessageRow | null> {
     const rows = await sql.unsafe(createAgentMessageQuery, [args.sessionId, args.repositoryId, args.role, args.sequence]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -526,7 +526,7 @@ export interface GetNextAgentMessageSequenceRow {
 
 export async function getNextAgentMessageSequence(sql: Sql, args: GetNextAgentMessageSequenceArgs): Promise<GetNextAgentMessageSequenceRow | null> {
     const rows = await sql.unsafe(getNextAgentMessageSequenceQuery, [args.sessionId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -568,7 +568,7 @@ export interface CreateAgentMessageWithNextSequenceRow {
 
 export async function createAgentMessageWithNextSequence(sql: Sql, args: CreateAgentMessageWithNextSequenceArgs): Promise<CreateAgentMessageWithNextSequenceRow | null> {
     const rows = await sql.unsafe(createAgentMessageWithNextSequenceQuery, [args.role, args.sessionId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -609,7 +609,7 @@ export interface CreateAgentPartRow {
 
 export async function createAgentPart(sql: Sql, args: CreateAgentPartArgs): Promise<CreateAgentPartRow | null> {
     const rows = await sql.unsafe(createAgentPartQuery, [args.messageId, args.repositoryId, args.sessionId, args.partIndex, args.partType, args.content]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -707,7 +707,7 @@ export interface GetAgentSessionWorkflowRunIDRow {
 
 export async function getAgentSessionWorkflowRunID(sql: Sql, args: GetAgentSessionWorkflowRunIDArgs): Promise<GetAgentSessionWorkflowRunIDRow | null> {
     const rows = await sql.unsafe(getAgentSessionWorkflowRunIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -791,7 +791,7 @@ export interface CountAgentMessagesBySessionRow {
 
 export async function countAgentMessagesBySession(sql: Sql, args: CountAgentMessagesBySessionArgs): Promise<CountAgentMessagesBySessionRow | null> {
     const rows = await sql.unsafe(countAgentMessagesBySessionQuery, [args.sessionId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -901,7 +901,7 @@ export interface GetAgentSessionWithMessageCountRow {
 
 export async function getAgentSessionWithMessageCount(sql: Sql, args: GetAgentSessionWithMessageCountArgs): Promise<GetAgentSessionWithMessageCountRow | null> {
     const rows = await sql.unsafe(getAgentSessionWithMessageCountQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

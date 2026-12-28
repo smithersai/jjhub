@@ -76,7 +76,7 @@ export interface CreateReleaseRow {
 
 export async function createRelease(sql: Sql, args: CreateReleaseArgs): Promise<CreateReleaseRow | null> {
     const rows = await sql.unsafe(createReleaseQuery, [args.repositoryId, args.publisherId, args.tagName, args.target, args.title, args.body, args.sha, args.isDraft, args.isPrerelease, args.isTag, args.publishedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -142,7 +142,7 @@ export interface GetReleaseByIDRow {
 
 export async function getReleaseByID(sql: Sql, args: GetReleaseByIDArgs): Promise<GetReleaseByIDRow | null> {
     const rows = await sql.unsafe(getReleaseByIDQuery, [args.repositoryId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -208,7 +208,7 @@ export interface GetReleaseByTagRow {
 
 export async function getReleaseByTag(sql: Sql, args: GetReleaseByTagArgs): Promise<GetReleaseByTagRow | null> {
     const rows = await sql.unsafe(getReleaseByTagQuery, [args.repositoryId, args.tagName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -276,7 +276,7 @@ export interface GetLatestReleaseRow {
 
 export async function getLatestRelease(sql: Sql, args: GetLatestReleaseArgs): Promise<GetLatestReleaseRow | null> {
     const rows = await sql.unsafe(getLatestReleaseQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -384,7 +384,7 @@ export interface CountReleasesByRepoRow {
 
 export async function countReleasesByRepo(sql: Sql, args: CountReleasesByRepoArgs): Promise<CountReleasesByRepoRow | null> {
     const rows = await sql.unsafe(countReleasesByRepoQuery, [args.repositoryId, args.excludeDrafts, args.excludePrereleases]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -456,7 +456,7 @@ export interface UpdateReleaseRow {
 
 export async function updateRelease(sql: Sql, args: UpdateReleaseArgs): Promise<UpdateReleaseRow | null> {
     const rows = await sql.unsafe(updateReleaseQuery, [args.tagName, args.target, args.title, args.body, args.sha, args.isDraft, args.isPrerelease, args.isTag, args.publishedAt, args.repositoryId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -522,7 +522,7 @@ export interface DeleteReleaseRow {
 
 export async function deleteRelease(sql: Sql, args: DeleteReleaseArgs): Promise<DeleteReleaseRow | null> {
     const rows = await sql.unsafe(deleteReleaseQuery, [args.repositoryId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -588,7 +588,7 @@ export interface DeleteReleaseByTagRow {
 
 export async function deleteReleaseByTag(sql: Sql, args: DeleteReleaseByTagArgs): Promise<DeleteReleaseByTagRow | null> {
     const rows = await sql.unsafe(deleteReleaseByTagQuery, [args.repositoryId, args.tagName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

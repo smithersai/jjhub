@@ -367,7 +367,7 @@ export class RepoHostService {
     _limit?: number
   ): Promise<Result<{ items: Bookmark[]; nextCursor: string }, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     // Use jj bookmark list with a template that outputs parseable data.
@@ -423,7 +423,7 @@ export class RepoHostService {
     req: CreateBookmarkRequest
   ): Promise<Result<Bookmark, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const args = ["bookmark", "create", req.name];
@@ -432,7 +432,7 @@ export class RepoHostService {
     }
 
     const result = await execJJChecked(repoPath, args);
-    if (Result.isError(result)) return result;
+    if (Result.isError(result)) return Result.err(result.error);
 
     // Fetch the bookmark details after creation
     const showResult = await execJJ(repoPath, [
@@ -475,11 +475,11 @@ export class RepoHostService {
     name: string
   ): Promise<Result<void, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJChecked(repoPath, ["bookmark", "delete", name]);
-    if (Result.isError(result)) return result;
+    if (Result.isError(result)) return Result.err(result.error);
 
     return Result.ok(undefined);
   }
@@ -499,7 +499,7 @@ export class RepoHostService {
     limit?: number
   ): Promise<Result<{ items: Change[]; nextCursor: string }, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const effectiveLimit = limit ?? 30;
@@ -542,7 +542,7 @@ export class RepoHostService {
     changeId: string
   ): Promise<Result<Change, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
@@ -582,7 +582,7 @@ export class RepoHostService {
     changeId: string
   ): Promise<Result<ChangeDiff, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     // Get the unified diff output
@@ -619,7 +619,7 @@ export class RepoHostService {
     changeId: string
   ): Promise<Result<ChangeFile[], APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
@@ -666,7 +666,7 @@ export class RepoHostService {
     changeId: string
   ): Promise<Result<ChangeConflict[], APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
@@ -732,7 +732,7 @@ export class RepoHostService {
     filePath: string
   ): Promise<Result<FileContent, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJ(repoPath, [
@@ -780,7 +780,7 @@ export class RepoHostService {
     limit?: number
   ): Promise<Result<{ items: Operation[]; nextCursor: string }, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const effectiveLimit = limit ?? 30;
@@ -852,7 +852,7 @@ export class RepoHostService {
     repo: string
   ): Promise<Result<void, APIError>> {
     const pathResult = await this.ensureRepo(owner, repo);
-    if (Result.isError(pathResult)) return pathResult;
+    if (Result.isError(pathResult)) return Result.err(pathResult.error);
     const repoPath = pathResult.value;
 
     const result = await execJJChecked(repoPath, ["git", "import"]);

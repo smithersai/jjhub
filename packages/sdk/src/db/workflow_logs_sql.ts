@@ -21,7 +21,7 @@ export interface GetWorkflowTaskForRunnerRow {
 
 export async function getWorkflowTaskForRunner(sql: Sql, args: GetWorkflowTaskForRunnerArgs): Promise<GetWorkflowTaskForRunnerRow | null> {
     const rows = await sql.unsafe(getWorkflowTaskForRunnerQuery, [args.taskId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -56,7 +56,7 @@ export interface GetWorkflowTaskRuntimeContextRow {
 
 export async function getWorkflowTaskRuntimeContext(sql: Sql, args: GetWorkflowTaskRuntimeContextArgs): Promise<GetWorkflowTaskRuntimeContextRow | null> {
     const rows = await sql.unsafe(getWorkflowTaskRuntimeContextQuery, [args.taskId, args.workflowRunId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -99,7 +99,7 @@ export interface InsertWorkflowLogRow {
 
 export async function insertWorkflowLog(sql: Sql, args: InsertWorkflowLogArgs): Promise<InsertWorkflowLogRow | null> {
     const rows = await sql.unsafe(insertWorkflowLogQuery, [args.workflowRunId, args.workflowStepId, args.sequence, args.stream, args.entry]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -156,7 +156,7 @@ export interface InsertWorkflowLogNextSequenceRow {
 
 export async function insertWorkflowLogNextSequence(sql: Sql, args: InsertWorkflowLogNextSequenceArgs): Promise<InsertWorkflowLogNextSequenceRow | null> {
     const rows = await sql.unsafe(insertWorkflowLogNextSequenceQuery, [args.workflowStepId, args.workflowRunId, args.stream, args.entry]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -219,7 +219,7 @@ export interface GetWorkflowRunByIDAndRepoRow {
 
 export async function getWorkflowRunByIDAndRepo(sql: Sql, args: GetWorkflowRunByIDAndRepoArgs): Promise<GetWorkflowRunByIDAndRepoRow | null> {
     const rows = await sql.unsafe(getWorkflowRunByIDAndRepoQuery, [args.runId, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

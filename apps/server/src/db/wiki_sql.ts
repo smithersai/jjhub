@@ -15,7 +15,7 @@ export interface CountWikiPagesByRepoRow {
 
 export async function countWikiPagesByRepo(sql: Sql, args: CountWikiPagesByRepoArgs): Promise<CountWikiPagesByRepoRow | null> {
     const rows = await sql.unsafe(countWikiPagesByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -94,7 +94,7 @@ export interface CountSearchWikiPagesByRepoRow {
 
 export async function countSearchWikiPagesByRepo(sql: Sql, args: CountSearchWikiPagesByRepoArgs): Promise<CountSearchWikiPagesByRepoRow | null> {
     const rows = await sql.unsafe(countSearchWikiPagesByRepoQuery, [args.repositoryId, args.query]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -201,7 +201,7 @@ export interface GetWikiPageBySlugRow {
 
 export async function getWikiPageBySlug(sql: Sql, args: GetWikiPageBySlugArgs): Promise<GetWikiPageBySlugRow | null> {
     const rows = await sql.unsafe(getWikiPageBySlugQuery, [args.repositoryId, args.slug]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -244,7 +244,7 @@ export interface CreateWikiPageRow {
 
 export async function createWikiPage(sql: Sql, args: CreateWikiPageArgs): Promise<CreateWikiPageRow | null> {
     const rows = await sql.unsafe(createWikiPageQuery, [args.repositoryId, args.slug, args.title, args.body, args.authorId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -291,7 +291,7 @@ export interface UpdateWikiPageRow {
 
 export async function updateWikiPage(sql: Sql, args: UpdateWikiPageArgs): Promise<UpdateWikiPageRow | null> {
     const rows = await sql.unsafe(updateWikiPageQuery, [args.id, args.slug, args.title, args.body, args.authorId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

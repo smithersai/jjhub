@@ -163,7 +163,7 @@ export interface CountSearchRepositoriesFTSRow {
 
 export async function countSearchRepositoriesFTS(sql: Sql, args: CountSearchRepositoriesFTSArgs): Promise<CountSearchRepositoriesFTSRow | null> {
     const rows = await sql.unsafe(countSearchRepositoriesFTSQuery, [args.query, args.viewerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -409,7 +409,7 @@ export interface CountSearchIssuesFTSRow {
 
 export async function countSearchIssuesFTS(sql: Sql, args: CountSearchIssuesFTSArgs): Promise<CountSearchIssuesFTSRow | null> {
     const rows = await sql.unsafe(countSearchIssuesFTSQuery, [args.query, args.stateFilter, args.labelFilter, args.assigneeFilter, args.milestoneFilter, args.viewerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -558,7 +558,7 @@ export interface CountSearchCodeFTSRow {
 
 export async function countSearchCodeFTS(sql: Sql, args: CountSearchCodeFTSArgs): Promise<CountSearchCodeFTSRow | null> {
     const rows = await sql.unsafe(countSearchCodeFTSQuery, [args.query, args.viewerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -607,7 +607,7 @@ export interface UpsertCodeSearchDocumentRow {
 
 export async function upsertCodeSearchDocument(sql: Sql, args: UpsertCodeSearchDocumentArgs): Promise<UpsertCodeSearchDocumentRow | null> {
     const rows = await sql.unsafe(upsertCodeSearchDocumentQuery, [args.repositoryId, args.filePath, args.content]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -693,7 +693,7 @@ export interface CountSearchUsersFTSRow {
 
 export async function countSearchUsersFTS(sql: Sql, args: CountSearchUsersFTSArgs): Promise<CountSearchUsersFTSRow | null> {
     const rows = await sql.unsafe(countSearchUsersFTSQuery, [args.query]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

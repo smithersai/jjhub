@@ -25,7 +25,7 @@ export interface CreateDeployKeyRow {
 
 export async function createDeployKey(sql: Sql, args: CreateDeployKeyArgs): Promise<CreateDeployKeyRow | null> {
     const rows = await sql.unsafe(createDeployKeyQuery, [args.repositoryId, args.title, args.keyFingerprint, args.publicKey, args.readOnly]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -93,7 +93,7 @@ export interface GetDeployKeyByIDRow {
 
 export async function getDeployKeyByID(sql: Sql, args: GetDeployKeyByIDArgs): Promise<GetDeployKeyByIDRow | null> {
     const rows = await sql.unsafe(getDeployKeyByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -131,7 +131,7 @@ export interface GetDeployKeyByFingerprintRow {
 
 export async function getDeployKeyByFingerprint(sql: Sql, args: GetDeployKeyByFingerprintArgs): Promise<GetDeployKeyByFingerprintRow | null> {
     const rows = await sql.unsafe(getDeployKeyByFingerprintQuery, [args.repositoryId, args.keyFingerprint]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -168,7 +168,7 @@ export interface GetAnyDeployKeyByFingerprintRow {
 
 export async function getAnyDeployKeyByFingerprint(sql: Sql, args: GetAnyDeployKeyByFingerprintArgs): Promise<GetAnyDeployKeyByFingerprintRow | null> {
     const rows = await sql.unsafe(getAnyDeployKeyByFingerprintQuery, [args.keyFingerprint]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

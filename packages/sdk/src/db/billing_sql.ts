@@ -24,7 +24,7 @@ export interface GetBillingAccountByOwnerRow {
 
 export async function getBillingAccountByOwner(sql: Sql, args: GetBillingAccountByOwnerArgs): Promise<GetBillingAccountByOwnerRow | null> {
     const rows = await sql.unsafe(getBillingAccountByOwnerQuery, [args.ownerType, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -62,7 +62,7 @@ export interface GetBillingAccountByStripeCustomerIDRow {
 
 export async function getBillingAccountByStripeCustomerID(sql: Sql, args: GetBillingAccountByStripeCustomerIDArgs): Promise<GetBillingAccountByStripeCustomerIDRow | null> {
     const rows = await sql.unsafe(getBillingAccountByStripeCustomerIDQuery, [args.stripeCustomerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -121,7 +121,7 @@ export interface UpsertBillingAccountRow {
 
 export async function upsertBillingAccount(sql: Sql, args: UpsertBillingAccountArgs): Promise<UpsertBillingAccountRow | null> {
     const rows = await sql.unsafe(upsertBillingAccountQuery, [args.ownerType, args.ownerId, args.stripeCustomerId, args.stripeCustomerEmail, args.stripeCustomerName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -221,7 +221,7 @@ export interface UpsertBillingSubscriptionRow {
 
 export async function upsertBillingSubscription(sql: Sql, args: UpsertBillingSubscriptionArgs): Promise<UpsertBillingSubscriptionRow | null> {
     const rows = await sql.unsafe(upsertBillingSubscriptionQuery, [args.billingAccountId, args.stripeSubscriptionId, args.stripePriceId, args.planKey, args.billingInterval, args.status, args.quantity, args.trialEnd, args.currentPeriodStart, args.currentPeriodEnd, args.cancelAtPeriodEnd, args.canceledAt, args.rawPayload]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -277,7 +277,7 @@ export interface GetLatestBillingSubscriptionByAccountRow {
 
 export async function getLatestBillingSubscriptionByAccount(sql: Sql, args: GetLatestBillingSubscriptionByAccountArgs): Promise<GetLatestBillingSubscriptionByAccountRow | null> {
     const rows = await sql.unsafe(getLatestBillingSubscriptionByAccountQuery, [args.billingAccountId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -404,7 +404,7 @@ export interface UpsertBillingEntitlementRow {
 
 export async function upsertBillingEntitlement(sql: Sql, args: UpsertBillingEntitlementArgs): Promise<UpsertBillingEntitlementRow | null> {
     const rows = await sql.unsafe(upsertBillingEntitlementQuery, [args.billingAccountId, args.featureKey, args.active, args.lastSyncedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -516,7 +516,7 @@ export interface UpsertBillingUsageCounterRow {
 
 export async function upsertBillingUsageCounter(sql: Sql, args: UpsertBillingUsageCounterArgs): Promise<UpsertBillingUsageCounterRow | null> {
     const rows = await sql.unsafe(upsertBillingUsageCounterQuery, [args.ownerType, args.ownerId, args.metricKey, args.periodStart, args.periodEnd, args.includedQuantity, args.consumedQuantity, args.overageQuantity, args.lastReportedMeterEventId, args.lastSyncedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -608,7 +608,7 @@ export interface CountPrivateReposByOwnerRow {
 
 export async function countPrivateReposByOwner(sql: Sql, args: CountPrivateReposByOwnerArgs): Promise<CountPrivateReposByOwnerRow | null> {
     const rows = await sql.unsafe(countPrivateReposByOwnerQuery, [args.ownerType, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -661,7 +661,7 @@ export interface SumStorageBytesByOwnerRow {
 
 export async function sumStorageBytesByOwner(sql: Sql, args: SumStorageBytesByOwnerArgs): Promise<SumStorageBytesByOwnerRow | null> {
     const rows = await sql.unsafe(sumStorageBytesByOwnerQuery, [args.ownerType, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -708,7 +708,7 @@ export interface SumWorkflowMinutesByOwnerRow {
 
 export async function sumWorkflowMinutesByOwner(sql: Sql, args: SumWorkflowMinutesByOwnerArgs): Promise<SumWorkflowMinutesByOwnerRow | null> {
     const rows = await sql.unsafe(sumWorkflowMinutesByOwnerQuery, [args.periodStart, args.periodEnd, args.ownerType, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -750,7 +750,7 @@ export interface CountAgentRunsByOwnerRow {
 
 export async function countAgentRunsByOwner(sql: Sql, args: CountAgentRunsByOwnerArgs): Promise<CountAgentRunsByOwnerRow | null> {
     const rows = await sql.unsafe(countAgentRunsByOwnerQuery, [args.periodStart, args.periodEnd, args.ownerType, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -781,7 +781,7 @@ export interface GetCreditBalanceRow {
 
 export async function getCreditBalance(sql: Sql, args: GetCreditBalanceArgs): Promise<GetCreditBalanceRow | null> {
     const rows = await sql.unsafe(getCreditBalanceQuery, [args.billingAccountId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -817,7 +817,7 @@ export interface UpsertCreditBalanceRow {
 
 export async function upsertCreditBalance(sql: Sql, args: UpsertCreditBalanceArgs): Promise<UpsertCreditBalanceRow | null> {
     const rows = await sql.unsafe(upsertCreditBalanceQuery, [args.billingAccountId, args.balanceCents, args.lastGrantAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -866,7 +866,7 @@ export interface InsertCreditLedgerEntryRow {
 
 export async function insertCreditLedgerEntry(sql: Sql, args: InsertCreditLedgerEntryArgs): Promise<InsertCreditLedgerEntryRow | null> {
     const rows = await sql.unsafe(insertCreditLedgerEntryQuery, [args.billingAccountId, args.amountCents, args.balanceAfterCents, args.reason, args.category, args.metricKey, args.idempotencyKey]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -938,7 +938,7 @@ export interface CountCreditLedgerByAccountRow {
 
 export async function countCreditLedgerByAccount(sql: Sql, args: CountCreditLedgerByAccountArgs): Promise<CountCreditLedgerByAccountRow | null> {
     const rows = await sql.unsafe(countCreditLedgerByAccountQuery, [args.billingAccountId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -973,7 +973,7 @@ export interface GetCreditLedgerByIdempotencyKeyRow {
 
 export async function getCreditLedgerByIdempotencyKey(sql: Sql, args: GetCreditLedgerByIdempotencyKeyArgs): Promise<GetCreditLedgerByIdempotencyKeyRow | null> {
     const rows = await sql.unsafe(getCreditLedgerByIdempotencyKeyQuery, [args.billingAccountId, args.idempotencyKey]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1054,7 +1054,7 @@ export interface GetUsageCounterByMetricRow {
 
 export async function getUsageCounterByMetric(sql: Sql, args: GetUsageCounterByMetricArgs): Promise<GetUsageCounterByMetricRow | null> {
     const rows = await sql.unsafe(getUsageCounterByMetricQuery, [args.ownerType, args.ownerId, args.metricKey, args.periodStart, args.periodEnd]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1122,7 +1122,7 @@ export interface IncrementUsageCounterRow {
 
 export async function incrementUsageCounter(sql: Sql, args: IncrementUsageCounterArgs): Promise<IncrementUsageCounterRow | null> {
     const rows = await sql.unsafe(incrementUsageCounterQuery, [args.ownerType, args.ownerId, args.metricKey, args.periodStart, args.periodEnd, args.includedQuantity, args.consumedQuantity]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -23,7 +23,7 @@ export interface AddReactionRow {
 
 export async function addReaction(sql: Sql, args: AddReactionArgs): Promise<AddReactionRow | null> {
     const rows = await sql.unsafe(addReactionQuery, [args.userId, args.targetType, args.targetId, args.emoji]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -86,7 +86,7 @@ export interface CountReactionsRow {
 
 export async function countReactions(sql: Sql, args: CountReactionsArgs): Promise<CountReactionsRow | null> {
     const rows = await sql.unsafe(countReactionsQuery, [args.targetType, args.targetId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

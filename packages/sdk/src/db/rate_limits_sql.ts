@@ -110,7 +110,7 @@ export interface ConsumeSearchRateLimitTokenRow {
 
 export async function consumeSearchRateLimitToken(sql: Sql, args: ConsumeSearchRateLimitTokenArgs): Promise<ConsumeSearchRateLimitTokenRow | null> {
     const rows = await sql.unsafe(consumeSearchRateLimitTokenQuery, [args.scope, args.principalKey, args.capacity, args.refillPerSecond, args.nowAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

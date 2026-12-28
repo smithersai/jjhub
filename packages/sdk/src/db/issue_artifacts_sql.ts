@@ -91,7 +91,7 @@ export interface CreateIssueArtifactRow {
 
 export async function createIssueArtifact(sql: Sql, args: CreateIssueArtifactArgs): Promise<CreateIssueArtifactRow | null> {
     const rows = await sql.unsafe(createIssueArtifactQuery, [args.repositoryId, args.issueId, args.name, args.stepName, args.size, args.contentType, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -157,7 +157,7 @@ export interface ConfirmIssueArtifactUploadRow {
 
 export async function confirmIssueArtifactUpload(sql: Sql, args: ConfirmIssueArtifactUploadArgs): Promise<ConfirmIssueArtifactUploadRow | null> {
     const rows = await sql.unsafe(confirmIssueArtifactUploadQuery, [args.issueId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -277,7 +277,7 @@ export interface GetIssueArtifactByNameRow {
 
 export async function getIssueArtifactByName(sql: Sql, args: GetIssueArtifactByNameArgs): Promise<GetIssueArtifactByNameRow | null> {
     const rows = await sql.unsafe(getIssueArtifactByNameQuery, [args.issueId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -404,7 +404,7 @@ export interface GetIssueIDByRepoAndNumberRow {
 
 export async function getIssueIDByRepoAndNumber(sql: Sql, args: GetIssueIDByRepoAndNumberArgs): Promise<GetIssueIDByRepoAndNumberRow | null> {
     const rows = await sql.unsafe(getIssueIDByRepoAndNumberQuery, [args.repositoryId, args.number]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

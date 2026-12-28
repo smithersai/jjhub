@@ -26,7 +26,7 @@ export interface CreateMilestoneRow {
 
 export async function createMilestone(sql: Sql, args: CreateMilestoneArgs): Promise<CreateMilestoneRow | null> {
     const rows = await sql.unsafe(createMilestoneQuery, [args.repositoryId, args.title, args.description, args.dueDate]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -102,7 +102,7 @@ export interface CountMilestonesByRepoRow {
 
 export async function countMilestonesByRepo(sql: Sql, args: CountMilestonesByRepoArgs): Promise<CountMilestonesByRepoRow | null> {
     const rows = await sql.unsafe(countMilestonesByRepoQuery, [args.repositoryId, args.state]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -136,7 +136,7 @@ export interface GetMilestoneByIDRow {
 
 export async function getMilestoneByID(sql: Sql, args: GetMilestoneByIDArgs): Promise<GetMilestoneByIDRow | null> {
     const rows = await sql.unsafe(getMilestoneByIDQuery, [args.repositoryId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -189,7 +189,7 @@ export interface UpdateMilestoneRow {
 
 export async function updateMilestone(sql: Sql, args: UpdateMilestoneArgs): Promise<UpdateMilestoneRow | null> {
     const rows = await sql.unsafe(updateMilestoneQuery, [args.repositoryId, args.id, args.title, args.description, args.state, args.dueDate, args.closedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

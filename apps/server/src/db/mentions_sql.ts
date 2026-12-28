@@ -29,7 +29,7 @@ export interface CreateMentionRow {
 
 export async function createMention(sql: Sql, args: CreateMentionArgs): Promise<CreateMentionRow | null> {
     const rows = await sql.unsafe(createMentionQuery, [args.repositoryId, args.issueId, args.landingRequestId, args.commentType, args.commentId, args.userId, args.mentionedUserId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -101,7 +101,7 @@ export interface CountMentionsForUserRow {
 
 export async function countMentionsForUser(sql: Sql, args: CountMentionsForUserArgs): Promise<CountMentionsForUserRow | null> {
     const rows = await sql.unsafe(countMentionsForUserQuery, [args.mentionedUserId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

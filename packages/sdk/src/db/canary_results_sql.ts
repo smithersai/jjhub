@@ -79,7 +79,7 @@ export interface UpsertCanaryResultRow {
 
 export async function upsertCanaryResult(sql: Sql, args: UpsertCanaryResultArgs): Promise<UpsertCanaryResultRow | null> {
     const rows = await sql.unsafe(upsertCanaryResultQuery, [args.suite, args.testName, args.status, args.durationSeconds, args.errorMessage, args.runId, args.reportedAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

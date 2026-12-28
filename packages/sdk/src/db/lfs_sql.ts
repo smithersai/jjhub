@@ -23,7 +23,7 @@ export interface CreateLFSObjectRow {
 
 export async function createLFSObject(sql: Sql, args: CreateLFSObjectArgs): Promise<CreateLFSObjectRow | null> {
     const rows = await sql.unsafe(createLFSObjectQuery, [args.repositoryId, args.oid, args.size, args.gcsPath]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -59,7 +59,7 @@ export interface GetLFSObjectByOIDRow {
 
 export async function getLFSObjectByOID(sql: Sql, args: GetLFSObjectByOIDArgs): Promise<GetLFSObjectByOIDRow | null> {
     const rows = await sql.unsafe(getLFSObjectByOIDQuery, [args.repositoryId, args.oid]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -122,7 +122,7 @@ export interface CountLFSObjectsRow {
 
 export async function countLFSObjects(sql: Sql, args: CountLFSObjectsArgs): Promise<CountLFSObjectsRow | null> {
     const rows = await sql.unsafe(countLFSObjectsQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -166,7 +166,7 @@ export interface CreateLFSLockRow {
 
 export async function createLFSLock(sql: Sql, args: CreateLFSLockArgs): Promise<CreateLFSLockRow | null> {
     const rows = await sql.unsafe(createLFSLockQuery, [args.repositoryId, args.path, args.ownerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -200,7 +200,7 @@ export interface GetLFSLockByPathRow {
 
 export async function getLFSLockByPath(sql: Sql, args: GetLFSLockByPathArgs): Promise<GetLFSLockByPathRow | null> {
     const rows = await sql.unsafe(getLFSLockByPathQuery, [args.repositoryId, args.path]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -260,7 +260,7 @@ export interface CountLFSLocksRow {
 
 export async function countLFSLocks(sql: Sql, args: CountLFSLocksArgs): Promise<CountLFSLocksRow | null> {
     const rows = await sql.unsafe(countLFSLocksQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

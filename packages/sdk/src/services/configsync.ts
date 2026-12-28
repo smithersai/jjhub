@@ -272,7 +272,7 @@ export function parseConfigFiles(files: Map<string, string>): Result<ParsedConfi
   const configContent = files.get(CONFIG_FILE_PATH);
   if (configContent !== undefined) {
     const cfgResult = parseConfigFile(configContent);
-    if (Result.isError(cfgResult)) return cfgResult;
+    if (Result.isError(cfgResult)) return Result.err(cfgResult.error);
     parsed.configFilePresent = true;
     parsed.config = cfgResult.value;
   }
@@ -280,7 +280,7 @@ export function parseConfigFiles(files: Map<string, string>): Result<ParsedConfi
   const bookmarksContent = files.get(PROTECTED_BOOKMARKS_FILE_PATH);
   if (bookmarksContent !== undefined) {
     const rulesResult = parseProtectedBookmarksFile(bookmarksContent);
-    if (Result.isError(rulesResult)) return rulesResult;
+    if (Result.isError(rulesResult)) return Result.err(rulesResult.error);
     parsed.protectedBookmarksFilePresent = true;
     parsed.protectedBookmarks = rulesResult.value;
   }
@@ -288,7 +288,7 @@ export function parseConfigFiles(files: Map<string, string>): Result<ParsedConfi
   const labelsContent = files.get(LABELS_FILE_PATH);
   if (labelsContent !== undefined) {
     const labelsResult = parseLabelsFile(labelsContent);
-    if (Result.isError(labelsResult)) return labelsResult;
+    if (Result.isError(labelsResult)) return Result.err(labelsResult.error);
     parsed.labelsFilePresent = true;
     parsed.labels = labelsResult.value;
   }
@@ -296,7 +296,7 @@ export function parseConfigFiles(files: Map<string, string>): Result<ParsedConfi
   const webhooksContent = files.get(WEBHOOKS_FILE_PATH);
   if (webhooksContent !== undefined) {
     const webhooksResult = parseWebhooksFile(webhooksContent);
-    if (Result.isError(webhooksResult)) return webhooksResult;
+    if (Result.isError(webhooksResult)) return Result.err(webhooksResult.error);
     parsed.webhooksFilePresent = true;
     parsed.webhooks = webhooksResult.value;
   }
@@ -414,7 +414,7 @@ function parseProtectedBookmarksFile(content: string): Result<ProtectedBookmarkR
   }
 
   const decoded = decodeYAMLStrict<RawProtectedBookmarksFile>(PROTECTED_BOOKMARKS_FILE_PATH, content);
-  if (Result.isError(decoded)) return decoded;
+  if (Result.isError(decoded)) return Result.err(decoded.error);
   const raw = decoded.value;
 
   if (!raw.protected_bookmarks) {
@@ -488,7 +488,7 @@ function parseLabelsFile(content: string): Result<LabelDefinition[], Error> {
   }
 
   const decoded = decodeYAMLStrict<RawLabelsFile>(LABELS_FILE_PATH, content);
-  if (Result.isError(decoded)) return decoded;
+  if (Result.isError(decoded)) return Result.err(decoded.error);
   const raw = decoded.value;
 
   if (!raw.labels) {
@@ -533,7 +533,7 @@ function parseWebhooksFile(content: string): Result<WebhookDefinition[], Error> 
   }
 
   const decoded = decodeYAMLStrict<RawWebhooksFile>(WEBHOOKS_FILE_PATH, content);
-  if (Result.isError(decoded)) return decoded;
+  if (Result.isError(decoded)) return Result.err(decoded.error);
   const raw = decoded.value;
 
   if (!raw.webhooks) {
@@ -748,7 +748,7 @@ export class ConfigSyncService {
     );
     if (Result.isError(parsedResult)) {
       await this.logFailure(input, parsedResult.error, "");
-      return parsedResult;
+      return Result.err(parsedResult.error);
     }
     return this.syncParsedConfig(input, parsedResult.value);
   }
@@ -780,7 +780,7 @@ export class ConfigSyncService {
     const planResult = await this.buildPlan(repository, parsed);
     if (Result.isError(planResult)) {
       await this.logFailure(input, planResult.error, repository.name);
-      return planResult;
+      return Result.err(planResult.error);
     }
     const plan = planResult.value;
 
@@ -861,7 +861,7 @@ export class ConfigSyncService {
         current,
         parsed.labels,
       );
-      if (Result.isError(labelResult)) return labelResult;
+      if (Result.isError(labelResult)) return Result.err(labelResult.error);
       const { create, update, del, changes, warnings } = labelResult.value;
       plan.labelsCreate = create;
       plan.labelsUpdate = update;
@@ -880,7 +880,7 @@ export class ConfigSyncService {
         current,
         parsed.webhooks,
       );
-      if (Result.isError(webhookResult)) return webhookResult;
+      if (Result.isError(webhookResult)) return Result.err(webhookResult.error);
       const { create, update, del, changes } = webhookResult.value;
       plan.webhooksCreate = create;
       plan.webhooksUpdate = update;
@@ -1010,7 +1010,7 @@ export class ConfigSyncService {
     for (const hook of desired) {
       // Resolve secret reference
       const resolvedSecretResult = await this.resolveSecretReference(repositoryId, hook.secret);
-      if (Result.isError(resolvedSecretResult)) return resolvedSecretResult;
+      if (Result.isError(resolvedSecretResult)) return Result.err(resolvedSecretResult.error);
       const resolvedSecret = resolvedSecretResult.value;
 
       let encryptedSecret: string;
@@ -1427,7 +1427,7 @@ function buildProtectedBookmarkChanges(
 // Plan application — matching Go's applyPlan
 // ---------------------------------------------------------------------------
 
-async function applyPlan(sql: Sql, plan: SyncPlan): Promise<void> {
+async function applyPlan(sql: Pick<Sql, "unsafe">, plan: SyncPlan): Promise<void> {
   if (plan.repoUpdate) {
     const updated = await updateRepoConfigState(sql, plan.repoUpdate);
     if (!updated) {

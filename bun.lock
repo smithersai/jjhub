@@ -41,6 +41,7 @@
         "@jjhub/sdk": "workspace:*",
         "better-result": "^2.8.2",
         "hono": "latest",
+        "postgres": "latest",
         "ssh2": "latest",
       },
       "devDependencies": {
@@ -60,6 +61,7 @@
         "solid-js": "^1.9.11",
       },
       "devDependencies": {
+        "@types/node": "^20.11.0",
         "@types/react": "^18.3.18",
         "tsup": "^8.4.0",
         "tsx": "^4.19.4",
@@ -142,6 +144,7 @@
       "version": "0.0.1",
       "dependencies": {
         "@jjhub/sdk": "workspace:*",
+        "@jjhub/server": "workspace:*",
         "nanostores": "^1.1.1",
         "solid-js": "^1.9.11",
       },

@@ -91,7 +91,7 @@ export interface CreateWorkflowArtifactRow {
 
 export async function createWorkflowArtifact(sql: Sql, args: CreateWorkflowArtifactArgs): Promise<CreateWorkflowArtifactRow | null> {
     const rows = await sql.unsafe(createWorkflowArtifactQuery, [args.repositoryId, args.workflowRunId, args.name, args.size, args.contentType, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -163,7 +163,7 @@ export interface ConfirmWorkflowArtifactUploadRow {
 
 export async function confirmWorkflowArtifactUpload(sql: Sql, args: ConfirmWorkflowArtifactUploadArgs): Promise<ConfirmWorkflowArtifactUploadRow | null> {
     const rows = await sql.unsafe(confirmWorkflowArtifactUploadQuery, [args.workflowRunId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -202,7 +202,7 @@ export interface GetWorkflowDefinitionNameByRunIDRow {
 
 export async function getWorkflowDefinitionNameByRunID(sql: Sql, args: GetWorkflowDefinitionNameByRunIDArgs): Promise<GetWorkflowDefinitionNameByRunIDRow | null> {
     const rows = await sql.unsafe(getWorkflowDefinitionNameByRunIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -320,7 +320,7 @@ export interface GetWorkflowArtifactByNameRow {
 
 export async function getWorkflowArtifactByName(sql: Sql, args: GetWorkflowArtifactByNameArgs): Promise<GetWorkflowArtifactByNameRow | null> {
     const rows = await sql.unsafe(getWorkflowArtifactByNameQuery, [args.workflowRunId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -490,7 +490,7 @@ export interface AttachWorkflowArtifactToReleaseRow {
 
 export async function attachWorkflowArtifactToRelease(sql: Sql, args: AttachWorkflowArtifactToReleaseArgs): Promise<AttachWorkflowArtifactToReleaseRow | null> {
     const rows = await sql.unsafe(attachWorkflowArtifactToReleaseQuery, [args.releaseTag, args.releaseAssetName, args.workflowRunId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -54,7 +54,7 @@ export interface UpsertChangeRow {
 
 export async function upsertChange(sql: Sql, args: UpsertChangeArgs): Promise<UpsertChangeRow | null> {
     const rows = await sql.unsafe(upsertChangeQuery, [args.repositoryId, args.changeId, args.commitId, args.description, args.authorName, args.authorEmail, args.hasConflict, args.isEmpty, args.parentChangeIds]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -102,7 +102,7 @@ export interface GetChangeByChangeIDRow {
 
 export async function getChangeByChangeID(sql: Sql, args: GetChangeByChangeIDArgs): Promise<GetChangeByChangeIDRow | null> {
     const rows = await sql.unsafe(getChangeByChangeIDQuery, [args.repositoryId, args.changeId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -137,7 +137,7 @@ export interface CountChangesByRepoRow {
 
 export async function countChangesByRepo(sql: Sql, args: CountChangesByRepoArgs): Promise<CountChangesByRepoRow | null> {
     const rows = await sql.unsafe(countChangesByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

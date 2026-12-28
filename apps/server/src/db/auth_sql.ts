@@ -26,7 +26,7 @@ export interface CreateAuthSessionRow {
 
 export async function createAuthSession(sql: Sql, args: CreateAuthSessionArgs): Promise<CreateAuthSessionRow | null> {
     const rows = await sql.unsafe(createAuthSessionQuery, [args.sessionKey, args.userId, args.username, args.isAdmin, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -64,7 +64,7 @@ export interface GetAuthSessionBySessionKeyRow {
 
 export async function getAuthSessionBySessionKey(sql: Sql, args: GetAuthSessionBySessionKeyArgs): Promise<GetAuthSessionBySessionKeyRow | null> {
     const rows = await sql.unsafe(getAuthSessionBySessionKeyQuery, [args.sessionKey]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -112,7 +112,7 @@ export interface CreateAuthNonceRow {
 
 export async function createAuthNonce(sql: Sql, args: CreateAuthNonceArgs): Promise<CreateAuthNonceRow | null> {
     const rows = await sql.unsafe(createAuthNonceQuery, [args.nonce, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -158,7 +158,7 @@ export interface CreateOAuthStateRow {
 
 export async function createOAuthState(sql: Sql, args: CreateOAuthStateArgs): Promise<CreateOAuthStateRow | null> {
     const rows = await sql.unsafe(createOAuthStateQuery, [args.state, args.contextHash, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -243,7 +243,7 @@ export interface UpsertEmailAddressRow {
 
 export async function upsertEmailAddress(sql: Sql, args: UpsertEmailAddressArgs): Promise<UpsertEmailAddressRow | null> {
     const rows = await sql.unsafe(upsertEmailAddressQuery, [args.userId, args.isPrimary, args.email, args.lowerEmail, args.isActivated]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -353,7 +353,7 @@ export interface RefreshAuthSessionRow {
 
 export async function refreshAuthSession(sql: Sql, args: RefreshAuthSessionArgs): Promise<RefreshAuthSessionRow | null> {
     const rows = await sql.unsafe(refreshAuthSessionQuery, [args.expiresAt, args.sessionKey]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -402,7 +402,7 @@ export interface CreateAccessTokenRow {
 
 export async function createAccessToken(sql: Sql, args: CreateAccessTokenArgs): Promise<CreateAccessTokenRow | null> {
     const rows = await sql.unsafe(createAccessTokenQuery, [args.userId, args.name, args.tokenHash, args.tokenLastEight, args.scopes]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -514,7 +514,7 @@ export interface GetAccessTokenByIDRow {
 
 export async function getAccessTokenByID(sql: Sql, args: GetAccessTokenByIDArgs): Promise<GetAccessTokenByIDRow | null> {
     const rows = await sql.unsafe(getAccessTokenByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -625,7 +625,7 @@ export interface GetEmailByIDRow {
 
 export async function getEmailByID(sql: Sql, args: GetEmailByIDArgs): Promise<GetEmailByIDRow | null> {
     const rows = await sql.unsafe(getEmailByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -694,7 +694,7 @@ export interface GetPrimaryEmailRow {
 
 export async function getPrimaryEmail(sql: Sql, args: GetPrimaryEmailArgs): Promise<GetPrimaryEmailRow | null> {
     const rows = await sql.unsafe(getPrimaryEmailQuery, [args.userId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -742,7 +742,7 @@ export interface CreateEmailVerificationTokenRow {
 
 export async function createEmailVerificationToken(sql: Sql, args: CreateEmailVerificationTokenArgs): Promise<CreateEmailVerificationTokenRow | null> {
     const rows = await sql.unsafe(createEmailVerificationTokenQuery, [args.userId, args.email, args.tokenHash, args.tokenType, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -828,7 +828,7 @@ export interface CreateOAuthAccountRow {
 
 export async function createOAuthAccount(sql: Sql, args: CreateOAuthAccountArgs): Promise<CreateOAuthAccountRow | null> {
     const rows = await sql.unsafe(createOAuthAccountQuery, [args.userId, args.provider, args.providerUserId, args.accessTokenEncrypted, args.refreshTokenEncrypted, args.profileData]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -872,7 +872,7 @@ export interface GetOAuthAccountByProviderRow {
 
 export async function getOAuthAccountByProvider(sql: Sql, args: GetOAuthAccountByProviderArgs): Promise<GetOAuthAccountByProviderRow | null> {
     const rows = await sql.unsafe(getOAuthAccountByProviderQuery, [args.provider, args.providerUserId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -916,7 +916,7 @@ export interface GetOAuthAccountByProviderUserIDRow {
 
 export async function getOAuthAccountByProviderUserID(sql: Sql, args: GetOAuthAccountByProviderUserIDArgs): Promise<GetOAuthAccountByProviderUserIDRow | null> {
     const rows = await sql.unsafe(getOAuthAccountByProviderUserIDQuery, [args.provider, args.providerUserId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -984,7 +984,7 @@ export interface UpsertOAuthAccountRow {
 
 export async function upsertOAuthAccount(sql: Sql, args: UpsertOAuthAccountArgs): Promise<UpsertOAuthAccountRow | null> {
     const rows = await sql.unsafe(upsertOAuthAccountQuery, [args.userId, args.provider, args.providerUserId, args.accessTokenEncrypted, args.refreshTokenEncrypted, args.profileData]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1076,7 +1076,7 @@ export interface GetEmailVerificationTokenByHashRow {
 
 export async function getEmailVerificationTokenByHash(sql: Sql, args: GetEmailVerificationTokenByHashArgs): Promise<GetEmailVerificationTokenByHashRow | null> {
     const rows = await sql.unsafe(getEmailVerificationTokenByHashQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -25,7 +25,7 @@ export interface CreateWorkflowDefinitionRow {
 
 export async function createWorkflowDefinition(sql: Sql, args: CreateWorkflowDefinitionArgs): Promise<CreateWorkflowDefinitionRow | null> {
     const rows = await sql.unsafe(createWorkflowDefinitionQuery, [args.repositoryId, args.name, args.path, args.config]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -153,7 +153,7 @@ export interface UpsertWorkflowDefinitionRow {
 
 export async function upsertWorkflowDefinition(sql: Sql, args: UpsertWorkflowDefinitionArgs): Promise<UpsertWorkflowDefinitionRow | null> {
     const rows = await sql.unsafe(upsertWorkflowDefinitionQuery, [args.repositoryId, args.name, args.path, args.config]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -213,7 +213,7 @@ export interface EnsureWorkflowDefinitionReferenceRow {
 
 export async function ensureWorkflowDefinitionReference(sql: Sql, args: EnsureWorkflowDefinitionReferenceArgs): Promise<EnsureWorkflowDefinitionReferenceRow | null> {
     const rows = await sql.unsafe(ensureWorkflowDefinitionReferenceQuery, [args.repositoryId, args.name, args.path, args.config]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -252,7 +252,7 @@ export interface UpsertAgentWorkflowDefinitionRow {
 
 export async function upsertAgentWorkflowDefinition(sql: Sql, args: UpsertAgentWorkflowDefinitionArgs): Promise<UpsertAgentWorkflowDefinitionRow | null> {
     const rows = await sql.unsafe(upsertAgentWorkflowDefinitionQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -292,7 +292,7 @@ export interface GetWorkflowDefinitionRow {
 
 export async function getWorkflowDefinition(sql: Sql, args: GetWorkflowDefinitionArgs): Promise<GetWorkflowDefinitionRow | null> {
     const rows = await sql.unsafe(getWorkflowDefinitionQuery, [args.id, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -332,7 +332,7 @@ export interface GetWorkflowDefinitionByPathRow {
 
 export async function getWorkflowDefinitionByPath(sql: Sql, args: GetWorkflowDefinitionByPathArgs): Promise<GetWorkflowDefinitionByPathRow | null> {
     const rows = await sql.unsafe(getWorkflowDefinitionByPathQuery, [args.repositoryId, args.path]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -378,7 +378,7 @@ export interface GetWorkflowRunRow {
 
 export async function getWorkflowRun(sql: Sql, args: GetWorkflowRunArgs): Promise<GetWorkflowRunRow | null> {
     const rows = await sql.unsafe(getWorkflowRunQuery, [args.id, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -428,7 +428,7 @@ export interface GetWorkflowRunByRunIDRow {
 
 export async function getWorkflowRunByRunID(sql: Sql, args: GetWorkflowRunByRunIDArgs): Promise<GetWorkflowRunByRunIDRow | null> {
     const rows = await sql.unsafe(getWorkflowRunByRunIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -574,7 +574,7 @@ export interface CreateWorkflowRunRow {
 
 export async function createWorkflowRun(sql: Sql, args: CreateWorkflowRunArgs): Promise<CreateWorkflowRunRow | null> {
     const rows = await sql.unsafe(createWorkflowRunQuery, [args.repositoryId, args.workflowDefinitionId, args.status, args.triggerEvent, args.triggerRef, args.triggerCommitSha, args.dispatchInputs]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -672,7 +672,7 @@ export interface CreateWorkflowStepRow {
 
 export async function createWorkflowStep(sql: Sql, args: CreateWorkflowStepArgs): Promise<CreateWorkflowStepRow | null> {
     const rows = await sql.unsafe(createWorkflowStepQuery, [args.workflowRunId, args.name, args.position, args.status]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -727,7 +727,7 @@ export interface CreateWorkflowTaskRow {
 
 export async function createWorkflowTask(sql: Sql, args: CreateWorkflowTaskArgs): Promise<CreateWorkflowTaskRow | null> {
     const rows = await sql.unsafe(createWorkflowTaskQuery, [args.workflowRunId, args.workflowStepId, args.repositoryId, args.status, args.priority, args.payload, args.availableAt, args.vmId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -767,7 +767,7 @@ export interface GetClaimableWorkflowTaskBacklogRow {
 
 export async function getClaimableWorkflowTaskBacklog(sql: Sql): Promise<GetClaimableWorkflowTaskBacklogRow | null> {
     const rows = await sql.unsafe(getClaimableWorkflowTaskBacklogQuery, []).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -837,7 +837,7 @@ export interface ClaimPendingTaskRow {
 
 export async function claimPendingTask(sql: Sql, args: ClaimPendingTaskArgs): Promise<ClaimPendingTaskRow | null> {
     const rows = await sql.unsafe(claimPendingTaskQuery, [args.runnerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -889,7 +889,7 @@ export interface GetWorkflowTaskStepIDRow {
 
 export async function getWorkflowTaskStepID(sql: Sql, args: GetWorkflowTaskStepIDArgs): Promise<GetWorkflowTaskStepIDRow | null> {
     const rows = await sql.unsafe(getWorkflowTaskStepIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -946,7 +946,7 @@ export interface MarkWorkflowTaskDoneRow {
 
 export async function markWorkflowTaskDone(sql: Sql, args: MarkWorkflowTaskDoneArgs): Promise<MarkWorkflowTaskDoneRow | null> {
     const rows = await sql.unsafe(markWorkflowTaskDoneQuery, [args.id, args.runnerId, args.status, args.lastError]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -978,7 +978,7 @@ export interface MarkWorkflowTaskTerminalByIDRow {
 
 export async function markWorkflowTaskTerminalByID(sql: Sql, args: MarkWorkflowTaskTerminalByIDArgs): Promise<MarkWorkflowTaskTerminalByIDRow | null> {
     const rows = await sql.unsafe(markWorkflowTaskTerminalByIDQuery, [args.status, args.lastError, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1020,7 +1020,7 @@ export interface GetWorkflowTaskByRunIDRow {
 
 export async function getWorkflowTaskByRunID(sql: Sql, args: GetWorkflowTaskByRunIDArgs): Promise<GetWorkflowTaskByRunIDRow | null> {
     const rows = await sql.unsafe(getWorkflowTaskByRunIDQuery, [args.workflowRunId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1097,7 +1097,7 @@ export interface RequeueTasksForRunnerRow {
 
 export async function requeueTasksForRunner(sql: Sql, args: RequeueTasksForRunnerArgs): Promise<RequeueTasksForRunnerRow | null> {
     const rows = await sql.unsafe(requeueTasksForRunnerQuery, [args.runnerId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1149,7 +1149,7 @@ export interface UpdateWorkflowRunStatusBasedOnTasksRow {
 
 export async function updateWorkflowRunStatusBasedOnTasks(sql: Sql, args: UpdateWorkflowRunStatusBasedOnTasksArgs): Promise<UpdateWorkflowRunStatusBasedOnTasksRow | null> {
     const rows = await sql.unsafe(updateWorkflowRunStatusBasedOnTasksQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1210,7 +1210,7 @@ export interface GetWorkflowTaskRow {
 
 export async function getWorkflowTask(sql: Sql, args: GetWorkflowTaskArgs): Promise<GetWorkflowTaskRow | null> {
     const rows = await sql.unsafe(getWorkflowTaskQuery, [args.id, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1353,7 +1353,7 @@ export interface CreateCommitStatusRow {
 
 export async function createCommitStatus(sql: Sql, args: CreateCommitStatusArgs): Promise<CreateCommitStatusRow | null> {
     const rows = await sql.unsafe(createCommitStatusQuery, [args.repositoryId, args.changeId, args.commitSha, args.context, args.status, args.description, args.targetUrl, args.workflowRunId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1410,7 +1410,7 @@ export interface UpdateLatestCommitStatusByWorkflowRunIDRow {
 
 export async function updateLatestCommitStatusByWorkflowRunID(sql: Sql, args: UpdateLatestCommitStatusByWorkflowRunIDArgs): Promise<UpdateLatestCommitStatusByWorkflowRunIDRow | null> {
     const rows = await sql.unsafe(updateLatestCommitStatusByWorkflowRunIDQuery, [args.workflowRunId, args.status, args.description, args.targetUrl]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1538,7 +1538,7 @@ export interface CountCommitStatusesByRefRow {
 
 export async function countCommitStatusesByRef(sql: Sql, args: CountCommitStatusesByRefArgs): Promise<CountCommitStatusesByRefRow | null> {
     const rows = await sql.unsafe(countCommitStatusesByRefQuery, [args.repositoryId, args.ref]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1576,7 +1576,7 @@ export interface GetLatestCommitStatusBySHARow {
 
 export async function getLatestCommitStatusBySHA(sql: Sql, args: GetLatestCommitStatusBySHAArgs): Promise<GetLatestCommitStatusBySHARow | null> {
     const rows = await sql.unsafe(getLatestCommitStatusBySHAQuery, [args.repositoryId, args.commitSha]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

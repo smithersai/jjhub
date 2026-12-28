@@ -24,7 +24,7 @@ export interface CreateOrUpdateSecretRow {
 
 export async function createOrUpdateSecret(sql: Sql, args: CreateOrUpdateSecretArgs): Promise<CreateOrUpdateSecretRow | null> {
     const rows = await sql.unsafe(createOrUpdateSecretQuery, [args.repositoryId, args.name, args.valueEncrypted]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -127,7 +127,7 @@ export interface GetSecretValueByNameRow {
 
 export async function getSecretValueByName(sql: Sql, args: GetSecretValueByNameArgs): Promise<GetSecretValueByNameRow | null> {
     const rows = await sql.unsafe(getSecretValueByNameQuery, [args.repositoryId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -34,7 +34,7 @@ export interface CreateJjOperationRow {
 
 export async function createJjOperation(sql: Sql, args: CreateJjOperationArgs): Promise<CreateJjOperationRow | null> {
     const rows = await sql.unsafe(createJjOperationQuery, [args.repositoryId, args.operationId, args.operationType, args.description, args.userId, args.parentOperationId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -74,7 +74,7 @@ export interface GetJjOperationByOperationIDRow {
 
 export async function getJjOperationByOperationID(sql: Sql, args: GetJjOperationByOperationIDArgs): Promise<GetJjOperationByOperationIDRow | null> {
     const rows = await sql.unsafe(getJjOperationByOperationIDQuery, [args.repositoryId, args.operationId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -105,7 +105,7 @@ export interface CountJjOperationsByRepoRow {
 
 export async function countJjOperationsByRepo(sql: Sql, args: CountJjOperationsByRepoArgs): Promise<CountJjOperationsByRepoRow | null> {
     const rows = await sql.unsafe(countJjOperationsByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

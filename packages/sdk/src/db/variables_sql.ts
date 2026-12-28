@@ -24,7 +24,7 @@ export interface CreateOrUpdateVariableRow {
 
 export async function createOrUpdateVariable(sql: Sql, args: CreateOrUpdateVariableArgs): Promise<CreateOrUpdateVariableRow | null> {
     const rows = await sql.unsafe(createOrUpdateVariableQuery, [args.repositoryId, args.name, args.value]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -58,7 +58,7 @@ export interface GetVariableByNameRow {
 
 export async function getVariableByName(sql: Sql, args: GetVariableByNameArgs): Promise<GetVariableByNameRow | null> {
     const rows = await sql.unsafe(getVariableByNameQuery, [args.repositoryId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

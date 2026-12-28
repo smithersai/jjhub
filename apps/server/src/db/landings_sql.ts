@@ -38,7 +38,7 @@ export interface CreateLandingRequestRow {
 
 export async function createLandingRequest(sql: Sql, args: CreateLandingRequestArgs): Promise<CreateLandingRequestRow | null> {
     const rows = await sql.unsafe(createLandingRequestQuery, [args.repositoryId, args.title, args.body, args.authorId, args.targetBookmark, args.sourceBookmark, args.stackSize]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -98,7 +98,7 @@ export interface GetLandingRequestByNumberRow {
 
 export async function getLandingRequestByNumber(sql: Sql, args: GetLandingRequestByNumberArgs): Promise<GetLandingRequestByNumberRow | null> {
     const rows = await sql.unsafe(getLandingRequestByNumberQuery, [args.repositoryId, args.number]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -166,7 +166,7 @@ export interface GetLandingRequestWithChangeIDsByNumberRow {
 
 export async function getLandingRequestWithChangeIDsByNumber(sql: Sql, args: GetLandingRequestWithChangeIDsByNumberArgs): Promise<GetLandingRequestWithChangeIDsByNumberRow | null> {
     const rows = await sql.unsafe(getLandingRequestWithChangeIDsByNumberQuery, [args.repositoryId, args.number]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -214,7 +214,7 @@ export interface AddLandingRequestChangeRow {
 
 export async function addLandingRequestChange(sql: Sql, args: AddLandingRequestChangeArgs): Promise<AddLandingRequestChangeRow | null> {
     const rows = await sql.unsafe(addLandingRequestChangeQuery, [args.landingRequestId, args.changeId, args.positionInStack]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -296,7 +296,7 @@ export interface CreateLandingRequestReviewRow {
 
 export async function createLandingRequestReview(sql: Sql, args: CreateLandingRequestReviewArgs): Promise<CreateLandingRequestReviewRow | null> {
     const rows = await sql.unsafe(createLandingRequestReviewQuery, [args.landingRequestId, args.reviewerId, args.type, args.body]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -340,7 +340,7 @@ export interface CreateLandingRequestCommentRow {
 
 export async function createLandingRequestComment(sql: Sql, args: CreateLandingRequestCommentArgs): Promise<CreateLandingRequestCommentRow | null> {
     const rows = await sql.unsafe(createLandingRequestCommentQuery, [args.landingRequestId, args.userId, args.path, args.line, args.side, args.body]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -374,7 +374,7 @@ export interface CountLandingRequestsByRepoFilteredRow {
 
 export async function countLandingRequestsByRepoFiltered(sql: Sql, args: CountLandingRequestsByRepoFilteredArgs): Promise<CountLandingRequestsByRepoFilteredRow | null> {
     const rows = await sql.unsafe(countLandingRequestsByRepoFilteredQuery, [args.repositoryId, args.state]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -503,7 +503,7 @@ export interface UpdateLandingRequestRow {
 
 export async function updateLandingRequest(sql: Sql, args: UpdateLandingRequestArgs): Promise<UpdateLandingRequestRow | null> {
     const rows = await sql.unsafe(updateLandingRequestQuery, [args.title, args.body, args.state, args.targetBookmark, args.sourceBookmark, args.conflictStatus, args.stackSize, args.closedAt, args.mergedAt, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -564,7 +564,7 @@ export interface MergeLandingRequestRow {
 
 export async function mergeLandingRequest(sql: Sql, args: MergeLandingRequestArgs): Promise<MergeLandingRequestRow | null> {
     const rows = await sql.unsafe(mergeLandingRequestQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -643,7 +643,7 @@ export interface CountLandingRequestReviewsRow {
 
 export async function countLandingRequestReviews(sql: Sql, args: CountLandingRequestReviewsArgs): Promise<CountLandingRequestReviewsRow | null> {
     const rows = await sql.unsafe(countLandingRequestReviewsQuery, [args.landingRequestId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -669,7 +669,7 @@ export interface CountApprovedLandingRequestReviewsRow {
 
 export async function countApprovedLandingRequestReviews(sql: Sql, args: CountApprovedLandingRequestReviewsArgs): Promise<CountApprovedLandingRequestReviewsRow | null> {
     const rows = await sql.unsafe(countApprovedLandingRequestReviewsQuery, [args.landingRequestId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -700,7 +700,7 @@ export interface GetLandingRequestReviewByIDRow {
 
 export async function getLandingRequestReviewByID(sql: Sql, args: GetLandingRequestReviewByIDArgs): Promise<GetLandingRequestReviewByIDRow | null> {
     const rows = await sql.unsafe(getLandingRequestReviewByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -741,7 +741,7 @@ export interface UpdateLandingRequestReviewStateRow {
 
 export async function updateLandingRequestReviewState(sql: Sql, args: UpdateLandingRequestReviewStateArgs): Promise<UpdateLandingRequestReviewStateRow | null> {
     const rows = await sql.unsafe(updateLandingRequestReviewStateQuery, [args.state, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -812,7 +812,7 @@ export interface CountLandingRequestCommentsRow {
 
 export async function countLandingRequestComments(sql: Sql, args: CountLandingRequestCommentsArgs): Promise<CountLandingRequestCommentsRow | null> {
     const rows = await sql.unsafe(countLandingRequestCommentsQuery, [args.landingRequestId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -836,7 +836,7 @@ export interface CountLandingRequestChangesRow {
 
 export async function countLandingRequestChanges(sql: Sql, args: CountLandingRequestChangesArgs): Promise<CountLandingRequestChangesRow | null> {
     const rows = await sql.unsafe(countLandingRequestChangesQuery, [args.landingRequestId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -884,7 +884,7 @@ export interface EnqueueLandingRequestRow {
 
 export async function enqueueLandingRequest(sql: Sql, args: EnqueueLandingRequestArgs): Promise<EnqueueLandingRequestRow | null> {
     const rows = await sql.unsafe(enqueueLandingRequestQuery, [args.queuedBy, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -938,7 +938,7 @@ export interface CreateLandingTaskRow {
 
 export async function createLandingTask(sql: Sql, args: CreateLandingTaskArgs): Promise<CreateLandingTaskRow | null> {
     const rows = await sql.unsafe(createLandingTaskQuery, [args.landingRequestId, args.repositoryId, args.priority]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -999,7 +999,7 @@ export interface ClaimPendingLandingTaskRow {
 
 export async function claimPendingLandingTask(sql: Sql): Promise<ClaimPendingLandingTaskRow | null> {
     const rows = await sql.unsafe(claimPendingLandingTaskQuery, []).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1048,7 +1048,7 @@ export interface MarkLandingTaskDoneRow {
 
 export async function markLandingTaskDone(sql: Sql, args: MarkLandingTaskDoneArgs): Promise<MarkLandingTaskDoneRow | null> {
     const rows = await sql.unsafe(markLandingTaskDoneQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1103,7 +1103,7 @@ export interface MarkLandingStartedRow {
 
 export async function markLandingStarted(sql: Sql, args: MarkLandingStartedArgs): Promise<MarkLandingStartedRow | null> {
     const rows = await sql.unsafe(markLandingStartedQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1160,7 +1160,7 @@ export interface FailLandingTaskRow {
 
 export async function failLandingTask(sql: Sql, args: FailLandingTaskArgs): Promise<FailLandingTaskRow | null> {
     const rows = await sql.unsafe(failLandingTaskQuery, [args.id, args.lastError]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1217,7 +1217,7 @@ export interface RevertLandingRequestToOpenRow {
 
 export async function revertLandingRequestToOpen(sql: Sql, args: RevertLandingRequestToOpenArgs): Promise<RevertLandingRequestToOpenRow | null> {
     const rows = await sql.unsafe(revertLandingRequestToOpenQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1269,7 +1269,7 @@ export interface GetLandingTaskByLandingRequestIDRow {
 
 export async function getLandingTaskByLandingRequestID(sql: Sql, args: GetLandingTaskByLandingRequestIDArgs): Promise<GetLandingTaskByLandingRequestIDRow | null> {
     const rows = await sql.unsafe(getLandingTaskByLandingRequestIDQuery, [args.landingRequestId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1321,7 +1321,7 @@ export interface GetLandingRequestByIDRow {
 
 export async function getLandingRequestByID(sql: Sql, args: GetLandingRequestByIDArgs): Promise<GetLandingRequestByIDRow | null> {
     const rows = await sql.unsafe(getLandingRequestByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -1364,7 +1364,7 @@ export interface GetLandingQueuePositionByTaskIDRow {
 
 export async function getLandingQueuePositionByTaskID(sql: Sql, args: GetLandingQueuePositionByTaskIDArgs): Promise<GetLandingQueuePositionByTaskIDRow | null> {
     const rows = await sql.unsafe(getLandingQueuePositionByTaskIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -22,9 +22,9 @@ export interface CreateLabelRow {
     updatedAt: Date;
 }
 
-export async function createLabel(sql: Sql, args: CreateLabelArgs): Promise<CreateLabelRow | null> {
+export async function createLabel(sql: Pick<Sql, "unsafe">, args: CreateLabelArgs): Promise<CreateLabelRow | null> {
     const rows = await sql.unsafe(createLabelQuery, [args.repositoryId, args.name, args.color, args.description]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -122,7 +122,7 @@ export interface CountLabelsByRepoRow {
 
 export async function countLabelsByRepo(sql: Sql, args: CountLabelsByRepoArgs): Promise<CountLabelsByRepoRow | null> {
     const rows = await sql.unsafe(countLabelsByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -154,7 +154,7 @@ export interface GetLabelByIDRow {
 
 export async function getLabelByID(sql: Sql, args: GetLabelByIDArgs): Promise<GetLabelByIDRow | null> {
     const rows = await sql.unsafe(getLabelByIDQuery, [args.repositoryId, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -192,7 +192,7 @@ export interface GetLabelByNameRow {
 
 export async function getLabelByName(sql: Sql, args: GetLabelByNameArgs): Promise<GetLabelByNameRow | null> {
     const rows = await sql.unsafe(getLabelByNameQuery, [args.repositoryId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -269,9 +269,9 @@ export interface UpdateLabelRow {
     updatedAt: Date;
 }
 
-export async function updateLabel(sql: Sql, args: UpdateLabelArgs): Promise<UpdateLabelRow | null> {
+export async function updateLabel(sql: Pick<Sql, "unsafe">, args: UpdateLabelArgs): Promise<UpdateLabelRow | null> {
     const rows = await sql.unsafe(updateLabelQuery, [args.repositoryId, args.id, args.name, args.color, args.description]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -296,7 +296,7 @@ export interface DeleteLabelArgs {
     id: string;
 }
 
-export async function deleteLabel(sql: Sql, args: DeleteLabelArgs): Promise<void> {
+export async function deleteLabel(sql: Pick<Sql, "unsafe">, args: DeleteLabelArgs): Promise<void> {
     await sql.unsafe(deleteLabelQuery, [args.repositoryId, args.id]);
 }
 
@@ -318,7 +318,7 @@ export interface AddIssueLabelRow {
 
 export async function addIssueLabel(sql: Sql, args: AddIssueLabelArgs): Promise<AddIssueLabelRow | null> {
     const rows = await sql.unsafe(addIssueLabelQuery, [args.issueId, args.labelId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -383,7 +383,7 @@ export interface RemoveIssueLabelByNameRow {
 
 export async function removeIssueLabelByName(sql: Sql, args: RemoveIssueLabelByNameArgs): Promise<RemoveIssueLabelByNameRow | null> {
     const rows = await sql.unsafe(removeIssueLabelByNameQuery, [args.repositoryId, args.issueNumber, args.labelName]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -444,7 +444,7 @@ export interface CountLabelsForIssueRow {
 
 export async function countLabelsForIssue(sql: Sql, args: CountLabelsForIssueArgs): Promise<CountLabelsForIssueRow | null> {
     const rows = await sql.unsafe(countLabelsForIssueQuery, [args.issueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -468,7 +468,7 @@ export interface CountIssueLabelsByLabelRow {
 
 export async function countIssueLabelsByLabel(sql: Sql, args: CountIssueLabelsByLabelArgs): Promise<CountIssueLabelsByLabelRow | null> {
     const rows = await sql.unsafe(countIssueLabelsByLabelQuery, [args.labelId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

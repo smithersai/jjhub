@@ -18,7 +18,7 @@ export interface AddIssueDependencyRow {
 
 export async function addIssueDependency(sql: Sql, args: AddIssueDependencyArgs): Promise<AddIssueDependencyRow | null> {
     const rows = await sql.unsafe(addIssueDependencyQuery, [args.issueId, args.dependsOnIssueId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

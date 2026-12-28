@@ -39,7 +39,7 @@ export interface CreateSandboxAccessTokenRow {
 
 export async function createSandboxAccessToken(sql: Sql, args: CreateSandboxAccessTokenArgs): Promise<CreateSandboxAccessTokenRow | null> {
     const rows = await sql.unsafe(createSandboxAccessTokenQuery, [args.workspaceId, args.vmId, args.userId, args.linuxUser, args.tokenHash, args.tokenType, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -83,7 +83,7 @@ export interface GetSandboxAccessTokenByHashRow {
 
 export async function getSandboxAccessTokenByHash(sql: Sql, args: GetSandboxAccessTokenByHashArgs): Promise<GetSandboxAccessTokenByHashRow | null> {
     const rows = await sql.unsafe(getSandboxAccessTokenByHashQuery, [args.tokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -36,7 +36,7 @@ export interface UpsertConflictRow {
 
 export async function upsertConflict(sql: Sql, args: UpsertConflictArgs): Promise<UpsertConflictRow | null> {
     const rows = await sql.unsafe(upsertConflictQuery, [args.repositoryId, args.changeId, args.filePath, args.conflictType]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

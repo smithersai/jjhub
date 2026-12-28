@@ -38,7 +38,7 @@ export interface CreateApprovalRow {
 
 export async function createApproval(sql: Sql, args: CreateApprovalArgs): Promise<CreateApprovalRow | null> {
     const rows = await sql.unsafe(createApprovalQuery, [args.id, args.sessionId, args.repositoryId, args.kind, args.title, args.description, args.expiresAt, args.payload]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -82,7 +82,7 @@ export interface GetApprovalRow {
 
 export async function getApproval(sql: Sql, args: GetApprovalArgs): Promise<GetApprovalRow | null> {
     const rows = await sql.unsafe(getApprovalQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -136,7 +136,7 @@ export interface DecideApprovalRow {
 
 export async function decideApproval(sql: Sql, args: DecideApprovalArgs): Promise<DecideApprovalRow | null> {
     const rows = await sql.unsafe(decideApprovalQuery, [args.id, args.state, args.decidedBy, args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

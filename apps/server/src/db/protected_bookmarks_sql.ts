@@ -64,7 +64,7 @@ export interface UpsertProtectedBookmarkRow {
 
 export async function upsertProtectedBookmark(sql: Sql, args: UpsertProtectedBookmarkArgs): Promise<UpsertProtectedBookmarkRow | null> {
     const rows = await sql.unsafe(upsertProtectedBookmarkQuery, [args.repositoryId, args.pattern, args.requireReview, args.requiredApprovals, args.requiredChecks, args.requireStatusChecks, args.requiredStatusContexts, args.dismissStaleReviews, args.restrictPushTeams]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

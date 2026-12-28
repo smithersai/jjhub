@@ -16,7 +16,7 @@ export interface GetUserBySSHFingerprintRow {
 
 export async function getUserBySSHFingerprint(sql: Sql, args: GetUserBySSHFingerprintArgs): Promise<GetUserBySSHFingerprintRow | null> {
     const rows = await sql.unsafe(getUserBySSHFingerprintQuery, [args.fingerprint]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -92,7 +92,7 @@ export interface CreateSSHKeyRow {
 
 export async function createSSHKey(sql: Sql, args: CreateSSHKeyArgs): Promise<CreateSSHKeyRow | null> {
     const rows = await sql.unsafe(createSSHKeyQuery, [args.userId, args.name, args.publicKey, args.fingerprint, args.keyType]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -144,7 +144,7 @@ export interface GetSSHKeyByIDRow {
 
 export async function getSSHKeyByID(sql: Sql, args: GetSSHKeyByIDArgs): Promise<GetSSHKeyByIDRow | null> {
     const rows = await sql.unsafe(getSSHKeyByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -182,7 +182,7 @@ export interface GetSSHKeyByFingerprintRow {
 
 export async function getSSHKeyByFingerprint(sql: Sql, args: GetSSHKeyByFingerprintArgs): Promise<GetSSHKeyByFingerprintRow | null> {
     const rows = await sql.unsafe(getSSHKeyByFingerprintQuery, [args.fingerprint]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

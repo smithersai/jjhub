@@ -694,9 +694,9 @@ export class ContainerSandboxClient {
 
     const mappings: PortMapping[] = [];
     for (const [containerSpec, hostBindings] of Object.entries(portsMap)) {
-      if (!hostBindings || hostBindings.length === 0) continue;
+      if (!hostBindings?.[0]) continue;
 
-      const [portStr, proto] = containerSpec.split("/");
+      const [portStr = "", proto] = containerSpec.split("/");
       const containerPort = parseInt(portStr, 10);
       const hostPort = parseInt(hostBindings[0].HostPort, 10);
 

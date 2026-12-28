@@ -30,7 +30,7 @@ export interface GetWorkflowCacheByIDRow {
 
 export async function getWorkflowCacheByID(sql: Sql, args: GetWorkflowCacheByIDArgs): Promise<GetWorkflowCacheByIDRow | null> {
     const rows = await sql.unsafe(getWorkflowCacheByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -91,7 +91,7 @@ export interface GetWorkflowCacheByScopeVersionRow {
 
 export async function getWorkflowCacheByScopeVersion(sql: Sql, args: GetWorkflowCacheByScopeVersionArgs): Promise<GetWorkflowCacheByScopeVersionRow | null> {
     const rows = await sql.unsafe(getWorkflowCacheByScopeVersionQuery, [args.repositoryId, args.bookmarkName, args.cacheKey, args.cacheVersion]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -162,7 +162,7 @@ export interface FindWorkflowCacheForRestoreRow {
 
 export async function findWorkflowCacheForRestore(sql: Sql, args: FindWorkflowCacheForRestoreArgs): Promise<FindWorkflowCacheForRestoreRow | null> {
     const rows = await sql.unsafe(findWorkflowCacheForRestoreQuery, [args.repositoryId, args.cacheKey, args.cacheVersion, args.bookmarkName, args.defaultBookmark]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -276,7 +276,7 @@ export interface UpsertPendingWorkflowCacheRow {
 
 export async function upsertPendingWorkflowCache(sql: Sql, args: UpsertPendingWorkflowCacheArgs): Promise<UpsertPendingWorkflowCacheRow | null> {
     const rows = await sql.unsafe(upsertPendingWorkflowCacheQuery, [args.repositoryId, args.workflowRunId, args.bookmarkName, args.cacheKey, args.cacheVersion, args.objectKey, args.compression, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -338,7 +338,7 @@ export interface FinalizeWorkflowCacheRow {
 
 export async function finalizeWorkflowCache(sql: Sql, args: FinalizeWorkflowCacheArgs): Promise<FinalizeWorkflowCacheRow | null> {
     const rows = await sql.unsafe(finalizeWorkflowCacheQuery, [args.objectSizeBytes, args.expiresAt, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -534,7 +534,7 @@ export interface DeleteWorkflowCacheByIDRow {
 
 export async function deleteWorkflowCacheByID(sql: Sql, args: DeleteWorkflowCacheByIDArgs): Promise<DeleteWorkflowCacheByIDRow | null> {
     const rows = await sql.unsafe(deleteWorkflowCacheByIDQuery, [args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -574,7 +574,7 @@ export interface GetWorkflowCacheRepoUsageRow {
 
 export async function getWorkflowCacheRepoUsage(sql: Sql, args: GetWorkflowCacheRepoUsageArgs): Promise<GetWorkflowCacheRepoUsageRow | null> {
     const rows = await sql.unsafe(getWorkflowCacheRepoUsageQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -605,7 +605,7 @@ export interface GetWorkflowCacheStatsRow {
 
 export async function getWorkflowCacheStats(sql: Sql, args: GetWorkflowCacheStatsArgs): Promise<GetWorkflowCacheStatsRow | null> {
     const rows = await sql.unsafe(getWorkflowCacheStatsQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

@@ -33,7 +33,7 @@ export interface UpdateWorkflowRunAgentTokenRow {
 
 export async function updateWorkflowRunAgentToken(sql: Sql, args: UpdateWorkflowRunAgentTokenArgs): Promise<UpdateWorkflowRunAgentTokenRow | null> {
     const rows = await sql.unsafe(updateWorkflowRunAgentTokenQuery, [args.agentTokenHash, args.agentTokenExpiresAt, args.id]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -83,7 +83,7 @@ export interface GetWorkflowRunByAgentTokenRow {
 
 export async function getWorkflowRunByAgentToken(sql: Sql, args: GetWorkflowRunByAgentTokenArgs): Promise<GetWorkflowRunByAgentTokenRow | null> {
     const rows = await sql.unsafe(getWorkflowRunByAgentTokenQuery, [args.agentTokenHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

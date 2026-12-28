@@ -29,7 +29,7 @@ export interface UpsertBookmarkRow {
 
 export async function upsertBookmark(sql: Sql, args: UpsertBookmarkArgs): Promise<UpsertBookmarkRow | null> {
     const rows = await sql.unsafe(upsertBookmarkQuery, [args.repositoryId, args.name, args.targetChangeId, args.isDefault]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -58,7 +58,7 @@ export interface SetDefaultBookmarkRow {
 
 export async function setDefaultBookmark(sql: Sql, args: SetDefaultBookmarkArgs): Promise<SetDefaultBookmarkRow | null> {
     const rows = await sql.unsafe(setDefaultBookmarkQuery, [args.repositoryId, args.name]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -82,7 +82,7 @@ export interface CountBookmarksByRepoRow {
 
 export async function countBookmarksByRepo(sql: Sql, args: CountBookmarksByRepoArgs): Promise<CountBookmarksByRepoRow | null> {
     const rows = await sql.unsafe(countBookmarksByRepoQuery, [args.repositoryId]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

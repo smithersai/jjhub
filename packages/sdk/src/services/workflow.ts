@@ -1112,7 +1112,7 @@ export class WorkflowService {
         candidate,
         input
       );
-      if (!result.isOk()) return result;
+      if (!result.isOk()) return Result.err(result.error);
       results.push(result.value);
     }
 

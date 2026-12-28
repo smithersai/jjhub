@@ -18,6 +18,18 @@ import { SyncQueue, type RemoteCaller, type FlushResult } from "./sync-queue";
 // Types
 // ---------------------------------------------------------------------------
 
+// Shape values originate from JSON. Preserve scalar types and serialize JSONB.
+export function syncParameter(value: unknown): string | number | boolean | null {
+  if (value === null || typeof value === "string" || typeof value === "number" || typeof value === "boolean") {
+    return value;
+  }
+  if (typeof value === "object") {
+    const encoded = JSON.stringify(value);
+    if (encoded !== undefined) return encoded;
+  }
+  throw new TypeError("Unsupported shape value");
+}
+
 export type SyncStatus = "offline" | "online" | "syncing" | "error";
 
 export interface SyncState {
@@ -179,7 +191,7 @@ export class SyncService {
     if (existing) return existing;
 
     const shapeUrl = `${this.remoteUrl}/v1/shape`;
-    const params: Record<string, string> = { table };
+    const params: { table: string; where?: string } = { table };
     if (where) {
       params.where = where;
     }
@@ -313,15 +325,12 @@ export class SyncService {
 
     const placeholders = columns.map((_, i) => `$${i + 1}`);
     const values = columns.map((col) => {
-      const v = value[col];
-      // JSONB values need to be stringified
-      if (v !== null && typeof v === "object") return JSON.stringify(v);
-      return v;
+      return syncParameter(value[col]);
     });
 
     const updateSet = columns
       .filter((col) => col !== primaryKey)
-      .map((col, i) => {
+      .map((col) => {
         // Find the real index of this column in the full columns array
         const fullIndex = columns.indexOf(col);
         return `${col} = $${fullIndex + 1}`;
@@ -350,7 +359,7 @@ export class SyncService {
 
     await this.sql.unsafe(
       `DELETE FROM ${table} WHERE ${primaryKey} = $1`,
-      [pk],
+      [syncParameter(pk)],
     );
   }
 

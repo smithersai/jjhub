@@ -21,7 +21,7 @@ export interface CreateSSETicketRow {
 
 export async function createSSETicket(sql: Sql, args: CreateSSETicketArgs): Promise<CreateSSETicketRow | null> {
     const rows = await sql.unsafe(createSSETicketQuery, [args.ticketHash, args.userId, args.expiresAt]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];
@@ -56,7 +56,7 @@ export interface ConsumeSSETicketRow {
 
 export async function consumeSSETicket(sql: Sql, args: ConsumeSSETicketArgs): Promise<ConsumeSSETicketRow | null> {
     const rows = await sql.unsafe(consumeSSETicketQuery, [args.ticketHash]).values();
-    if (rows.length !== 1) {
+    if (rows.length !== 1 || rows[0] === undefined) {
         return null;
     }
     const row = rows[0];

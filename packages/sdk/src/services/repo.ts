@@ -340,7 +340,7 @@ export class RepoService {
     repo: string
   ): Promise<Result<string[], APIError>> {
     const repoResult = await this.resolveReadableRepo(viewer, owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
     return Result.ok(repository.topics ?? []);
   }
@@ -360,11 +360,11 @@ export class RepoService {
     const normalizedTopics = topicsResult.value;
 
     const repoResult = await this.resolveRepoByOwnerAndName(owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
 
     const canAdmin = await this.canAdminRepo(repository, actor.id);
-    if (Result.isError(canAdmin)) return canAdmin;
+    if (Result.isError(canAdmin)) return Result.err(canAdmin.error);
     if (!canAdmin.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -404,7 +404,7 @@ export class RepoService {
     const repository = repoResult.value;
 
     const canAdmin = await this.canAdminRepo(repository, actor.id);
-    if (Result.isError(canAdmin)) return canAdmin;
+    if (Result.isError(canAdmin)) return Result.err(canAdmin.error);
     if (!canAdmin.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -486,11 +486,11 @@ export class RepoService {
     }
 
     const repoResult = await this.resolveRepoByOwnerAndName(owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
 
     const canOwn = await this.canOwnRepo(repository, actor.id);
-    if (Result.isError(canOwn)) return canOwn;
+    if (Result.isError(canOwn)) return Result.err(canOwn.error);
     if (!canOwn.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -515,7 +515,7 @@ export class RepoService {
     const repository = repoResult.value;
 
     const canAdmin = await this.canAdminRepo(repository, actor.id);
-    if (Result.isError(canAdmin)) return canAdmin;
+    if (Result.isError(canAdmin)) return Result.err(canAdmin.error);
     if (!canAdmin.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -545,7 +545,7 @@ export class RepoService {
     const repository = repoResult.value;
 
     const canAdmin = await this.canAdminRepo(repository, actor.id);
-    if (Result.isError(canAdmin)) return canAdmin;
+    if (Result.isError(canAdmin)) return Result.err(canAdmin.error);
     if (!canAdmin.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -573,7 +573,7 @@ export class RepoService {
     }
 
     const repoResult = await this.resolveReadableRepo(actor, owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
 
     const starred = await isRepoStarred(this.sql, {
@@ -610,7 +610,7 @@ export class RepoService {
     }
 
     const repoResult = await this.resolveReadableRepo(actor, owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
 
     const starred = await isRepoStarred(this.sql, {
@@ -640,7 +640,7 @@ export class RepoService {
     Result<{ users: StargazerRow[]; total: number }, APIError>
   > {
     const repoResult = await this.resolveReadableRepo(viewer, owner, repo);
-    if (Result.isError(repoResult)) return repoResult;
+    if (Result.isError(repoResult)) return Result.err(repoResult.error);
     const repository = repoResult.value;
 
     const p = normalizePagination(page, perPage);
@@ -688,7 +688,7 @@ export class RepoService {
     const repository = repoResult.value;
 
     const canOwn = await this.canOwnRepo(repository, actor.id);
-    if (Result.isError(canOwn)) return canOwn;
+    if (Result.isError(canOwn)) return Result.err(canOwn.error);
     if (!canOwn.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -922,7 +922,7 @@ export class RepoService {
     }
 
     const canRead = await this.canReadRepo(repository, viewer.id);
-    if (Result.isError(canRead)) return canRead;
+    if (Result.isError(canRead)) return Result.err(canRead.error);
     if (!canRead.value) {
       return Result.err(forbidden("permission denied"));
     }
@@ -992,7 +992,7 @@ export class RepoService {
       repository,
       userID
     );
-    if (Result.isError(permResult)) return permResult;
+    if (Result.isError(permResult)) return Result.err(permResult.error);
     const { permission, isOwner } = permResult.value;
 
     if (isOwner) return Result.ok(true);
@@ -1011,7 +1011,7 @@ export class RepoService {
       repository,
       userID
     );
-    if (Result.isError(permResult)) return permResult;
+    if (Result.isError(permResult)) return Result.err(permResult.error);
     const { permission, isOwner } = permResult.value;
 
     if (isOwner) return Result.ok(true);
@@ -1026,7 +1026,7 @@ export class RepoService {
       repository,
       userID
     );
-    if (Result.isError(permResult)) return permResult;
+    if (Result.isError(permResult)) return Result.err(permResult.error);
     return Result.ok(permResult.value.isOwner);
   }
 }
