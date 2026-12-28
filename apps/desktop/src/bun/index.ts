@@ -1,3 +1,4 @@
+import { join } from "node:path";
 import { BrowserWindow, Tray, Utils, type MenuItemConfig } from "electrobun/bun";
 import {
   SyncStatus,
@@ -8,15 +9,18 @@ import {
   currentState,
   type SyncState,
 } from "../sync-status";
-import { configureTransport } from "@jjhub/ui-core/api/transport";
 
 // ---------------------------------------------------------------------------
-// 1. Configure the daemon to run in PGLite mode on a fixed port
+// 1. Configure the daemon: PGLite, port 4000, reachable from this machine only
 // ---------------------------------------------------------------------------
 process.env.JJHUB_DB_MODE = "pglite";
-process.env.JJHUB_PORT = "4000";
+process.env.JJHUB_HOST = "127.0.0.1";
+process.env.JJHUB_SSH_HOST = "127.0.0.1";
+const port = (process.env.JJHUB_PORT ??= "4000");
+// An app opened from the Finder starts in "/", where it can't create files.
+process.env.JJHUB_DATA_DIR ??= join(Utils.paths.userData, "data");
 
-const DAEMON_URL = "http://localhost:4000";
+const DAEMON_URL = `http://localhost:${port}`;
 // Bundled by the `copy` entries in electrobun.config.ts
 const LOADING_URL = "views://mainview/index.html";
 const APP_VERSION = "0.0.1";
@@ -32,28 +36,13 @@ let pendingPath = "";
 
 async function startDaemon(): Promise<void> {
   try {
-    // @jjhub/server exports a start function that boots the Hono server
-    const server = await import("@jjhub/server");
-
-    if (typeof server.start === "function") {
-      const handle = await server.start();
-      serverCleanup = handle?.stop;
-    } else if (typeof server.default === "function") {
-      const handle = await server.default();
-      serverCleanup = handle?.stop;
-    }
-
-    console.log(`JJHub daemon running at ${DAEMON_URL}`);
+    const { start } = await import("@jjhub/server");
+    const daemon = await start();
+    serverCleanup = daemon.stop;
+    console.log(`JJHub daemon running at ${daemon.url}`);
   } catch (err) {
     console.error("Failed to start JJHub daemon:", err);
     throw err;
-  }
-
-  try {
-    // Configure the UI transport to use IPC (direct in-process calls)
-    configureTransport({ mode: "ipc" });
-  } catch (err) {
-    console.error("Failed to configure the UI transport:", err);
   }
 }
 
@@ -61,9 +50,6 @@ async function startDaemon(): Promise<void> {
 // 3. Create the main application window
 // ---------------------------------------------------------------------------
 let mainWindow: InstanceType<typeof BrowserWindow> | null = null;
-
-// Preload script injected into every webview to signal IPC mode to the SolidJS app
-const PRELOAD_SCRIPT = `window.__JJHUB_TRANSPORT = "ipc";`;
 
 function createWindow(url = daemonReady ? DAEMON_URL : LOADING_URL): void {
   mainWindow = new BrowserWindow({
@@ -75,7 +61,6 @@ function createWindow(url = daemonReady ? DAEMON_URL : LOADING_URL): void {
       x: 100,
       y: 100,
     },
-    preload: PRELOAD_SCRIPT,
   });
 }
 

@@ -39,12 +39,18 @@ function readPid(): number | null {
 }
 
 /**
- * Write the daemon PID file.
+ * Write the daemon PID file: the PID, then the URL the daemon answers on.
  */
-function writePid(pid: number): void {
+function writePid(pid: number, url: string): void {
   const dir = stateDir();
   mkdirSync(dir, { recursive: true });
-  writeFileSync(pidFilePath(), String(pid), "utf-8");
+  writeFileSync(pidFilePath(), `${pid}\n${url}\n`, "utf-8");
+}
+
+/** The URL to reach a daemon bound to this host and port from this machine. */
+function localUrl(host: string, port: string): string {
+  const reachable = host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+  return `http://${reachable.includes(":") ? `[${reachable}]` : reachable}:${port}`;
 }
 
 /**
@@ -55,13 +61,12 @@ function removePid(): void {
 }
 
 /**
- * Resolve the daemon API URL. Tries the daemon's known port first,
- * then falls back to the configured api_url.
+ * The URL of the daemon on this machine. Never the configured `api_url`:
+ * that is a remote server, and `daemon connect` sends a token.
  */
-async function daemonUrl(): Promise<string> {
-  const config = await import("../config.js").then((m) => m.loadConfig());
-  // The daemon always listens on localhost. Check the JJHUB_PORT env or default.
-  return config.api_url ?? "http://127.0.0.1:3000";
+function daemonUrl(): string {
+  const [, url] = readFileSync(pidFilePath(), "utf-8").split("\n");
+  return url || "http://127.0.0.1:3000";
 }
 
 /**
@@ -72,7 +77,7 @@ async function daemonFetch<T = unknown>(
   path: string,
   body?: unknown,
 ): Promise<T> {
-  const baseUrl = await daemonUrl();
+  const baseUrl = daemonUrl();
   const url = `${baseUrl}${path}`;
 
   const headers: Record<string, string> = {
@@ -119,7 +124,8 @@ export const daemon = Cli.create("daemon", {
     }),
     async run(c) {
       const existingPid = readPid();
-      if (existingPid) {
+      // A background start records the child's PID before the child gets here.
+      if (existingPid && existingPid !== process.pid) {
         return {
           status: "already_running",
           pid: existingPid,
@@ -136,6 +142,7 @@ export const daemon = Cli.create("daemon", {
       process.env.JJHUB_DATA_DIR = dataDir;
       process.env.JJHUB_PORT = port;
       process.env.JJHUB_HOST = host;
+      process.env.JJHUB_SSH_HOST ??= host;
 
       if (!c.options.foreground) {
         // Spawn detached daemon process
@@ -146,10 +153,12 @@ export const daemon = Cli.create("daemon", {
         mkdirSync(stateDir(), { recursive: true });
         const logFd = openSync(logPath, "a");
 
+        // The compiled CLI is its own program and takes no script path.
+        const compiled = Bun.main.startsWith("/$bunfs/") || Bun.main.includes("~BUN");
         const child = spawn(
-          process.argv[0]!,
+          process.execPath,
           [
-            ...process.argv.slice(1, process.argv.indexOf("daemon")),
+            ...(compiled ? [] : [Bun.main]),
             "daemon", "start", "--foreground",
             "--port", port,
             "--host", host,
@@ -169,7 +178,7 @@ export const daemon = Cli.create("daemon", {
         );
 
         child.unref();
-        writePid(child.pid!);
+        writePid(child.pid!, localUrl(host, port));
 
         return {
           status: "started",
@@ -178,31 +187,33 @@ export const daemon = Cli.create("daemon", {
           host,
           data_dir: dataDir,
           log: logPath,
-          url: `http://${host}:${port}`,
+          url: localUrl(host, port),
           message: `Daemon started (PID ${child.pid}). Logs: ${logPath}`,
         };
       }
 
       // Foreground mode — run the server directly in this process
-      writePid(process.pid);
+      writePid(process.pid, localUrl(host, port));
 
       // Ensure data directory exists
       mkdirSync(dataDir, { recursive: true });
 
       console.log(`JJHub daemon starting (PGLite mode)`);
       console.log(`  Data directory: ${dataDir}`);
-      console.log(`  Listening on: http://${host}:${port}`);
 
-      // Clean up PID file on exit
-      const cleanup = () => {
-        removePid();
-        process.exit(0);
-      };
-      process.on("SIGINT", cleanup);
-      process.on("SIGTERM", cleanup);
+      process.on("exit", removePid);
+      // Until the server is up, a signal ends the process at once. After that
+      // the server ends it, once it has closed the database.
+      const quit = () => process.exit(0);
+      process.on("SIGINT", quit);
+      process.on("SIGTERM", quit);
 
       // Import and start the server — initDb() inside will pick up JJHUB_DB_MODE=pglite
-      await import("@jjhub/server");
+      const server = await import("@jjhub/server");
+      process.off("SIGINT", quit);
+      process.off("SIGTERM", quit);
+      const { url } = await server.start();
+      console.log(`  Listening on: ${url}`);
 
       // Keep the process alive
       await new Promise(() => {});

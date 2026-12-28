@@ -11,7 +11,12 @@
  * so the same sqlc-generated code works with both postgres.js and PGLite.
  */
 
-import { PGlite, type PGliteOptions } from "@electric-sql/pglite";
+/// <reference path="./files.d.ts" />
+import { mkdir } from "node:fs/promises";
+import { dirname } from "node:path";
+import { PGlite } from "@electric-sql/pglite";
+import schema from "../../../../db/schema.sql" with { type: "text" };
+import { pgliteFiles } from "./pglite-files.js";
 
 type Rows<T = any> = T[] & { readonly count: number };
 
@@ -59,7 +64,7 @@ export interface PGLiteAsSql extends PGLiteQuery {
  * an array of arrays (rows in positional order).
  */
 function createUnsafeResult(
-  db: Pick<PGlite, "query">,
+  db: Pick<PGlite, "query" | "exec">,
   query: string,
   params?: any[],
 ): UnsafeResult {
@@ -68,7 +73,11 @@ function createUnsafeResult(
 
   function getResult() {
     if (!resultPromise) {
-      resultPromise = db.query(query, params ?? []);
+      // Without parameters postgres.js accepts several statements at once.
+      // PGLite does so only through exec(), which returns one result each.
+      resultPromise = params?.length
+        ? db.query(query, params)
+        : db.exec(query).then((results) => results.at(-1) ?? { rows: [], fields: [] });
     }
     return resultPromise;
   }
@@ -122,7 +131,7 @@ function buildTaggedQuery(
 }
 
 // Bind both query styles to the transaction handle inside a transaction.
-function createQueryAdapter(db: Pick<PGlite, "query">): PGLiteQuery {
+function createQueryAdapter(db: Pick<PGlite, "query" | "exec">): PGLiteQuery {
   // The adapter itself is a callable (tagged template function) with methods
   const adapter = function taggedTemplate(
     strings: TemplateStringsArray,
@@ -158,9 +167,11 @@ export function createPGLiteAdapter(db: PGlite): PGLiteAsSql {
 export async function createPGLiteInstance(
   dataDir?: string,
 ): Promise<PGlite> {
-  const options: PGliteOptions = {};
+  const options = await pgliteFiles();
 
   if (dataDir) {
+    // PGLite creates only the last directory of the path.
+    await mkdir(dirname(dataDir), { recursive: true });
     const db = new PGlite(dataDir, options);
     await db.waitReady;
     return db;
@@ -170,4 +181,15 @@ export async function createPGLiteInstance(
   const db = new PGlite(options);
   await db.waitReady;
   return db;
+}
+
+/**
+ * Give a new embedded database the tables every query expects. PostgreSQL
+ * gets them from `psql -f db/schema.sql`; nobody runs psql against PGLite.
+ * A database that already has them is left alone.
+ */
+export async function createSchema(db: PGlite): Promise<void> {
+  const { rows } = await db.query<{ users: string | null }>("SELECT to_regclass('public.users')::text AS users");
+  if (rows[0]?.users) return;
+  await db.transaction((tx) => tx.exec(schema));
 }

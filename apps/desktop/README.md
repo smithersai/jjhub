@@ -5,7 +5,8 @@ Native desktop application for JJHub, built with [ElectroBun](https://electrobun
 ## What it does
 
 - Starts the JJHub daemon in-process using PGLite (embedded Postgres)
-- Opens a native webview window pointing at the daemon's web UI
+- Opens a native webview window on the daemon's address. The daemon serves the
+  API but not the web UI yet, so the window shows its 404 page after boot
 - Provides a system tray icon with sync status, force-sync, and quick access
 
 No Chromium bundle -- uses the system webview for a ~14MB app size.
@@ -62,19 +63,23 @@ apps/desktop/
 
 The main process (`src/bun/index.ts`) does four things on startup:
 
-1. Sets `JJHUB_DB_MODE=pglite` and `JJHUB_PORT=4000`
+1. Configures the daemon: PGLite, port 4000 on this machine only, and data in
+   the user's application data folder. `JJHUB_PORT` and `JJHUB_DATA_DIR`
+   override the port and the folder
 2. Opens a `BrowserWindow` on the bundled loading screen
-3. Dynamically imports `@jjhub/server` to boot the Hono-based daemon
+3. Imports `@jjhub/server` and calls its `start` to boot the daemon
 4. Points the window at `http://localhost:4000` and starts the sync monitor
 
 If the daemon fails to start, the app shows an error dialog and exits. Pages
 chosen from the tray during boot open once the daemon is ready.
 
-## Check the sync menu
+## Test
 
-From the repository root, run `bun test apps/desktop/test`. The tests use
-loopback or stubbed requests and a stubbed native layer, so they never open a
-window or connect to a remote repository.
+From this folder, run `bun run test`. The tests stub the native layer, so they
+never open a window or connect to a remote repository. One of them starts the
+real daemon with a temporary database and an unused port.
+
+## The sync menu
 
 Every ten seconds the monitor reads `sync_status` and `pending_count` from
 [`GET /api/daemon/status`](../server/src/routes/daemon.ts). A reachable daemon

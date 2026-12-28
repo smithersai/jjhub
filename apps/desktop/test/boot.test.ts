@@ -11,7 +11,8 @@ const requests: string[] = [];
 const exits: unknown[] = [];
 let starts = 0;
 let launches = 0;
-let boot = Promise.withResolvers<{ stop: () => Promise<void> }>();
+let boot = Promise.withResolvers<Awaited<ReturnType<typeof import("@jjhub/server").start>>>();
+const daemon = { url: DAEMON_URL, stop: async () => {} };
 let restore = () => {};
 
 class FakeWindow {
@@ -48,14 +49,12 @@ mock.module("electrobun/bun", () => ({
   BrowserWindow: FakeWindow,
   Tray: FakeTray,
   Utils: {
+    paths: { userData: "/nowhere" },
     showMessageBox: async (options: Record<string, unknown>) => {
       dialogs.push(options);
       return { response: 0 };
     },
   },
-}));
-mock.module("@jjhub/ui-core/api/transport", () => ({
-  configureTransport: () => {},
 }));
 mock.module("@jjhub/server", () => ({
   start: () => {
@@ -106,7 +105,7 @@ test("boot shows the loading view, then opens the daemon in the same window", as
   expect(windows.map((w) => w.urls)).toEqual([[LOADING_URL]]);
 
   const before = requests.length;
-  boot.resolve({ stop: async () => {} });
+  boot.resolve(daemon);
   await waitFor(() => requests.length > before);
   await waitFor(() => windows[0].urls.length === 2);
   expect(windows.map((w) => w.urls)).toEqual([[LOADING_URL, DAEMON_URL]]);
@@ -117,7 +116,7 @@ test("a page chosen from the tray during boot opens when the daemon is ready", a
   trays[0].click("preferences");
   expect(windows.map((w) => w.urls)).toEqual([[LOADING_URL]]);
 
-  boot.resolve({ stop: async () => {} });
+  boot.resolve(daemon);
   await waitFor(() => windows[0].urls.length === 2);
   expect(windows.map((w) => w.urls)).toEqual([[LOADING_URL, `${DAEMON_URL}/settings`]]);
 });

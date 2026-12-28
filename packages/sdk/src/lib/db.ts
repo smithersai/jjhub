@@ -70,11 +70,12 @@ export async function initDb(): Promise<Sql> {
 
   if (envMode === "pglite") {
     mode = "pglite";
-    const { createPGLiteInstance, createPGLiteAdapter } = await import(
+    const { createPGLiteInstance, createPGLiteAdapter, createSchema } = await import(
       "./pglite-adapter.js"
     );
     const dataDir = resolvePGLiteDataDir();
     const db = await createPGLiteInstance(dataDir);
+    await createSchema(db);
     // The adapter conforms to the Sql interface that sqlc expects
     instance = createPGLiteAdapter(db) as unknown as Sql;
     return instance;

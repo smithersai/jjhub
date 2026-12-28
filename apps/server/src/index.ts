@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import { logger } from "hono/logger";
 import { cors } from "hono/cors";
 
-import { initDb, initDbSync, closeDb, getDb, getDbMode, getBlobStore, CleanupScheduler, getFeatureFlagService } from "@jjhub/sdk";
+import { initDb, closeDb, getDb, getBlobStore, CleanupScheduler, getFeatureFlagService } from "@jjhub/sdk";
 import {
   requestId,
   authLoader,
@@ -52,7 +52,7 @@ const featureFlags = getFeatureFlagService();
 await featureFlags.loadFeatureFlags();
 
 // Start SSH server (git transport + workspace SSH)
-startSSHServer().catch((err) => {
+const sshStarted = startSSHServer().catch((err) => {
   console.error("Failed to start SSH server:", err.message);
   // Non-fatal: HTTP server continues without SSH support
 });
@@ -119,29 +119,56 @@ app.route("/", previews);
 app.route("/", billing);
 
 const port = parseInt(process.env.JJHUB_PORT ?? "3000");
+// Unset, Bun listens on every interface, which the container image relies on.
+const hostname = process.env.JJHUB_HOST;
 
 console.log(`JJHub Community Edition starting on port ${port}`);
 
-// Graceful shutdown
-process.on("SIGINT", async () => {
-  console.log("Shutting down...");
-  cleanupScheduler.stop();
-  await getServices().preview.cleanup();
-  await stopSSHServer();
-  await closeDb();
-  process.exit(0);
-});
+let closing: Promise<void> | undefined;
+/** Release everything this module opened, once however many callers ask. */
+const shutdown = () => (closing ??= close());
 
-process.on("SIGTERM", async () => {
+async function close(): Promise<void> {
   console.log("Shutting down...");
   cleanupScheduler.stop();
   await getServices().preview.cleanup();
+  await sshStarted;
   await stopSSHServer();
   await closeDb();
-  process.exit(0);
-});
+}
+
+for (const signal of ["SIGINT", "SIGTERM"] as const) {
+  process.on(signal, async () => {
+    await shutdown();
+    process.exit(0);
+  });
+}
+
+/**
+ * Listen for requests. Bun does this by itself only for the file it was
+ * started with, so a program that imports this module (`jjhub serve`,
+ * `jjhub daemon start`, the desktop app) must call `start`.
+ */
+export async function start(): Promise<{ url: string; stop: () => Promise<void> }> {
+  let http: ReturnType<typeof Bun.serve>;
+  try {
+    http = Bun.serve({ port, hostname, fetch: app.fetch });
+  } catch (error) {
+    // The port is taken. Release what importing this module already opened.
+    await shutdown();
+    throw error;
+  }
+  return {
+    url: http.url.origin,
+    stop: async () => {
+      await http.stop(true);
+      await shutdown();
+    },
+  };
+}
 
 export default {
   port,
+  hostname,
   fetch: app.fetch,
 };

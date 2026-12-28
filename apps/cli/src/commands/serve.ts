@@ -12,10 +12,12 @@ export const serve = Cli.create("serve", {
 
     process.env.JJHUB_PORT = port;
     process.env.JJHUB_HOST = host;
+    process.env.JJHUB_SSH_HOST ??= host;
 
     // Dynamic import so the server module isn't loaded unless `serve` is called
     const server = await import("@jjhub/server");
-    console.log(`JJHub Community Edition running at http://${host}:${port}`);
+    const { url } = await server.start();
+    console.log(`JJHub Community Edition running at ${url}`);
 
     // Keep the process alive
     await new Promise(() => {});

@@ -46,6 +46,16 @@ export async function connectWebRTCTerminal(opts: WebRTCTerminalOptions): Promis
         }
     };
 
+    const fail = (err: unknown) => {
+        if (peer.signalingState === 'closed') return;
+        onError?.(err instanceof Error ? err : new Error(String(err)));
+        cleanup();
+    };
+
+    peer.onconnectionstatechange = () => {
+        if (peer.connectionState === 'failed') fail(new Error('The connection to the workspace failed'));
+    };
+
     // Send local ICE candidates to runner
     peer.onicecandidate = async (e) => {
         if (e.candidate) {
@@ -109,20 +119,27 @@ export async function connectWebRTCTerminal(opts: WebRTCTerminalOptions): Promis
 
                 if (sdpStr && !hasAnswered) {
                     hasAnswered = true;
-                    const offerDesc = JSON.parse(sdpStr);
-                    await peer.setRemoteDescription(new RTCSessionDescription(offerDesc));
+                    // Only one offer is answered, so a failed answer ends the attempt.
+                    try {
+                        const offerDesc = JSON.parse(sdpStr);
+                        await peer.setRemoteDescription(new RTCSessionDescription(offerDesc));
 
-                    const answer = await peer.createAnswer();
-                    await peer.setLocalDescription(answer);
+                        const answer = await peer.createAnswer();
+                        await peer.setLocalDescription(answer);
 
-                    await repoApiFetch(`/workspace/sessions/${sessionId}/webrtc`, {
-                        method: 'POST',
-                        headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({
-                            sdp: JSON.stringify(answer),
-                            ice_candidates: ''
-                        }),
-                    }, repoContext);
+                        const response = await repoApiFetch(`/workspace/sessions/${sessionId}/webrtc`, {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                sdp: JSON.stringify(answer),
+                                ice_candidates: ''
+                            }),
+                        }, repoContext);
+                        if (!response.ok) throw new Error(`The workspace refused the answer (${response.status})`);
+                    } catch (err) {
+                        fail(err);
+                        return;
+                    }
                 }
 
                 if (iceStr) {
