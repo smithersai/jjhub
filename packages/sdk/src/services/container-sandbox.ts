@@ -132,6 +132,7 @@ const DEFAULT_IMAGE = "ghcr.io/jjhub-ai/workspace:latest";
 const DEFAULT_SSH_PORT = 22;
 const DEFAULT_HEALTHCHECK_INTERVAL_SECS = 5;
 const DEFAULT_HEALTHCHECK_TIMEOUT_SECS = 120;
+const DEFAULT_COMMAND_TIMEOUT_MS = 300_000;
 const CONTAINER_LABEL_PREFIX = "tech.jjhub.workspace";
 
 // ---------------------------------------------------------------------------
@@ -154,21 +155,22 @@ async function run(
     proc.stdin.end();
   }
 
-  const timeoutMs = options?.timeoutMs ?? 300_000; // 5 min default
-  const exitCode = await Promise.race([
-    proc.exited,
-    new Promise<number>((_, reject) =>
-      setTimeout(
-        () => reject(new Error(`command timed out after ${timeoutMs}ms: ${cmd.join(" ")}`)),
-        timeoutMs
-      )
-    ),
-  ]);
-
-  const stdout = await new Response(proc.stdout).text();
-  const stderr = await new Response(proc.stderr).text();
-
-  return { stdout: stdout.trim(), stderr: stderr.trim(), exitCode };
+  const timeoutMs = options?.timeoutMs ?? DEFAULT_COMMAND_TIMEOUT_MS;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    const [exitCode, stdout, stderr] = await Promise.race([
+      Promise.all([proc.exited, new Response(proc.stdout).text(), new Response(proc.stderr).text()]),
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => {
+          proc.kill("SIGKILL");
+          reject(new Error(`${cmd[0]} ${cmd[1]} timed out after ${timeoutMs}ms`));
+        }, timeoutMs);
+      }),
+    ]);
+    return { stdout: stdout.trim(), stderr: stderr.trim(), exitCode };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 /** Generate a short random suffix for container names. */
@@ -248,7 +250,7 @@ export class ContainerSandboxClient {
       args.push("--pull=never");
       // Docker 25+ can probe SSH more frequently during the startup grace
       // period without changing steady-state checks or the readiness deadline.
-      if (this.runtime === "docker") args.push("--health-start-interval", "1s");
+      if (this.runtime === "docker") args.push("--health-start-interval", "250ms");
     } else {
       await run([this.runtime, "pull", image], { timeoutMs: 600_000 }).catch(() => {
         // Image might be cached locally, continue.
@@ -349,19 +351,26 @@ export class ContainerSandboxClient {
 
     const containerId = result.stdout.slice(0, 64); // docker returns full SHA
 
-    // Wait for healthy
-    const timeoutSecs =
-      config.healthcheckTimeoutSecs ?? DEFAULT_HEALTHCHECK_TIMEOUT_SECS;
-    await this.waitForHealthy(containerId, timeoutSecs);
-
-    // Resolve actual port mappings
-    const resolvedPorts = await this.resolvePortMappings(containerId);
-
-    return {
-      vmId: containerId,
-      name: containerName,
-      ports: resolvedPorts,
-    };
+    try {
+      const ports = await this.waitForHealthy(
+        containerId, config.healthcheckTimeoutSecs ?? DEFAULT_HEALTHCHECK_TIMEOUT_SECS
+      );
+      for (const requested of portMappings) {
+        const protocol = requested.protocol ?? "tcp";
+        if (!ports.some(p => p.containerPort === requested.containerPort && p.protocol === protocol)) {
+          throw new Error(`container ${containerId} did not publish ${requested.containerPort}/${protocol}`);
+        }
+      }
+      return { vmId: containerId, name: containerName, ports };
+    } catch (error) {
+      // The caller has no ID to clean up until createVM has returned.
+      try {
+        await this.removeContainer(containerId, true);
+      } catch (cleanupError) {
+        throw new AggregateError([error, cleanupError], `${error}. Cleanup failed for ${containerId}: ${cleanupError}`);
+      }
+      throw error;
+    }
   }
 
   // -------------------------------------------------------------------------
@@ -411,8 +420,7 @@ export class ContainerSandboxClient {
       );
     }
 
-    await this.waitForHealthy(vmId, healthcheckTimeoutSecs);
-    const ports = await this.resolvePortMappings(vmId);
+    const ports = await this.waitForHealthy(vmId, healthcheckTimeoutSecs);
 
     return { vmId, ports };
   }
@@ -430,6 +438,10 @@ export class ContainerSandboxClient {
       // Might already be stopped
     });
 
+    await this.removeContainer(vmId, removeVolumes);
+  }
+
+  private async removeContainer(vmId: string, removeVolumes: boolean): Promise<void> {
     const args = [this.runtime, "rm"];
     if (removeVolumes) {
       args.push("-v");
@@ -563,7 +575,7 @@ export class ContainerSandboxClient {
       state = "stopped";
     }
 
-    const ports = await this.resolvePortMappings(vmId).catch(() => []);
+    const ports = parsePortMappings(info.NetworkSettings?.Ports);
 
     return {
       vmId,
@@ -647,36 +659,39 @@ export class ContainerSandboxClient {
   // Internal helpers
   // -------------------------------------------------------------------------
 
-  /**
-   * Wait for a container to report healthy status.
-   */
+  /** Read health and published ports from the same container inspection. */
   private async waitForHealthy(
     vmId: string,
     timeoutSecs: number
-  ): Promise<void> {
+  ): Promise<PortMapping[]> {
     const deadline = Date.now() + timeoutSecs * 1000;
-    const pollIntervalMs = 2000;
+    let pollIntervalMs = 250;
+    const format =
+      "{{if .State.Health}}{{.State.Health.Status}}{{else if .State.Running}}running{{else}}stopped{{end}}" +
+      "|{{json .NetworkSettings.Ports}}";
 
-    while (Date.now() < deadline) {
-      const result = await run([
-        this.runtime,
-        "inspect",
-        "--format",
-        "{{if .State.Health}}{{.State.Health.Status}}{{else}}{{if .State.Running}}running{{else}}stopped{{end}}{{end}}",
-        vmId,
-      ]);
-
-      const status = result.stdout.trim();
-      if (status === "healthy" || status === "running") {
-        return;
+    for (let remaining = deadline - Date.now(); remaining > 0; remaining = deadline - Date.now()) {
+      const result = await run([this.runtime, "inspect", "--format", format, vmId], {
+        timeoutMs: Math.min(DEFAULT_COMMAND_TIMEOUT_MS, remaining),
+      });
+      if (Date.now() >= deadline) break;
+      if (result.exitCode === 0) {
+        const [status, bindings] = result.stdout.split("|");
+        if (status === "healthy" || status === "running") {
+          return parsePortMappings(JSON.parse(bindings ?? "null"));
+        }
+        if (status === "unhealthy") {
+          throw new Error(
+            `container ${vmId} became unhealthy — check container logs with: ${this.runtime} logs ${vmId}`
+          );
+        }
       }
-      if (status === "unhealthy") {
-        throw new Error(
-          `container ${vmId} became unhealthy — check container logs with: ${this.runtime} logs ${vmId}`
-        );
-      }
 
-      await Bun.sleep(pollIntervalMs);
+      // Poll promptly at startup, then back off to the normal two-second cadence.
+      const delay = Math.min(pollIntervalMs, deadline - Date.now());
+      if (delay <= 0) break;
+      await Bun.sleep(delay);
+      pollIntervalMs = Math.min(2000, pollIntervalMs * 2);
     }
 
     throw new Error(
@@ -700,29 +715,34 @@ export class ContainerSandboxClient {
       return [];
     }
 
-    // Docker format: { "22/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "32768" }] }
-    const portsMap: Record<string, Array<{ HostIp: string; HostPort: string }> | null> =
-      JSON.parse(result.stdout);
-
-    const mappings: PortMapping[] = [];
-    for (const [containerSpec, hostBindings] of Object.entries(portsMap)) {
-      if (!hostBindings?.[0]) continue;
-
-      const [portStr = "", proto] = containerSpec.split("/");
-      const containerPort = parseInt(portStr, 10);
-      const hostPort = parseInt(hostBindings[0].HostPort, 10);
-
-      if (!isNaN(containerPort) && !isNaN(hostPort)) {
-        mappings.push({
-          hostPort,
-          containerPort,
-          protocol: (proto as "tcp" | "udp") ?? "tcp",
-        });
-      }
-    }
-
-    return mappings;
+    return parsePortMappings(JSON.parse(result.stdout));
   }
+}
+
+// Docker format: { "22/tcp": [{ "HostIp": "0.0.0.0", "HostPort": "32768" }] }
+function parsePortMappings(
+  portsMap: Record<string, Array<{ HostPort: string }> | null> | null | undefined
+): PortMapping[] {
+  const mappings: PortMapping[] = [];
+  for (const [containerSpec, hostBindings] of Object.entries(portsMap ?? {})) {
+    if (!hostBindings?.[0]) continue;
+
+    const [portStr = "", proto] = containerSpec.split("/");
+    const hostPortStr = hostBindings[0].HostPort;
+    if (!/^\d+$/.test(portStr) || !/^\d+$/.test(hostPortStr)) continue;
+    const containerPort = Number(portStr);
+    const hostPort = Number(hostPortStr);
+
+    if (containerPort > 0 && containerPort <= 65535 && hostPort > 0 && hostPort <= 65535) {
+      mappings.push({
+        hostPort,
+        containerPort,
+        protocol: (proto as "tcp" | "udp") ?? "tcp",
+      });
+    }
+  }
+
+  return mappings;
 }
 
 // ---------------------------------------------------------------------------
