@@ -412,4 +412,3 @@ export async function deleteBookmarkProtection(sql: Sql, args: DeleteBookmarkPro
         id: row[0]
     };
 }
-

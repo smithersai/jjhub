@@ -151,4 +151,3 @@ export async function listJjOperationsByRepo(sql: Sql, args: ListJjOperationsByR
         createdAt: row[7]
     }));
 }
-

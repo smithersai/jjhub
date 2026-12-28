@@ -211,4 +211,3 @@ export interface MarkAllNotificationsReadArgs {
 export async function markAllNotificationsRead(sql: Sql, args: MarkAllNotificationsReadArgs): Promise<void> {
     await sql.unsafe(markAllNotificationsReadQuery, [args.userId]);
 }
-

@@ -148,4 +148,3 @@ export interface DeleteSecretArgs {
 export async function deleteSecret(sql: Sql, args: DeleteSecretArgs): Promise<void> {
     await sql.unsafe(deleteSecretQuery, [args.repositoryId, args.name]);
 }
-

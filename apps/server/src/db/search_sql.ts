@@ -701,4 +701,3 @@ export async function countSearchUsersFTS(sql: Sql, args: CountSearchUsersFTSArg
         count: row[0]
     };
 }
-

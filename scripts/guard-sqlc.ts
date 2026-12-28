@@ -10,13 +10,19 @@ export function guardRows(source: string): string {
   );
 }
 
+// The plugin appends a blank line after the last function. Generate a single
+// final newline so committing the output also passes git diff --check.
+export function formatAdapter(source: string): string {
+  return guardRows(source).replace(/(\r?\n)+$/, "$1");
+}
+
 if (import.meta.main) {
   const dir = resolve(import.meta.dir, "../apps/server/src/db");
   for (const name of readdirSync(dir)) {
     if (!name.endsWith("_sql.ts")) continue;
     const path = resolve(dir, name);
     const source = readFileSync(path, "utf8");
-    const guarded = guardRows(source);
+    const guarded = formatAdapter(source);
     if (source !== guarded) writeFileSync(path, guarded);
   }
 }

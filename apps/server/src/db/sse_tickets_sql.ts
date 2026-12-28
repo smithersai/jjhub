@@ -76,4 +76,3 @@ WHERE expires_at < NOW()`;
 export async function deleteExpiredSSETickets(sql: Sql): Promise<void> {
     await sql.unsafe(deleteExpiredSSETicketsQuery, []);
 }
-

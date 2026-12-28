@@ -1,5 +1,9 @@
 import { expect, test } from "bun:test";
-import { guardRows } from "./guard-sqlc";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { compareAdapters } from "./check-sqlc";
+import { formatAdapter, guardRows } from "./guard-sqlc";
 import { countPrivateReposByOwner } from "../apps/server/src/db/billing_sql";
 import { syncParameter } from "../packages/sdk/src/services/sync";
 
@@ -14,8 +18,39 @@ test("sqlc normalization guards exactly the single-row projection and is idempot
     const result = guardRows(source);
     expect(result).toBe(source.replace("!== 1", "!== 1 || rows[0] === undefined"));
     expect(guardRows(result)).toBe(result);
+    expect(formatAdapter(source + sep + sep)).toBe(result + sep);
+    expect(formatAdapter(result + sep)).toBe(result + sep);
     const other = source.replace("return null", "return []");
     expect(guardRows(other)).toBe(other);
+  }
+});
+
+test("clean generation catches changed SQL bodies, missing and orphaned adapters without rewriting files", () => {
+  const root = mkdtempSync(join(tmpdir(), "jjhub adapters "));
+  try {
+    const generated = join(root, "generated");
+    const current = join(root, "current");
+    mkdirSync(generated);
+    mkdirSync(current);
+    expect(() => compareAdapters(generated, current)).toThrow("no server adapters");
+    const source = "export const countQuery = `-- name: Count :one\nSELECT 1`;\n";
+    writeFileSync(join(generated, "count_sql.ts"), source + "\n");
+    writeFileSync(join(current, "old_sql.ts"), source);
+    expect(compareAdapters(generated, current)).toEqual([
+      "missing apps/server/src/db/count_sql.ts",
+      "unexpected apps/server/src/db/old_sql.ts",
+    ]);
+    rmSync(join(current, "old_sql.ts"));
+    const file = join(current, "count_sql.ts");
+    for (const edited of [source.replace("SELECT 1", "SELECT 2"), source + "\n"]) {
+      writeFileSync(file, edited);
+      expect(compareAdapters(generated, current)).toEqual(["stale apps/server/src/db/count_sql.ts"]);
+      expect(readFileSync(file, "utf8")).toBe(edited);
+    }
+    writeFileSync(file, source);
+    expect(compareAdapters(generated, current)).toEqual([]);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });
 

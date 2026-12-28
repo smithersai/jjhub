@@ -129,4 +129,3 @@ export interface DeleteConflictsByChangeIDArgs {
     repositoryId: string;
     changeId: string;
 }
-

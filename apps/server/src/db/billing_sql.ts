@@ -1158,4 +1158,3 @@ export async function incrementUsageCounter(sql: Sql, args: IncrementUsageCounte
         updatedAt: row[12]
     };
 }
-

@@ -385,4 +385,3 @@ export async function approveWaitlistEntryByLowerEmail(sql: Sql, args: ApproveWa
         updatedAt: row[11]
     };
 }
-

@@ -122,4 +122,3 @@ WHERE expires_at < NOW()`;
 export async function deleteExpiredSandboxAccessTokens(sql: Sql): Promise<void> {
     await sql.unsafe(deleteExpiredSandboxAccessTokensQuery, []);
 }
-

@@ -1126,4 +1126,3 @@ export async function countAllOrgs(sql: Sql): Promise<CountAllOrgsRow | null> {
         count: row[0]
     };
 }
-

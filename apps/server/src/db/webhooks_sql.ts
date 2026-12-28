@@ -674,4 +674,3 @@ export async function listWebhookDeliveriesForRepo(sql: Sql, args: ListWebhookDe
         updatedAt: row[11]
     }));
 }
-

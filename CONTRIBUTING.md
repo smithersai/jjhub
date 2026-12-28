@@ -42,6 +42,7 @@ bun run lint           # Parse TypeScript and check tests and sqlc adapters
 bun run check          # Run each declared workspace type check
 bun run test:e2e       # Run CLI end-to-end tests
 bun run sqlc           # Regenerate TypeScript from SQL (requires sqlc)
+bun run check:sqlc     # Compare clean generation to the server adapters
 bun run clean          # Remove build artifacts
 ```
 
@@ -183,6 +184,17 @@ Use the error helpers from `packages/sdk/src/lib/errors.ts`: `notFound()`, `badR
 Run `bun run test:tooling` and `bun run lint` from the repository root before the full type check. The linter uses Git to include tracked and new, non-ignored TypeScript files. It reports syntax errors with a file and line and flags direct `test.only`, `it.skip` and similar calls. Keep platform and feature gates conditional.
 
 Each SQL file under `db/queries` needs a matching server adapter. The generation command also guards single-row projections for strict indexed access. The check compares named query declarations and their result modes. It cannot establish SQL equivalence. Give scalar expressions an explicit column alias, run `bun run sqlc`, then review and commit the generated diff with the SQL source.
+
+### Reproducing the server adapters
+
+Run `bun run check:sqlc` with sqlc v1.30.0. The first generation needs
+network access to download the plugin pinned by digest in `db/sqlc.yaml`.
+CI verifies the Linux binary against its release digest. The command
+generates into a temporary directory, applies the same strict row guards
+and final newline as `bun run sqlc`, then compares every byte with the
+server adapters. It reports missing, stale and unexpected files without
+changing your checkout. Remove obsolete outputs after renaming a query
+file. Review SQL behavior separately against PostgreSQL.
 
 ### CLI end-to-end tests
 

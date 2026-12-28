@@ -244,4 +244,3 @@ export async function listAuditLogsFiltered(sql: Sql, args: ListAuditLogsFiltere
         createdAt: row[10]
     }));
 }
-

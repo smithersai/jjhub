@@ -197,4 +197,3 @@ export async function listPendingApprovalsBySession(sql: Sql, args: ListPendingA
         payload: row[11]
     }));
 }
-

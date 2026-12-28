@@ -104,4 +104,3 @@ export async function getWorkflowRunByAgentToken(sql: Sql, args: GetWorkflowRunB
         updatedAt: row[13]
     };
 }
-

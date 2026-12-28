@@ -777,4 +777,3 @@ export interface DeleteUserArgs {
 export async function deleteUser(sql: Sql, args: DeleteUserArgs): Promise<void> {
     await sql.unsafe(deleteUserQuery, [args.id]);
 }
-

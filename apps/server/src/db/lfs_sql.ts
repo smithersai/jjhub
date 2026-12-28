@@ -296,4 +296,3 @@ export interface DeleteLFSLockByPathArgs {
 export async function deleteLFSLockByPath(sql: Sql, args: DeleteLFSLockByPathArgs): Promise<void> {
     await sql.unsafe(deleteLFSLockByPathQuery, [args.repositoryId, args.path]);
 }
-

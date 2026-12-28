@@ -476,4 +476,3 @@ export async function countIssueLabelsByLabel(sql: Sql, args: CountIssueLabelsBy
         count: row[0]
     };
 }
-

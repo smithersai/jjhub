@@ -106,4 +106,3 @@ export async function listDevtoolsSnapshotsBySession(sql: Sql, args: ListDevtool
         timestamp: row[4]
     }));
 }
-

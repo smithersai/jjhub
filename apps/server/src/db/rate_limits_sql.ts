@@ -139,4 +139,3 @@ DELETE FROM search_rate_limits`;
 export async function deleteAllRateLimits(sql: Sql): Promise<void> {
     await sql.unsafe(deleteAllRateLimitsQuery, []);
 }
-

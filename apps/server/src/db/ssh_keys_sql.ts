@@ -197,4 +197,3 @@ export async function getSSHKeyByFingerprint(sql: Sql, args: GetSSHKeyByFingerpr
         updatedAt: row[7]
     };
 }
-

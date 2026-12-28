@@ -98,4 +98,3 @@ export interface UpdateWorkflowScheduleFireTimesArgs {
 export async function updateWorkflowScheduleFireTimes(sql: Sql, args: UpdateWorkflowScheduleFireTimesArgs): Promise<void> {
     await sql.unsafe(updateWorkflowScheduleFireTimesQuery, [args.id, args.prevFireAt, args.nextFireAt]);
 }
-

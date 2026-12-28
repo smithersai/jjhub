@@ -12,6 +12,7 @@
     "build:cli": "bun run --filter '@jjhub/cli' build",
     "test:e2e": "bun test --preload ./e2e/cli/pace.ts e2e/cli/",
     "sqlc": "sqlc generate -f db/sqlc.yaml && bun scripts/guard-sqlc.ts",
+    "check:sqlc": "bun scripts/check-sqlc.ts",
     "check": "bun run --filter '*' check",
     "check:db": "tsc --noEmit -p tsconfig.db.json",
     "lint": "bun scripts/lint.ts",

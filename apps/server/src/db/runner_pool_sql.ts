@@ -332,4 +332,3 @@ WHERE status IN ('idle', 'busy')
 export interface CleanupStaleRunnersArgs {
     staleInterval: string;
 }
-

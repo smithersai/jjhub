@@ -194,4 +194,3 @@ export interface DeleteDeployKeyArgs {
 export async function deleteDeployKey(sql: Sql, args: DeleteDeployKeyArgs): Promise<void> {
     await sql.unsafe(deleteDeployKeyQuery, [args.id]);
 }
-

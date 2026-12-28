@@ -512,4 +512,3 @@ export async function attachWorkflowArtifactToRelease(sql: Sql, args: AttachWork
         updatedAt: row[14]
     };
 }
-

@@ -1566,4 +1566,3 @@ export async function listIdleWorkspaceSessions(sql: Sql): Promise<ListIdleWorks
         updatedAt: row[11]
     }));
 }
-

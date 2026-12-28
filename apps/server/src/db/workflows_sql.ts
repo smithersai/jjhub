@@ -1848,4 +1848,3 @@ export async function getLatestCommitStatusesByChangeIDsAndContexts(sql: Sql, ar
         createdAt: row[2]
     }));
 }
-

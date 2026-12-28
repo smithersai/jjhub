@@ -676,4 +676,3 @@ export async function countUserWatchedRepos(sql: Sql, args: CountUserWatchedRepo
         count: row[0]
     };
 }
-

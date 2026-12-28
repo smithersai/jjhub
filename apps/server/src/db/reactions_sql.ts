@@ -126,4 +126,3 @@ export interface DeleteAllReactionsForTargetArgs {
 export async function deleteAllReactionsForTarget(sql: Sql, args: DeleteAllReactionsForTargetArgs): Promise<void> {
     await sql.unsafe(deleteAllReactionsForTargetQuery, [args.targetType, args.targetId]);
 }
-

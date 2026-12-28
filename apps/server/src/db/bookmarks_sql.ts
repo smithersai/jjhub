@@ -136,4 +136,3 @@ export interface DeleteBookmarkByNameArgs {
     repositoryId: string;
     name: string;
 }
-

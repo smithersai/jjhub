@@ -219,4 +219,3 @@ export interface DeleteMilestoneArgs {
 export async function deleteMilestone(sql: Sql, args: DeleteMilestoneArgs): Promise<void> {
     await sql.unsafe(deleteMilestoneQuery, [args.repositoryId, args.id]);
 }
-

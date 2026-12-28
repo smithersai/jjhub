@@ -318,4 +318,3 @@ export interface DeleteWikiPageArgs {
 export async function deleteWikiPage(sql: Sql, args: DeleteWikiPageArgs): Promise<void> {
     await sql.unsafe(deleteWikiPageQuery, [args.id]);
 }
-

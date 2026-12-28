@@ -412,4 +412,3 @@ export async function getIssueIDByRepoAndNumber(sql: Sql, args: GetIssueIDByRepo
         id: row[0]
     };
 }
-

@@ -311,4 +311,3 @@ export async function listWorkflowLogsSince(sql: Sql, args: ListWorkflowLogsSinc
         createdAt: row[6]
     }));
 }
-

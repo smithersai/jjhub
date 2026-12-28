@@ -431,4 +431,3 @@ export async function deleteReleaseAsset(sql: Sql, args: DeleteReleaseAssetArgs)
         updatedAt: row[11]
     };
 }
-

@@ -42,6 +42,16 @@ jobs:
       - name: Check syntax, test selection and sqlc projections
         run: bun run lint
 
+      - name: Reproduce server adapters from SQL
+        shell: bash
+        run: |
+          set -euo pipefail
+          bin=$(mktemp -d)
+          curl --fail --silent --show-error --location --retry 3 -o "$bin/sqlc.tar.gz" https://github.com/sqlc-dev/sqlc/releases/download/v1.30.0/sqlc_1.30.0_linux_amd64.tar.gz
+          echo "468aecee071bfe55e97fcbcac52ea0208eeca444f67736f3b8f0f3d6a106132e  $bin/sqlc.tar.gz" | sha256sum --check --strict -
+          tar -xzf "$bin/sqlc.tar.gz" -C "$bin" sqlc
+          PATH="$bin:$PATH" bun run check:sqlc
+
       - name: Type check
         run: bun run check
 

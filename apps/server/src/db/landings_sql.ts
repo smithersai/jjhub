@@ -1450,4 +1450,3 @@ export async function getLandingQueuePositionByTaskID(sql: Sql, args: GetLanding
         position: row[0]
     };
 }
-

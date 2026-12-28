@@ -628,4 +628,3 @@ export interface NotifyReleaseEventRow {
 export async function notifyReleaseEvent(sql: Sql, args: NotifyReleaseEventArgs): Promise<void> {
     await sql.unsafe(notifyReleaseEventQuery, [args.repositoryId, args.payload]);
 }
-

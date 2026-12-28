@@ -123,4 +123,3 @@ export interface DeleteMentionsForCommentArgs {
 export async function deleteMentionsForComment(sql: Sql, args: DeleteMentionsForCommentArgs): Promise<void> {
     await sql.unsafe(deleteMentionsForCommentQuery, [args.commentType, args.commentId]);
 }
-

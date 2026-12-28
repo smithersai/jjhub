@@ -137,4 +137,3 @@ WHERE expires_at < NOW()`;
 export async function deleteExpiredLinearOAuthSetups(sql: Sql): Promise<void> {
     await sql.unsafe(deleteExpiredLinearOAuthSetupsQuery, []);
 }
-

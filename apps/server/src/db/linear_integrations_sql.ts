@@ -822,4 +822,3 @@ export async function recentLinearSyncOpExists(sql: Sql, args: RecentLinearSyncO
         exists: row[0]
     };
 }
-

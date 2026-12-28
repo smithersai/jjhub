@@ -96,4 +96,3 @@ export async function upsertCanaryResult(sql: Sql, args: UpsertCanaryResultArgs)
         updatedAt: row[9]
     };
 }
-

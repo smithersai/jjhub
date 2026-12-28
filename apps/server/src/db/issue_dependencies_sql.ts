@@ -169,4 +169,3 @@ export async function listRelatedIssues(sql: Sql, args: ListRelatedIssuesArgs): 
         state: row[3]
     }));
 }
-

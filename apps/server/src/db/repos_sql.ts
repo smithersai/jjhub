@@ -2178,4 +2178,3 @@ export async function countReadableReposForUser(sql: Sql, args: CountReadableRep
         count: row[0]
     };
 }
-

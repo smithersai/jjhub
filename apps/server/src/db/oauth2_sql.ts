@@ -651,4 +651,3 @@ export async function listOAuth2AccessTokensByUser(sql: Sql, args: ListOAuth2Acc
         appClientId: row[8]
     }));
 }
-

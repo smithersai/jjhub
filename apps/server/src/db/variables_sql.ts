@@ -113,4 +113,3 @@ export interface DeleteVariableArgs {
 export async function deleteVariable(sql: Sql, args: DeleteVariableArgs): Promise<void> {
     await sql.unsafe(deleteVariableQuery, [args.repositoryId, args.name]);
 }
-

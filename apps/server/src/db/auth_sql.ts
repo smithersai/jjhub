@@ -1091,4 +1091,3 @@ export async function getEmailVerificationTokenByHash(sql: Sql, args: GetEmailVe
         usedAt: row[7]
     };
 }
-

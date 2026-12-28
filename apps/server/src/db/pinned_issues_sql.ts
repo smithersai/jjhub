@@ -112,4 +112,3 @@ export async function updatePinnedIssuePosition(sql: Sql, args: UpdatePinnedIssu
         pinnedAt: row[4]
     };
 }
-

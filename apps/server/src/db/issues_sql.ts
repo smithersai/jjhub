@@ -775,4 +775,3 @@ export async function lockRepoIssues(sql: Sql, args: LockRepoIssuesArgs): Promis
         id: row[0]
     };
 }
-

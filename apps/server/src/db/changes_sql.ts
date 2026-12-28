@@ -199,4 +199,3 @@ WHERE repository_id = $1`;
 export interface DeleteChangesByRepoArgs {
     repositoryId: string;
 }
-
