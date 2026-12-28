@@ -466,7 +466,7 @@ export const daemon = Cli.create("daemon", {
   })
   .command("connect", {
     description: "Configure remote sync target",
-    args: z.tuple([z.string().describe("Remote JJHub URL (e.g. https://api.jjhub.tech)")]),
+    args: z.object({ url: z.string().describe("Remote JJHub URL (e.g. https://api.jjhub.tech)") }),
     options: z.object({
       token: z.string().optional().describe("Auth token for the remote server"),
     }),
@@ -479,7 +479,7 @@ export const daemon = Cli.create("daemon", {
         };
       }
 
-      const [url] = c.args;
+      const { url } = c.args;
       const token = c.options.token;
 
       try {

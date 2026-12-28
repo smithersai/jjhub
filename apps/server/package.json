@@ -6,7 +6,7 @@
   "main": "src/index.ts",
   "scripts": {
     "dev": "bun run --hot src/index.ts",
-    "build": "bun build --compile --minify src/index.ts --outfile dist/jjhub",
+    "build": "bun build --compile --external=cpu-features --minify src/index.ts --outfile dist/jjhub",
     "check": "tsc --noEmit"
   },
   "dependencies": {

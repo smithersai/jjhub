@@ -45,12 +45,14 @@ bun install --frozen-lockfile
 # Check the repository and its offline verification tools
 bun run test:tooling
 bun run lint
+bun run check
 
 # Run the server (hot reload)
 bun run dev
 
-# Build the single binary
+# Build both standalone binaries
 bun run build:server
+bun run build:cli
 
 # With a running, populated test server (see CONTRIBUTING.md)
 bun run test:e2e
@@ -58,6 +60,10 @@ bun run test:e2e
 # Regenerate sqlc types
 bun run sqlc
 ```
+
+The CLI participates in the workspace type check. Its daemon command accepts a positional URL, for example `jjhub daemon connect https://example.com`.
+
+The server and CLI both include SSH support. Their builds leave the optional `cpu-features` probe external because a native addon compiled for one machine cannot travel with every target binary. The SSH library uses its portable algorithm preferences when the probe is unavailable.
 
 ## Project Structure
 

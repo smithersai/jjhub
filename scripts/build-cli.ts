@@ -60,6 +60,7 @@ async function buildTarget(
       bun,
       "build",
       "--compile",
+      "--external=cpu-features",
       "--minify",
       `--target=${target.bun}`,
       CLI_ENTRY,

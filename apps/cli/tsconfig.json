@@ -10,7 +10,7 @@
     "resolveJsonModule": true,
     "declaration": false,
     "outDir": "dist",
-    "types": ["bun-types"]
+    "types": ["bun", "node"]
   },
   "include": ["src/**/*.ts", "src/**/*.d.ts"]
 }
