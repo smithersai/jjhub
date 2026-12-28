@@ -30,10 +30,11 @@ interface CliOptions {
 export function createCli(command: string[], apiUrl: string, defaultToken: string) {
   return async (args: string[], opts: CliOptions = {}): Promise<CommandResult> => {
     const cmd = [...command];
-    if (opts.repo) cmd.push("-R", opts.repo);
     // Bare --json can consume the command name as a field selector.
     if (opts.json) cmd.push("--format", "json");
     cmd.push(...args);
+    // Incur parses the repository on the selected command, not at the root.
+    if (opts.repo) cmd.push("-R", opts.repo);
 
     const home = mkdtempSync(join(tmpdir(), "jjhub-e2e-"));
     try {

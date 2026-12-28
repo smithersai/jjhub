@@ -100,6 +100,7 @@ export const repo = Cli.create("repo", {
     options: z.object({
       description: z.string().default("").describe("Repository description"),
       private: z.boolean().default(false).describe("Make repository private"),
+      org: z.string().trim().min(1).optional().describe("Organization to own this repository"),
     }),
     async run(c) {
       try {
@@ -110,7 +111,12 @@ export const repo = Cli.create("repo", {
         if (c.options.private) {
           payload.private = true;
         }
-        const repo = await api<RepoRecord>("POST", "/api/user/repos", payload);
+        const org = c.options.org;
+        if (org && (org === "." || org === ".." || org.includes("/"))) {
+          throw new Error("Expected an organization name");
+        }
+        const endpoint = org ? `/api/orgs/${encodeURIComponent(org)}/repos` : "/api/user/repos";
+        const repo = await api<RepoRecord>("POST", endpoint, payload);
         if (shouldReturnStructuredOutput(c)) {
           return repo;
         }
@@ -330,11 +336,22 @@ export const repo = Cli.create("repo", {
   .command("delete", {
     description: "Delete a repository",
     args: z.object({
-      repo: z.string().describe("Repository in OWNER/REPO format"),
+      repo: z.string().optional().describe("Repository in OWNER/REPO format"),
+    }),
+    options: z.object({
+      repo: z.string().optional().describe("Repository in OWNER/REPO format"),
+      yes: z.boolean().default(false).describe("Confirm deletion when using --repo"),
     }),
     async run(c) {
       try {
-        const { owner, repo: name } = resolveRepoRef(c.args.repo);
+        const target = c.args.repo ?? c.options.repo;
+        if (!target || (c.args.repo !== undefined && c.options.repo !== undefined)) {
+          throw new Error("Specify one repository to delete");
+        }
+        if (c.options.repo !== undefined && !c.options.yes) {
+          throw new Error("Use --yes to confirm deletion with --repo");
+        }
+        const { owner, repo: name } = resolveRepoRef(target);
         await api("DELETE", `/api/repos/${owner}/${name}`);
         const repoRef = `${owner}/${name}`;
         if (shouldReturnStructuredOutput(c)) {

@@ -54,6 +54,28 @@ describe("CLI: Repository CRUD", () => {
     expect(body.full_name).toBe(`${ORG}/${orgRepoName}`);
   });
 
+  test("repo delete rejects missing, ambiguous and unconfirmed option targets", async () => {
+    const repo = `${OWNER}/${repoName}`;
+    const missing = await cli(["repo", "delete", "--yes"], { json: true });
+    expect(missing.exitCode).not.toBe(0);
+    const ambiguous = await cli(["repo", "delete", repo, "--yes"], { repo, json: true });
+    expect(ambiguous.exitCode).not.toBe(0);
+    const unconfirmed = await cli(["repo", "delete"], { repo, json: true });
+    expect(unconfirmed.exitCode).not.toBe(0);
+    const kept = await cli(["repo", "view", repo], { json: true });
+    expect(jsonParse<{ full_name: string }>(kept).full_name).toBe(repo);
+  });
+
+  test("repo delete still accepts an explicit positional target", async () => {
+    const name = uniqueName("cli-delete-positional");
+    const created = await cli(["repo", "create", name], { json: true });
+    const { full_name } = jsonParse<{ full_name: string }>(created);
+    expect(full_name).toBe(`${OWNER}/${name}`);
+    const removed = await cli(["repo", "delete", full_name], { json: true });
+    expect(jsonParse<{ status: string }>(removed).status).toBe("deleted");
+    expect((await cli(["repo", "view", full_name], { json: true })).exitCode).not.toBe(0);
+  });
+
   test("jjhub repo delete removes the repository", async () => {
     const deleteResult = await cli(
       ["repo", "delete", "--yes"],

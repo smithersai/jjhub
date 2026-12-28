@@ -186,7 +186,17 @@ Each SQL file under `db/queries` needs a matching server adapter. The generation
 
 ### CLI end-to-end tests
 
-The tests in `e2e/cli/` exercise the CLI against a running server. Use a disposable local database. The HTTP health check only confirms that the server is listening. The schema alone does not populate the test owner (`alice`), organization (`acme`) or their test identities. Scenarios that depend on those fixtures require a populated test instance.
+The tests in `e2e/cli/` exercise the CLI against a running server. CI creates a fresh local PostgreSQL database named `jjhub`. To reproduce its setup, point psql and the server at the same **empty, disposable local database**. Run the following from the repository root before starting the server. Use the same shell for the tests and discard the database afterwards.
+
+```bash
+for name in JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN; do
+  value=$(openssl rand -hex 20) || exit 1
+  export "$name=jjhub_$value"
+done
+psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql
+```
+
+The fixture adds Alice (administrator and owner of `acme`), Bob (member with read scopes), and Charlie (nonmember with write scopes). It refuses a populated user or organization table. Wait for HTTP 200 from `/readyz` before starting the suite.
 
 The helper reads `API_URL` (default `http://localhost:3000`) and writes that target into a temporary CLI configuration for each command. It removes this configuration after the command returns. The offline tooling suite checks isolation without contacting a service.
 

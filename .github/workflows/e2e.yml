@@ -37,8 +37,6 @@ jobs:
       JJHUB_DB_PASSWORD: jjhub
       JJHUB_PORT: "3000"
       JJHUB_DATA_DIR: /tmp/jjhub-data
-      JJHUB_WRITE_TOKEN: jjhub_deadbeefdeadbeefdeadbeefdeadbeefdeadbeef
-      JJHUB_READ_TOKEN: jjhub_feedfacefeedfacefeedfacefeedfacefeedface
 
     steps:
       - name: Checkout
@@ -62,8 +60,16 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      - name: Initialize DB schema
-        run: psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql
+      - name: Generate disposable CLI test identities
+        run: |
+          set -euo pipefail
+          for name in JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN; do
+            value=$(openssl rand -hex 20)
+            echo "${name}=jjhub_${value}" >> "$GITHUB_ENV"
+          done
+
+      - name: Initialize CLI test database
+        run: psql -X -v ON_ERROR_STOP=1 -h localhost -U jjhub -d jjhub -f db/schema.sql -f e2e/cli/fixtures.sql
         env:
           PGPASSWORD: jjhub
 

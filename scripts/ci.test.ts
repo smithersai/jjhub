@@ -17,6 +17,11 @@ test("CLI CI uses the local suite and fails on the first SQL error", () => {
   expect(entry?.env?.API_URL).toBe("http://127.0.0.1:3000");
   const schema = jobs.e2e.steps.find(step => step.run?.includes("db/schema.sql"));
   expect(schema?.run).toContain("ON_ERROR_STOP=1");
+  expect(schema?.run).toContain("-f db/schema.sql -f e2e/cli/fixtures.sql");
+  const identities = jobs.e2e.steps.find(step => step.run?.includes("GITHUB_ENV"));
+  expect(identities?.run).toContain("JJHUB_WRITE_TOKEN JJHUB_READ_TOKEN JJHUB_NON_ADMIN_WRITE_TOKEN");
+  expect(jobs.e2e.steps.indexOf(identities!)).toBeLessThan(jobs.e2e.steps.indexOf(schema!));
+  expect(jobs.e2e.steps.indexOf(schema!)).toBeLessThan(jobs.e2e.steps.indexOf(entry!));
 });
 
 // Run the actual orchestration against doubles. A successful probe must

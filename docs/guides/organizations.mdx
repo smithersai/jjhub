@@ -146,14 +146,14 @@ Repositories can be owned by either a user or an organization:
 
 ```bash
 # Create an org-owned repo
-jjhub repo create new-project -d "Org repository" --org my-org
+jjhub repo create new-project --description "Org repository" --org my-org
 
 # List repos owned by an org
 jjhub org view my-org --json
 ```
 
 <Note>
-The `--org` flag for `jjhub repo create` posts to `/api/orgs/:org/repos` instead of `/api/user/repos`. If `--org` is not yet available in the shipped CLI, use the API fallback: `jjhub api -X POST /orgs/my-org/repos -f name=new-project -f description="Org repository"`.
+The `--org` flag for `jjhub repo create` posts to `/api/orgs/:org/repos` instead of `/api/user/repos`.
 </Note>
 
 Org-owned repos inherit team-based access control. Direct collaborator access is also supported for individual users.

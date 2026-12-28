@@ -964,6 +964,11 @@ Create a new repository
 |------|------|---------|-------------|
 | `--description` | `string` |  | Repository description |
 | `--private` | `boolean` | `false` | Make repository private |
+| `--org` | `string` |  | Organization to own this repository |
+
+### jjhub repo delete
+
+Supply the exact repository as `jjhub repo delete OWNER/REPO` or `jjhub repo delete --repo OWNER/REPO --yes`. The option form requires confirmation. The command never infers a deletion target from the working directory.
 
 ### jjhub repo list
 

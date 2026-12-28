@@ -13,7 +13,7 @@ const file = Bun.file(join(env.XDG_CONFIG_HOME, "jjhub", "config.toon"));
 const config = Bun.YAML.parse(await file.text());
 const args = process.argv.slice(2);
 const bare = args.includes("health");
-const expected = bare ? ["--format", "json", "health"] : ["-R", "test/example", "--format", "json", "api", "/api/health"];
+const expected = bare ? ["--format", "json", "health"] : ["--format", "json", "repo", "view", "-R", "test/example"];
 const ok =
   config.api_url === "http://127.0.0.1:41234" &&
   !("token" in config) &&
@@ -34,7 +34,7 @@ test("E2E commands isolate client state and preserve explicit JSON, repo and tok
     const run = createCli([process.execPath, entry], "http://127.0.0.1:41234", "synthetic");
     const [success, failure] = await Promise.all([
       run(["health"], { json: true }),
-      run(["api", "/api/health"], { repo: "test/example", json: true, token: "" }),
+      run(["repo", "view"], { repo: "test/example", json: true, token: "" }),
     ]);
     expect(success.exitCode).toBe(0);
     expect(failure.exitCode).toBe(1);
