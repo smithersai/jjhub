@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, readdir, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createReleaseBlobRoutes } from "../apps/server/src/routes/release-blobs";
@@ -46,6 +46,50 @@ test("local uploads publish only complete files and preserve the first successfu
     expect(response.status).toBe(200);
     expect(response.headers.get("Content-Disposition")).toBe("attachment");
     expect(new Uint8Array(await response.arrayBuffer())).toEqual(contents);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("interrupted and concurrent release uploads leave only the winning file", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "jjhub-release-"));
+  try {
+    const store = createBlobStore(dir);
+    async function* interrupted() {
+      yield Uint8Array.of(8);
+      throw new Error("upload interrupted");
+    }
+    await expect(store.putOnce("asset", interrupted())).rejects.toThrow("upload interrupted");
+    expect(await readdir(dir)).toEqual([]);
+
+    async function* chunks(value: number) {
+      yield Uint8Array.of(value);
+      yield Uint8Array.of(value, value);
+    }
+    const results = await Promise.allSettled([
+      store.putOnce("asset", chunks(1)),
+      store.putOnce("asset", chunks(2)),
+    ]);
+    expect(results.filter(r => r.status === "fulfilled")).toHaveLength(1);
+    expect(results.find(r => r.status === "rejected")?.reason.code).toBe("EEXIST");
+    const winner = results[0]!.status === "fulfilled" ? 1 : 2;
+    expect(Array.from(await store.get("asset"))).toEqual([winner, winner, winner]);
+    expect(await readdir(dir)).toEqual(["asset"]);
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
+});
+
+test("an empty release asset can be uploaded and downloaded", async () => {
+  const dir = await mkdtemp(join(tmpdir(), "jjhub-release-"));
+  try {
+    const store = createBlobStore(dir);
+    const routes = createReleaseBlobRoutes(store, { async getLocalAssetSize() { return 0; } });
+    const upload = store.generateUploadURL(key, "application/octet-stream", 60_000);
+    expect((await routes.request(upload, { method: "PUT" })).status).toBe(204);
+    const response = await routes.request(store.generateDownloadURL(key, 60_000));
+    expect(response.status).toBe(200);
+    expect((await response.arrayBuffer()).byteLength).toBe(0);
   } finally {
     await rm(dir, { recursive: true, force: true });
   }
