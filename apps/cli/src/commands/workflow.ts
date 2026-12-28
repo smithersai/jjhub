@@ -129,6 +129,22 @@ async function watchWorkflowRun(owner: string, repo: string, runId: number) {
   return { ...runData, events };
 }
 
+const workflowRunOptions = z.object({
+  repo: z.string().optional().describe("Repository (OWNER/REPO)"),
+});
+
+const workflowRun = Cli.create("run", {
+  description: "Inspect an individual workflow run",
+}).command("view", {
+  description: "View a workflow run",
+  args: z.object({ id: z.coerce.number().int().positive().describe("Run ID") }),
+  options: workflowRunOptions,
+  async run(c) {
+    const { owner, repo } = resolveRepoRef(c.options.repo);
+    return api("GET", `/api/repos/${owner}/${repo}/actions/runs/${c.args.id}`);
+  },
+});
+
 export const workflow = Cli.create("workflow", {
   description: "Manage workflows",
 })
@@ -140,6 +156,15 @@ export const workflow = Cli.create("workflow", {
     async run(c) {
       const { owner, repo } = resolveRepoRef(c.options.repo);
       return api("GET", `/api/repos/${owner}/${repo}/workflows`);
+    },
+  })
+  .command(workflowRun)
+  .command("runs", {
+    description: "List workflow runs for the repository",
+    options: workflowRunOptions,
+    async run(c) {
+      const { owner, repo } = resolveRepoRef(c.options.repo);
+      return api("GET", `/api/repos/${owner}/${repo}/actions/runs`);
     },
   })
   .command("dispatch", {

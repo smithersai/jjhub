@@ -1329,6 +1329,14 @@ Trigger a workflow
 | `--ref` | `string` | `main` | Git ref to run against |
 | `--repo` | `string` |  | Repository (OWNER/REPO) |
 
+### jjhub workflow runs
+
+List the repository’s run history with `jjhub workflow runs -R OWNER/REPO`. JSON output contains a `workflow_runs` array, including when the repository has no runs.
+
+### jjhub workflow run view
+
+Inspect one run with `jjhub workflow run view ID -R OWNER/REPO`. Supply a positive integer run ID. A missing run returns an HTTP 404 error.
+
 ### jjhub workflow list
 
 List workflows

@@ -43,7 +43,9 @@ describe("CLI: Workflows", () => {
       { repo: repoSlug, json: true },
     );
 
-    // Expecting non-zero exit code for missing run
+    // An unrecognized command must not count as an HTTP 404.
     expect(result.exitCode).not.toBe(0);
+    expect(result.stderr).toContain("404");
+    expect(result.stderr).toContain("workflow run not found");
   });
 });
