@@ -1,6 +1,5 @@
 import { Cli, z } from "incur";
 import { api, resolveRepoRef } from "../client.js";
-import { runAgent } from "../agent/runtime.js";
 
 function createRemoteSessionCommands(base: ReturnType<typeof Cli.create>) {
   return base
@@ -108,6 +107,8 @@ const ask = Cli.create("ask", {
     repo: z.string().optional().describe("Repository (OWNER/REPO)"),
   }),
   async run(c) {
+    // Only the local helper needs the coding agent and its model integrations.
+    const { runAgent } = await import("../agent/runtime.js");
     return runAgent({
       format: c.format,
       formatExplicit: c.formatExplicit,
