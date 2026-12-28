@@ -225,10 +225,23 @@ const member = Cli.create("member", {
       org: z.string().describe("Organization name"),
       username: z.string().describe("Username to add"),
     }),
+    options: z.object({
+      role: z.enum(["member", "owner"]).default("member").describe("Organization role"),
+    }),
     async run(c) {
-      return api("POST", `/api/orgs/${c.args.org}/members`, {
-        username: c.args.username,
+      const username = c.args.username;
+      const user = await api<{ id: number; username: string }>(
+        "GET", `/api/users/${encodeURIComponent(username)}`,
+      );
+      if (!Number.isSafeInteger(user.id) || user.id <= 0 ||
+          user.username.toLowerCase() !== username.toLowerCase()) {
+        throw new Error("Could not resolve organization member");
+      }
+      await api("POST", `/api/orgs/${encodeURIComponent(c.args.org)}/members`, {
+        user_id: user.id,
+        role: c.options.role,
       });
+      return { status: "added", org: c.args.org, username: user.username, role: c.options.role };
     },
   })
   .command("remove", {
@@ -272,7 +285,7 @@ export const org = Cli.create("org", {
     }),
     async run(c) {
       return api("POST", "/api/orgs", {
-        username: c.args.name,
+        name: c.args.name,
         description: c.options.description,
         visibility: c.options.visibility,
       });

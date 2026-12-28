@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { cli, jsonParse, uniqueName, OWNER, ORG } from "./helpers";
+import { cli, jsonParse, uniqueName } from "./helpers";
 
 describe("CLI: Organization Teams", () => {
   const orgName = uniqueName("cli-orgteam");
@@ -17,7 +17,7 @@ describe("CLI: Organization Teams", () => {
 
   test("create team in org with write permission", async () => {
     const result = await cli(
-      ["org", "create-team", teamName, "--org", orgName, "--description", "Dev team", "--permission", "write"],
+      ["org", "team", "create", orgName, teamName, "--description", "Dev team", "--permission", "write"],
       { json: true },
     );
 
@@ -33,7 +33,7 @@ describe("CLI: Organization Teams", () => {
 
   test("list teams in org", async () => {
     const result = await cli(
-      ["org", "list-teams", "--org", orgName],
+      ["org", "team", "list", orgName],
       { json: true },
     );
 
@@ -44,13 +44,14 @@ describe("CLI: Organization Teams", () => {
 
   test("add member to team", async () => {
     // First add user to org
-    await cli(
-      ["org", "add-member", "bob", "--org", orgName, "--role", "member"],
+    const added = await cli(
+      ["org", "member", "add", orgName, "bob"],
       { json: true },
     );
+    expect(added.exitCode).toBe(0);
 
     const result = await cli(
-      ["org", "team", "add-member", "bob", "--org", orgName, "--team", teamName],
+      ["org", "team", "member", "add", orgName, teamName, "bob"],
       { json: true },
     );
 
@@ -59,7 +60,7 @@ describe("CLI: Organization Teams", () => {
 
   test("list team members", async () => {
     const result = await cli(
-      ["org", "team", "members", "--org", orgName, "--team", teamName],
+      ["org", "team", "member", "list", orgName, teamName],
       { json: true },
     );
 
@@ -70,13 +71,14 @@ describe("CLI: Organization Teams", () => {
 
   test("add repo to team", async () => {
     // Create a repo in the org first
-    await cli(
+    const created = await cli(
       ["repo", "create", repoName, "--org", orgName, "--description", "Team repo"],
       { json: true },
     );
 
+    expect(created.exitCode).toBe(0);
     const result = await cli(
-      ["org", "team", "add-repo", `${orgName}/${repoName}`, "--org", orgName, "--team", teamName],
+      ["org", "team", "repo", "add", orgName, teamName, `${orgName}/${repoName}`],
       { json: true },
     );
 
@@ -85,7 +87,7 @@ describe("CLI: Organization Teams", () => {
 
   test("list team repos", async () => {
     const result = await cli(
-      ["org", "team", "repos", "--org", orgName, "--team", teamName],
+      ["org", "team", "repo", "list", orgName, teamName],
       { json: true },
     );
 
@@ -96,7 +98,7 @@ describe("CLI: Organization Teams", () => {
 
   test("remove member from team", async () => {
     const result = await cli(
-      ["org", "team", "remove-member", "bob", "--org", orgName, "--team", teamName],
+      ["org", "team", "member", "remove", orgName, teamName, "bob"],
       { json: true },
     );
 
@@ -104,12 +106,10 @@ describe("CLI: Organization Teams", () => {
 
     // Verify removal
     const listResult = await cli(
-      ["org", "team", "members", "--org", orgName, "--team", teamName],
+      ["org", "team", "member", "list", orgName, teamName],
       { json: true },
     );
-    if (listResult.exitCode === 0) {
-      const members = JSON.parse(listResult.stdout) as Array<{ username: string }>;
-      expect(members.some((m) => m.username === "bob")).toBe(false);
-    }
+    const members = jsonParse<Array<{ username: string }>>(listResult);
+    expect(members.some((m) => m.username === "bob")).toBe(false);
   });
 });

@@ -303,5 +303,10 @@ export async function api<T = unknown>(
     return undefined as T;
   }
 
+  // Organization membership creation returns 201 with no representation.
+  if (res.status === 201) {
+    const text = await res.text();
+    return text === "" ? undefined as T : JSON.parse(text) as T;
+  }
   return res.json() as Promise<T>;
 }

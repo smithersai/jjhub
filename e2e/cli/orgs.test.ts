@@ -27,10 +27,10 @@ describe("CLI: Organizations", () => {
     expect(body.some((o) => o.name === ORG)).toBe(true);
   });
 
-  test("jjhub org create-team creates a team in the org", async () => {
+  test("jjhub org team create creates a team in the org", async () => {
     const teamName = uniqueName("cli-team");
     const result = await cli(
-      ["org", "create-team", teamName, "--org", orgName, "--description", "CLI team", "--permission", "write"],
+      ["org", "team", "create", orgName, teamName, "--description", "CLI team", "--permission", "write"],
       { json: true },
     );
 
@@ -40,13 +40,15 @@ describe("CLI: Organizations", () => {
     expect(body.permission).toBe("write");
   });
 
-  test("jjhub org add-member adds a member to the org", async () => {
+  test("jjhub org member add adds a member to the org", async () => {
     const result = await cli(
-      ["org", "add-member", "bob", "--org", orgName, "--role", "member"],
+      ["org", "member", "add", orgName, "bob", "--role", "member"],
       { json: true },
     );
 
-    // Expect success (the exact response shape may vary)
     expect(result.exitCode).toBe(0);
+    const list = await cli(["org", "member", "list", orgName], { json: true });
+    const members = jsonParse<Array<{ username: string; role: string }>>(list);
+    expect(members.find(m => m.username === "bob")?.role).toBe("member");
   });
 });

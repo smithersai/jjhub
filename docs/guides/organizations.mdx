@@ -21,7 +21,7 @@ Organizations let a group own repositories, manage membership, and delegate acce
 jjhub org create my-org
 
 # Create with a description
-jjhub org create my-org -d "My engineering team"
+jjhub org create my-org --description "My engineering team"
 
 # Create a private organization
 jjhub org create my-org --visibility private
@@ -33,7 +33,7 @@ jjhub org list
 jjhub org view my-org
 
 # Update organization settings
-jjhub org edit my-org -d "Updated description"
+jjhub org edit my-org --description "Updated description"
 
 # Change visibility to limited
 jjhub org edit my-org --visibility limited
@@ -51,9 +51,6 @@ Organization members have either `owner` or `member` roles.
 ```bash
 # List members in an org
 jjhub org member list my-org
-
-# List only owners
-jjhub org member list my-org --role owner
 
 # Add a member with the default "member" role
 jjhub org member add my-org alice
@@ -81,13 +78,13 @@ Teams provide granular access control within an organization. Each team has:
 jjhub org team list my-org
 
 # Create a team with write access
-jjhub org team create my-org backend -p write -d "Backend team"
+jjhub org team create my-org backend --permission write --description "Backend team"
 
 # View team details
 jjhub org team view my-org backend
 
 # Update a team's permission level
-jjhub org team edit my-org backend -p admin
+jjhub org team edit my-org backend --permission admin
 
 # Delete a team
 jjhub org team delete my-org old-team

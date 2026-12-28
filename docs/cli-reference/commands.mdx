@@ -762,7 +762,7 @@ Create a new organization
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `--description` | `string` |  | Organization description |
-| `--visibility` | `string` | `public` | Visibility (public, private) |
+| `--visibility` | `string` | `public` | Visibility (public, limited, private) |
 
 ### jjhub org delete
 
@@ -788,6 +788,12 @@ Add a user to an organization
 |------|------|----------|-------------|
 | `org` | `string` | yes | Organization name |
 | `username` | `string` | yes | Username to add |
+
+#### Options
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--role` | `string` | `member` | Organization role (`member` or `owner`) |
 
 ### jjhub org member list
 
