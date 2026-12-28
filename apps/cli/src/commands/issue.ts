@@ -67,6 +67,7 @@ export const issue = Cli.create("issue", {
       state: z.enum(["open", "closed", "all"]).default("open").describe("Filter by state"),
       page: z.number().default(1).describe("Page number"),
       limit: z.number().default(30).describe("Results per page"),
+      "per-page": z.coerce.number().int().min(1).max(100).optional().describe("Override the page size"),
       repo: z.string().optional().describe("Repository (OWNER/REPO)"),
     }),
     async run(c) {
@@ -74,7 +75,7 @@ export const issue = Cli.create("issue", {
         const { owner, repo } = resolveRepoRef(c.options.repo);
         const query = new URLSearchParams({
           page: String(c.options.page),
-          per_page: String(c.options.limit),
+          per_page: String(c.options["per-page"] ?? c.options.limit),
         });
         if (c.options.state !== "all") {
           query.set("state", c.options.state);

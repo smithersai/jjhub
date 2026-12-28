@@ -1,54 +1,18 @@
 import { Hono } from "hono";
 import {
   getUser,
+  cursorToPage,
   badRequest,
   writeError,
   writeJSON,
   writeRouteError,
 } from "@jjhub/sdk";
+import { parseSearchPagination } from "../lib/search-pagination";
 import { getServices } from "../services";
 
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-function parseSearchPagination(
-  query: URLSearchParams,
-): { cursor: string; limit: number; error?: string } {
-  const cursor = (query.get("cursor") ?? "").trim();
-  let limit = 30;
-
-  const rawLimit = (query.get("limit") ?? "").trim();
-  if (rawLimit) {
-    const n = parseInt(rawLimit, 10);
-    if (isNaN(n) || n <= 0) {
-      return { cursor: "", limit: 0, error: "invalid limit value" };
-    }
-    limit = Math.min(n, 100);
-  }
-
-  // Support legacy page/per_page params
-  const pageStr = query.get("page");
-  if (pageStr && !query.has("cursor")) {
-    const page = parseInt(pageStr, 10);
-    const perPage = Math.min(
-      parseInt(query.get("per_page") ?? "30", 10),
-      100,
-    );
-    if (!isNaN(page) && page > 0) {
-      return { cursor: String((page - 1) * perPage), limit: perPage };
-    }
-  }
-
-  return { cursor, limit };
-}
-
-function cursorToPage(cursor: string, limit: number): number {
-  if (!cursor) return 1;
-  const offset = parseInt(cursor, 10);
-  if (isNaN(offset) || offset < 0) return 1;
-  return Math.floor(offset / limit) + 1;
-}
 
 /** Lazily resolve the search service from the registry on each request. */
 function service() {
