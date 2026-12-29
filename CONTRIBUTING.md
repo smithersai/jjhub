@@ -185,6 +185,8 @@ Use the error helpers from `packages/sdk/src/lib/errors.ts`: `notFound()`, `badR
 
 Run `bun run test:tooling` and `bun run lint` from the repository root before the full type check. The linter uses Git to include tracked and new, non-ignored TypeScript files. It reports syntax errors with a file and line and flags direct `test.only`, `it.skip` and similar calls. Keep platform and feature gates conditional.
 
+The same lint command follows literal test commands and Bun workspace scripts from workflows that run on pushes to main. Give each new test a required step or add it to a suite that one already runs. A release tag, disabled step, advisory job or command that swallows a failure cannot cover the file. This check verifies selection. Use the runner report to check which cases executed.
+
 Each SQL file under `db/queries` needs a matching server adapter. The generation command also guards single-row projections for strict indexed access. The check compares named query declarations and their result modes. It cannot establish SQL equivalence. Give scalar expressions an explicit column alias, run `bun run sqlc`, then review and commit the generated diff with the SQL source.
 
 ### Reproducing the server adapters
